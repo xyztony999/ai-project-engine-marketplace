@@ -1,0 +1,29 @@
+# 技术栈 Profile：Vue3 引擎栈
+# 契约：engine/02-profile-spec.md §2.3
+apiVersion: 1
+profile:
+  name: vue3-engine
+  type: techstack
+  title: Vue3 引擎栈（Vue 3.4+ / TypeScript 5 / Ant Design Vue 4 / Vite 5 / pnpm workspace）
+  depends: []
+
+stack:
+  layers: [frontend]
+  requires_env: [FRONTEND_ROOT]
+  build:
+    command: "pnpm typecheck"            # vue-tsc 类型检查（committee 验证经验：生成后必须过 typecheck）
+    module_pattern: "{app}"
+  codegen:
+    frontend_agent: agents/frontend-orchestrator.md   # DV-5：pipeline agent 的 {stack.frontend_orchestrator_agent}
+    specs: skills/frontend-specs/SKILL.md             # 5 篇专题；D4 组件推断表以此为准
+  validation:
+    rules: [rules/frontend-rules.md, rules/selfcheck.md]
+
+assets:
+  agents:
+    - agents/frontend-orchestrator.md
+  skills:
+    - skills/frontend-specs
+  rules:
+    - rules/frontend-rules.md
+    - rules/selfcheck.md

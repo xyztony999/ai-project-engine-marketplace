@@ -1,0 +1,17 @@
+{
+  "name": "ai-project-engine-cli",
+  "version": "1.0.0",
+  "private": true,
+  "license": "MIT",
+  "description": "ai-project-engine profile 管理客户端（计划①：core 库 + CLI，GUI 复用 core）",
+  "type": "commonjs",
+  "bin": {
+    "engine-cli": "bin/engine-cli.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "test": "node --test"
+  }
+}

@@ -1,0 +1,23 @@
+# ai-project-engine 插件市场（1.0.0）
+
+本仓库由引擎源码仓 CI（`engine-cli pack --target market`）自动发布，请勿手工修改。
+
+## ZCode
+
+设置 → 插件 → 添加市场，选 GitHub 源，填 `<owner>/<本仓库名>`，安装 `ai-project-engine`；之后在插件页刷新市场即可更新。
+
+## Cursor
+
+添加 GitHub 仓库为插件市场（填本仓库地址），安装 `ai-project-engine`；Cursor 按本仓库提交跟踪更新，发布后刷新市场即可。
+
+### 备用：脚本接入（市场添加失败时，如私有仓认证问题）
+
+```bash
+git clone <本仓库地址>
+cd <克隆目录>
+node install-cursor.mjs            # 在 ~/.cursor/plugins/local/ 建目录联接，重启 Cursor 生效
+node install-cursor.mjs --update   # 之后更新
+node install-cursor.mjs --uninstall  # 改回市场安装前先移除，避免同名插件重复加载
+```
+
+两种方式只选其一；同时存在会导致同名插件重复加载。

@@ -1,0 +1,3127 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI 工程化引擎文档中心</title>
+    <link rel="stylesheet" href="github.min.css">
+    <script src="marked.min.js"></script>
+    <script src="highlight.js"></script>
+    <script src="mermaid.min.js"></script>
+    <script>
+        mermaid.initialize({
+            startOnLoad: false,
+            securityLevel: 'loose',
+            theme: 'base',
+            themeVariables: {
+                primaryColor: '#e3f2fd',
+                primaryTextColor: '#0d47a1',
+                primaryBorderColor: '#1565c0',
+                lineColor: '#94a3b8',
+                secondaryColor: '#f8fafc',
+                tertiaryColor: '#f1f5f9',
+                background: '#ffffff',
+                mainBkg: '#f8fafc',
+                nodeBorder: '#cbd5e1',
+                clusterBkg: '#f8fafc',
+                clusterBorder: '#e2e8f0',
+                titleColor: '#1e3a5f',
+                edgeLabelBackground: '#ffffff',
+                fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+                fontSize: '14px'
+            },
+            flowchart: {
+                useMaxWidth: true,
+                htmlLabels: true,
+                curve: 'basis'
+            }
+        });
+    </script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #ecf1f7;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        .container {
+            display: flex;
+            height: 100vh;
+        }
+
+        /* 左侧导航 */
+        .sidebar {
+            width: 320px;
+            background: linear-gradient(180deg, #0f2744 0%, #0b1d35 100%);
+            color: #e2e8f0;
+            overflow-y: auto;
+            flex-shrink: 0;
+        }
+
+        .sidebar-header {
+            padding: 20px;
+            background: linear-gradient(180deg, #132e50 0%, #0f2744 100%);
+            border-bottom: 1px solid rgba(59,130,246,0.15);
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+
+        .sidebar-header h1 {
+            font-size: 16px;
+            font-weight: 700;
+            color: #e0edff;
+            letter-spacing: -0.01em;
+        }
+
+        .sidebar-header p {
+            font-size: 11px;
+            color: #708db5;
+            margin-top: 4px;
+        }
+
+        .search-box {
+            padding: 12px 16px;
+            background: #0f2744;
+            border-bottom: 1px solid rgba(59,130,246,0.12);
+        }
+
+        .search-input {
+            width: 100%;
+            padding: 8px 12px;
+            border: 1px solid rgba(59,130,246,0.18);
+            border-radius: 6px;
+            background: rgba(15,39,68,0.6);
+            color: #e0edff;
+            font-size: 13px;
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+
+        .search-input::placeholder {
+            color: #4a6d95;
+        }
+
+        .search-input:focus {
+            outline: none;
+            border-color: #3b82f6;
+            box-shadow: 0 0 0 3px rgba(59,130,246,0.15);
+            background: rgba(19,46,80,0.8);
+        }
+
+        /* 导航树 */
+        .nav-tree {
+            padding: 8px 0;
+        }
+
+        .nav-group {
+            border-bottom: 1px solid rgba(59,130,246,0.08);
+        }
+
+        .nav-group-header {
+            padding: 10px 18px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            transition: background 0.15s;
+        }
+
+        .nav-group-header:hover {
+            background: rgba(59,130,246,0.06);
+        }
+
+        .nav-group-header .group-title {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 13px;
+            font-weight: 600;
+            color: #bfd5ed;
+        }
+
+        .nav-group-header .group-icon {
+            font-size: 14px;
+        }
+
+        .nav-group-header .toggle-icon {
+            font-size: 10px;
+            color: #5075a0;
+            transition: transform 0.2s;
+        }
+
+        .nav-group-header.expanded .toggle-icon {
+            transform: rotate(90deg);
+        }
+
+        .nav-group-items {
+            display: none;
+            background: rgba(0,0,0,0.12);
+        }
+
+        .nav-group.expanded .nav-group-items {
+            display: block;
+        }
+
+        .nav-item {
+            padding: 7px 18px 7px 32px;
+            cursor: pointer;
+            font-size: 13px;
+            color: #8aa8cc;
+            transition: all 0.15s;
+            border-left: 3px solid transparent;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .nav-item:hover {
+            background: rgba(59,130,246,0.1);
+            color: #d0e2f7;
+        }
+
+        .nav-item.active {
+            background: rgba(59,130,246,0.14);
+            color: #60a5fa;
+            border-left-color: #3b82f6;
+        }
+
+        .nav-item .item-name {
+            flex: 1;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .nav-dir {
+            padding: 7px 18px 7px 32px;
+            cursor: pointer;
+            font-size: 13px;
+            color: #8aa8cc;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            transition: all 0.15s;
+        }
+
+        .nav-dir:hover {
+            background: rgba(59,130,246,0.1);
+            color: #d0e2f7;
+        }
+
+        .nav-dir .dir-name {
+            flex: 1;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .nav-dir.active {
+            background: rgba(59,130,246,0.14);
+            color: #60a5fa;
+            border-left: 3px solid #3b82f6;
+        }
+
+        .nav-dir .dir-toggle {
+            font-size: 10px;
+            color: #5a8ab0;
+            transition: transform 0.2s;
+            margin-left: 8px;
+        }
+
+        .nav-dir.expanded .dir-toggle {
+            transform: rotate(90deg);
+        }
+
+        .nav-children {
+            display: none;
+        }
+
+        .nav-children.expanded {
+            display: block;
+        }
+
+        .nav-children .nav-item {
+            padding-left: 44px;
+        }
+
+        .nav-children .nav-dir {
+            padding-left: 44px;
+        }
+
+        .nav-children .nav-children .nav-item {
+            padding-left: 56px;
+        }
+
+        .nav-children .nav-children .nav-dir {
+            padding-left: 56px;
+        }
+
+        .nav-children .nav-children .nav-children .nav-item {
+            padding-left: 68px;
+        }
+
+        .nav-children .nav-children .nav-children .nav-dir {
+            padding-left: 68px;
+        }
+
+        /* 文件类型标签 */
+        .doc-type {
+            display: inline-block;
+            padding: 1px 6px;
+            border-radius: 4px;
+            font-size: 10.5px;
+            font-weight: 500;
+            margin-left: 6px;
+            flex-shrink: 0;
+        }
+
+        .doc-type-md { background: rgba(59,130,246,0.12); color: #60a5fa; }
+        .doc-type-sql { background: rgba(16,185,129,0.12); color: #34d399; }
+
+        /* 右侧内容 */
+        .main-content {
+            flex: 1;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .content-header {
+            padding: 10px 28px;
+            background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+            border-bottom: 1px solid #dce5f0;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .breadcrumb {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 13px;
+            color: #64748b;
+            flex-wrap: wrap;
+        }
+
+        .breadcrumb-item {
+            color: #2563eb;
+            cursor: pointer;
+            font-weight: 500;
+        }
+
+        .breadcrumb-item:hover {
+            color: #1d4ed8;
+        }
+
+        .breadcrumb-separator {
+            color: #cbd5e1;
+        }
+
+        .content-body {
+            flex: 1;
+            overflow: hidden;
+            display: flex;
+        }
+
+        .content-frame {
+            flex: 1;
+            border: none;
+            background: #fff;
+        }
+
+        /* 悬浮目录 */
+        .toc-panel {
+            position: fixed;
+            right: 12px;
+            top: 60px;
+            width: 220px;
+            max-height: calc(100vh - 80px);
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            box-shadow: 0 4px 16px rgba(0,0,0,0.08);
+            overflow-y: auto;
+            z-index: 100;
+            display: none;
+            padding: 12px 0;
+        }
+
+        .toc-panel.visible {
+            display: block;
+        }
+
+        .toc-header {
+            padding: 0 14px 8px;
+            font-size: 13px;
+            font-weight: 600;
+            color: #334155;
+            border-bottom: 1px solid #e2e8f0;
+            margin-bottom: 6px;
+        }
+
+        .toc-item {
+            display: block;
+            padding: 4px 14px;
+            font-size: 12px;
+            color: #64748b;
+            cursor: pointer;
+            text-decoration: none;
+            transition: all 0.12s;
+            border-left: 2px solid transparent;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .toc-item:hover {
+            color: #1d4ed8;
+            background: #eff6ff;
+            border-left-color: #3b82f6;
+        }
+
+        .toc-item.level-2 { padding-left: 14px; font-weight: 500; }
+        .toc-item.level-3 { padding-left: 28px; }
+        .toc-item.level-4 { padding-left: 42px; }
+        .toc-item.level-5 { padding-left: 56px; }
+
+        .toc-toggle {
+            position: fixed;
+            right: 12px;
+            top: 60px;
+            width: 32px;
+            height: 32px;
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 16px;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 101;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+        }
+
+        .toc-toggle.visible {
+            display: flex;
+        }
+
+        /* 文档视图内容容器 */
+        #docContent {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        #docContent.hidden { display: none; }
+
+        .empty-state {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            color: #64748b;
+            background: linear-gradient(180deg, #f5f7fb 0%, #ecf1f7 100%);
+        }
+
+        .empty-state-icon {
+            font-size: 56px;
+            margin-bottom: 16px;
+            opacity: 0.2;
+        }
+
+        .empty-state h2 {
+            font-size: 16px;
+            margin-bottom: 6px;
+            color: #475569;
+            font-weight: 600;
+        }
+
+        .empty-state p {
+            font-size: 13px;
+            color: #94a3b8;
+        }
+
+        /* 视图切换标签 */
+        .view-tabs {
+            display: flex;
+            gap: 2px;
+            background: #e8f0fb;
+            border-radius: 8px;
+            padding: 3px;
+        }
+
+        .view-tab {
+            padding: 6px 16px;
+            border: none;
+            background: transparent;
+            color: #5b82b8;
+            font-size: 13px;
+            cursor: pointer;
+            border-radius: 6px;
+            transition: all 0.15s;
+            white-space: nowrap;
+            font-weight: 500;
+        }
+
+        .view-tab:hover { color: #2563eb; }
+        .view-tab.active { background: #2563eb; color: #ffffff; font-weight: 600; box-shadow: 0 2px 6px rgba(37,99,235,0.3); }
+
+        /* 功能视图全屏面板 */
+        #funcView {
+            display: none;
+            flex: 1;
+            flex-direction: column;
+            background: #f8fafc;
+            overflow: hidden;
+        }
+
+        #funcView.visible { display: flex; }
+
+        .func-body {
+            flex: 1;
+            overflow-y: auto;
+            padding: 0;
+            background: #f0f3f8;
+        }
+
+        /* 头部操作区 */
+        .header-actions {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .header-back-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 6px 14px;
+            font-size: 13px;
+            font-weight: 500;
+            color: #2563eb;
+            cursor: pointer;
+            border: 1px solid #bfdbfe;
+            border-radius: 6px;
+            background: #eff6ff;
+            transition: all 0.15s;
+            white-space: nowrap;
+        }
+
+        .header-back-btn:hover { background: #dbeafe; border-color: #93c5fd; }
+
+        /* L1 领域对象流程 */
+        .domain-flow {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0;
+            padding: 60px 20px;
+            flex-wrap: wrap;
+        }
+
+        .domain-node {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+
+        .domain-node:hover { transform: translateY(-4px); }
+
+        .domain-node-box {
+            width: 140px;
+            height: 90px;
+            border-radius: 14px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 16px;
+            font-weight: 600;
+            color: #fff;
+            text-align: center;
+            line-height: 1.4;
+            box-shadow: 0 3px 12px rgba(0,0,0,0.12);
+        }
+
+        .domain-node-box.active-box { background: linear-gradient(135deg, #2563eb, #1d4ed8); }
+        .domain-node-box.placeholder-box { background: #e2e8f0; color: #94a3b8; border: 2px dashed #cbd5e1; }
+
+        .domain-node-label {
+            font-size: 13px;
+            color: #64748b;
+            margin-top: 10px;
+        }
+
+        .domain-arrow {
+            font-size: 28px;
+            color: #94a3b8;
+            margin: 0 12px;
+            flex-shrink: 0;
+        }
+
+        .domain-arrow.placeholder-arrow { color: #e2e8f0; }
+
+        /* L2 鱼骨图 */
+        .mermaid-container {
+            width: 100%;
+            overflow-x: auto;
+            padding: 20px;
+            text-align: center;
+            background: #ffffff;
+            border-radius: 10px;
+        }
+        .mermaid-container svg {
+            max-width: 100%;
+            height: auto;
+        }
+
+        .fishbone-card {
+            background: #ffffff;
+            border-radius: 10px;
+            border: 1px solid #e2e8f0;
+            padding: 20px 24px;
+            margin: 20px 32px 20px;
+            overflow-x: auto;
+        }
+        .fishbone-card .func-info {
+            margin: 0 0 14px 0 !important;
+        }
+
+        /* ===== 流程关联图 (grid layout) ===== */
+        .fishbone-container { width: 100%; overflow-x: auto; padding: 10px 0; }
+
+        /* Grid: columns for each stage */
+        .fb-grid {
+            display: flex;
+            align-items: stretch;
+            min-width: fit-content;
+            padding: 8px 16px;
+        }
+        .fb-col {
+            flex: 1 1 0;
+            min-width: 100px;
+            display: flex;
+            flex-direction: column;
+            align-items: stretch;
+            position: relative;
+        }
+        /* Vertical connector line - only within the inner area */
+        .fb-col-inner {
+            display: flex;
+            flex-direction: column;
+            align-items: stretch;
+            position: relative;
+            flex: 1;
+        }
+        /* Above/below stage — JS equalizes above-section min-heights for alignment */
+        .fb-col-above, .fb-col-below {
+            flex: 0 0 auto;
+            display: flex;
+            flex-direction: column;
+            z-index: 1;
+        }
+        .fb-col-above { justify-content: flex-end; }
+        .fb-col-below { justify-content: flex-start; }
+        .fb-col-inner::before {
+            content: '';
+            position: absolute;
+            top: 0; bottom: 0;
+            left: 50%;
+            width: 2px;
+            background: #cbd5e1;
+            transform: translateX(-50%);
+            z-index: 0;
+        }
+        .fb-col-arrow {
+            flex: 0 0 auto;
+            width: 52px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            align-self: flex-start;
+            z-index: 2;
+        }
+        .fb-col-arrow-body {
+            width: 28px;
+            height: 4px;
+            background: #475569;
+            border-radius: 2px;
+            flex-shrink: 0;
+        }
+        .fb-col-arrow-head {
+            width: 0; height: 0;
+            border: 7px solid transparent;
+            border-left: 12px solid #475569;
+            flex-shrink: 0;
+        }
+
+        /* Section labels */
+        .fb-section-label {
+            font-size: 10px;
+            font-weight: 700;
+            color: #94a3b8;
+            letter-spacing: 0.5px;
+            margin: 0;
+            padding: 3px 0;
+            text-align: center;
+            background: #f0f3f8;
+            position: relative;
+            z-index: 2;
+        }
+
+        /* Upper / lower module stacks */
+        .fb-upper-stack, .fb-lower-stack {
+            display: flex;
+            flex-direction: column;
+            align-items: stretch;
+            gap: 6px;
+            z-index: 1;
+            padding: 6px 0;
+        }
+
+        /* Module card base */
+        .fb-mod {
+            border-radius: 6px;
+            padding: 6px 10px;
+            text-align: center;
+            cursor: pointer;
+            font-size: 11px;
+            font-weight: 600;
+            color: #fff;
+            white-space: nowrap;
+            transition: transform 0.12s, box-shadow 0.12s;
+            z-index: 1;
+            position: relative;
+            width: 100%;
+            box-sizing: border-box;
+        }
+        .fb-mod:hover { transform: translateY(-1px); }
+        .fb-mod .fb-code { font-size: 9px; opacity: 0.7; margin-right: 2px; }
+        .fb-mod .fb-desc {
+            font-size: 9px;
+            font-weight: 400;
+            opacity: 0.8;
+            margin-top: 2px;
+            white-space: normal;
+            line-height: 1.3;
+        }
+
+        /* Sub-process module (子流程) - orange */
+        .fb-mod-sub {
+            background: #f59e0b;
+            box-shadow: 0 1px 4px rgba(245,158,11,0.2);
+        }
+        .fb-mod-sub:hover { box-shadow: 0 3px 10px rgba(245,158,11,0.35); }
+
+        /* Supporting module - by domain category */
+        .fb-mod-support {  /* S-XX */
+            background: #7c3aed;
+            box-shadow: 0 1px 4px rgba(124,58,237,0.2);
+        }
+        .fb-mod-support:hover { box-shadow: 0 3px 10px rgba(124,58,237,0.35); }
+        .fb-mod-base {  /* D-XX */
+            background: #0d9488;
+            box-shadow: 0 1px 4px rgba(13,148,136,0.2);
+        }
+        .fb-mod-base:hover { box-shadow: 0 3px 10px rgba(13,148,136,0.35); }
+        .fb-mod-platform {  /* P-XX */
+            background: #d97706;
+            box-shadow: 0 1px 4px rgba(217,119,6,0.2);
+        }
+        .fb-mod-platform:hover { box-shadow: 0 3px 10px rgba(217,119,6,0.35); }
+
+        /* Spine (main process stage) */
+        .fb-stage {
+            background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+            color: #fff;
+            border-radius: 8px;
+            padding: 12px 16px;
+            text-align: center;
+            cursor: pointer;
+            font-weight: 700;
+            font-size: 13px;
+            box-shadow: 0 2px 8px rgba(37,99,235,0.25);
+            transition: transform 0.12s, box-shadow 0.12s;
+            z-index: 2;
+            white-space: nowrap;
+            min-height: 58px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+        .fb-stage:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 14px rgba(37,99,235,0.35);
+        }
+        .fb-stage .fb-stage-code {
+            font-size: 10px;
+            opacity: 0.7;
+            font-weight: 500;
+        }
+        .fb-stage .fb-stage-name {
+            font-size: 13px;
+            font-weight: 700;
+        }
+        .fb-stage .fb-stage-desc {
+            font-size: 10px;
+            opacity: 0.75;
+            margin-top: 4px;
+            white-space: normal;
+            max-width: 140px;
+            line-height: 1.3;
+            font-weight: 400;
+        }
+
+        /* Spacer between sections within a column */
+        .fb-col-spacer {
+            height: 16px;
+            flex-shrink: 0;
+        }
+
+        /* Legend */
+        .fb-legend {
+            display: flex;
+            gap: 16px;
+            justify-content: center;
+            margin-top: 10px;
+            padding-top: 8px;
+            border-top: 1px solid #e2e8f0;
+        }
+        .fb-legend-item {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            font-size: 11px;
+            color: #64748b;
+        }
+        .fb-legend-swatch {
+            width: 10px;
+            height: 10px;
+            border-radius: 2px;
+            flex-shrink: 0;
+        }
+
+        /* L3 文档树 */
+        .doc-aggregate {
+            padding: 20px 24px;
+            background: #ffffff;
+            border-radius: 10px;
+            border: 1px solid #e2e8f0;
+            margin: 20px 32px 20px;
+        }
+
+        .doc-aggregate .section-title {
+            font-size: 13px;
+            font-weight: 600;
+            color: #475569;
+            padding: 14px 0 8px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            border-bottom: 1.5px solid #e2e8f0;
+            margin-bottom: 8px;
+            letter-spacing: 0.01em;
+        }
+
+        .doc-aggregate .section-title:first-child { margin-top: 0; }
+
+        .doc-tree-item {
+            padding: 10px 16px 10px 28px;
+            cursor: pointer;
+            font-size: 13px;
+            color: #475569;
+            border-radius: 8px;
+            transition: all 0.15s;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .doc-tree-item:hover { background: #eff6ff; color: #2563eb; }
+
+        .doc-tree-item .doc-type-tag {
+            font-size: 11px;
+            padding: 2px 8px;
+            border-radius: 4px;
+            flex-shrink: 0;
+        }
+
+        .doc-type-tag.prd { background: #dbeafe; color: #1d4ed8; }
+        .doc-type-tag.api { background: #dcfce7; color: #15803d; }
+        .doc-type-tag.interaction { background: #fef3c7; color: #92400e; }
+
+        .doc-tree-empty {
+            padding: 8px 16px 8px 28px;
+            font-size: 13px;
+            color: #cbd5e1;
+            font-style: italic;
+        }
+
+        .func-back-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 8px 16px;
+            font-size: 13px;
+            font-weight: 500;
+            color: #2563eb;
+            cursor: pointer;
+            border: 1px solid #bfdbfe;
+            border-radius: 8px;
+            background: #eff6ff;
+            margin: 0 32px 12px;
+            transition: all 0.15s;
+        }
+
+        .func-back-btn:hover { background: #dbeafe; border-color: #93c5fd; }
+
+        .func-info {
+            font-size: 14px;
+            color: #5b7090;
+            margin: 16px 32px 20px;
+            line-height: 1.6;
+            padding: 12px 20px;
+            background: linear-gradient(135deg, #f5f8fd 0%, #eef3fa 100%);
+            border-radius: 8px;
+            border-left: 3px solid #3b82f6;
+        }
+
+        /* ===== 架构总览图 ===== */
+        .arch-diagram {
+            background: #fff;
+            border-radius: 12px;
+            margin: 0 32px 20px;
+            padding: 32px 40px 28px;
+            box-shadow: 0 2px 12px rgba(0,0,0,0.06);
+        }
+        .arch-title {
+            text-align: center;
+            font-size: 20px;
+            font-weight: 700;
+            color: #1a1a2e;
+            margin-bottom: 28px;
+            letter-spacing: 1px;
+        }
+        .arch-layer {
+            border-radius: 10px;
+            padding: 16px 24px 20px;
+            position: relative;
+        }
+        .arch-layer-header {
+            font-size: 13px;
+            font-weight: 700;
+            padding: 5px 16px;
+            border-radius: 5px;
+            display: inline-block;
+            margin-bottom: 14px;
+            letter-spacing: 0.5px;
+        }
+        .arch-layer-core {
+            background: #eff6ff;
+            border: 2px solid #3b82f6;
+        }
+        .arch-layer-core .arch-layer-header {
+            background: #2563eb;
+            color: #fff;
+        }
+        .arch-layer-data {
+            background: #faf5ff;
+            border: 2px solid #8b5cf6;
+        }
+        .arch-layer-data .arch-layer-header {
+            background: #7c3aed;
+            color: #fff;
+        }
+        .arch-layer-platform {
+            background: #fffbeb;
+            border: 2px solid #f59e0b;
+        }
+        .arch-layer-platform .arch-layer-header {
+            background: #d97706;
+            color: #fff;
+        }
+        .arch-flow-row {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0;
+        }
+        .arch-flow-arrow {
+            width: 32px;
+            height: 3px;
+            background: #2563eb;
+            position: relative;
+            margin: 0 4px;
+            flex-shrink: 0;
+        }
+        .arch-flow-arrow::after {
+            content: '';
+            position: absolute;
+            right: -7px;
+            top: -5px;
+            border: 6px solid transparent;
+            border-left: 9px solid #2563eb;
+        }
+        .arch-flow-arrow-pending {
+            background: #cbd5e1;
+        }
+        .arch-flow-arrow-pending::after {
+            border-left-color: #cbd5e1;
+        }
+        .arch-node {
+            border-radius: 8px;
+            padding: 14px 10px;
+            text-align: center;
+            color: #fff;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 62px;
+            min-width: 110px;
+        }
+        .arch-node-name {
+            font-size: 15px;
+            font-weight: 700;
+            line-height: 1.3;
+        }
+        .arch-node-core {
+            background: #2563eb;
+            border: 2px solid #1d4ed8;
+            cursor: pointer;
+            transition: transform 0.15s, box-shadow 0.15s;
+        }
+        .arch-node-core:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 4px 14px rgba(37,99,235,0.35);
+        }
+        .arch-node-pending {
+            background: #f8fafc;
+            border: 2px dashed #cbd5e1;
+            color: #94a3b8;
+        }
+        .arch-node-support {
+            background: #7c3aed;
+            border: 2px solid #6d28d9;
+            flex: 1;
+            cursor: pointer;
+            transition: transform 0.15s, box-shadow 0.15s;
+        }
+        .arch-node-support:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 4px 14px rgba(124,58,237,0.35);
+        }
+        .arch-node-base {
+            background: #0d9488;
+            border: 2px solid #0f766e;
+            flex: 1;
+            cursor: pointer;
+            transition: transform 0.15s, box-shadow 0.15s;
+        }
+        .arch-node-base:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 4px 14px rgba(13,148,136,0.35);
+        }
+        .arch-node-platform {
+            background: #d97706;
+            border: 2px solid #b45309;
+            flex: 1;
+            min-width: 150px;
+        }
+        .arch-dep {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 6px 0;
+        }
+        .arch-dep-line {
+            width: 2px;
+            height: 16px;
+            background: #94a3b8;
+        }
+        .arch-dep-head {
+            width: 0; height: 0;
+            border: 6px solid transparent;
+            border-top: 8px solid #94a3b8;
+            margin-top: -1px;
+        }
+        .arch-dep-label {
+            font-size: 12px;
+            font-weight: 600;
+            color: #94a3b8;
+            margin-top: 3px;
+        }
+        .arch-data-content {
+            display: flex;
+            gap: 18px;
+        }
+        .arch-sub-group {
+            flex: 1;
+            border-radius: 8px;
+            padding: 12px 16px;
+        }
+        .arch-sub-support {
+            background: #f5f3ff;
+            border: 1.5px solid #8b5cf6;
+        }
+        .arch-sub-base {
+            background: #f0fdfa;
+            border: 1.5px solid #14b8a6;
+        }
+        .arch-sub-header {
+            font-size: 12px;
+            font-weight: 700;
+            padding: 4px 12px;
+            border-radius: 4px;
+            display: inline-block;
+            margin-bottom: 10px;
+            color: #fff;
+        }
+        .arch-sub-support .arch-sub-header { background: #7c3aed; }
+        .arch-sub-base .arch-sub-header { background: #0d9488; }
+        .arch-sub-nodes {
+            display: flex;
+            gap: 12px;
+        }
+        .arch-legend {
+            display: flex;
+            gap: 20px;
+            justify-content: center;
+            margin-top: 16px;
+            padding-top: 14px;
+            border-top: 1px solid #e2e8f0;
+        }
+        .arch-legend-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 11px;
+            color: #64748b;
+        }
+        .arch-legend-dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 3px;
+        }
+
+        /* L2 悬浮锚点 */
+        .l2-anchor {
+            position: fixed;
+            right: 16px;
+            top: 50%;
+            transform: translateY(-50%);
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
+            box-shadow: 0 2px 14px rgba(0,0,0,0.07);
+            z-index: 50;
+            padding: 10px 0;
+            display: flex;
+            flex-direction: column;
+            min-width: 130px;
+        }
+        .l2-anchor-header {
+            padding: 4px 16px 8px;
+            font-size: 10px;
+            font-weight: 600;
+            color: #94a3b8;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+        }
+        .l2-anchor-item {
+            padding: 7px 16px;
+            font-size: 12px;
+            color: #64748b;
+            cursor: pointer;
+            border-left: 2px solid transparent;
+            transition: all 0.15s;
+            white-space: nowrap;
+        }
+        .l2-anchor-item:hover {
+            color: #2563eb;
+            background: #eff6ff;
+        }
+        .l2-anchor-item.active {
+            color: #2563eb;
+            border-left-color: #2563eb;
+            font-weight: 500;
+            background: #f5f8fd;
+        }
+
+        /* 引用关系面板 */
+        .refs-panel {
+            position: fixed;
+            left: 12px;
+            bottom: 56px;
+            width: 300px;
+            max-height: 240px;
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            box-shadow: 0 4px 16px rgba(0,0,0,0.08);
+            z-index: 100;
+            display: none;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        .refs-panel.visible { display: flex; }
+        .refs-header {
+            padding: 8px 14px;
+            font-size: 12px;
+            font-weight: 600;
+            color: #334155;
+            border-bottom: 1px solid #e2e8f0;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: #f8fafc;
+        }
+        .refs-close {
+            cursor: pointer;
+            font-size: 16px;
+            color: #94a3b8;
+            line-height: 1;
+        }
+        .refs-close:hover { color: #475569; }
+        .refs-body { overflow-y: auto; padding: 6px 0; flex: 1; }
+        .refs-section { padding: 4px 14px; }
+        .refs-section-title {
+            font-size: 11px;
+            font-weight: 600;
+            color: #94a3b8;
+            margin-bottom: 4px;
+        }
+        .refs-link {
+            display: block;
+            padding: 3px 0;
+            font-size: 12px;
+            color: #2563eb;
+            cursor: pointer;
+            text-decoration: none;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .refs-link:hover { color: #1d4ed8; text-decoration: underline; }
+        .refs-link-in { color: #059669; }
+        .refs-link-in:hover { color: #047857; }
+        .refs-empty { font-size: 11px; color: #cbd5e1; padding: 2px 0; }
+        .refs-toggle {
+            position: fixed;
+            left: 12px;
+            bottom: 20px;
+            padding: 6px 12px;
+            font-size: 12px;
+            font-weight: 500;
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 6px;
+            cursor: pointer;
+            z-index: 101;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+            color: #64748b;
+            display: none;
+        }
+        .refs-toggle.visible { display: block; }
+        .refs-toggle:hover { border-color: #93c5fd; color: #2563eb; }
+        .refs-toggle .refs-count { font-weight: 600; color: #2563eb; }
+
+        /* 空目录占位隐藏 */
+        .sidebar-hidden { display: none !important; }
+        .main-full { flex: 1 !important; }
+
+        /* ─── 根切换 Tabs（engine / repo / profile:*） ─────────────────────── */
+        .root-tabs {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            padding: 10px 14px 4px;
+        }
+        .root-tab {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 4px 10px;
+            font-size: 12px;
+            color: #475569;
+            background: #f1f5f9;
+            border: 1px solid #e2e8f0;
+            border-radius: 999px;
+            cursor: pointer;
+            max-width: 100%;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            transition: all 0.15s;
+        }
+        .root-tab:hover { border-color: #93c5fd; color: #2563eb; background: #eff6ff; }
+        .root-tab.selected {
+            color: #2563eb;
+            background: #eff6ff;
+            border-color: #93c5fd;
+            font-weight: 600;
+        }
+        .root-tab-dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: #16a34a;
+            flex: none;
+        }
+
+        /* ─── 无 profile 落地引导 ─────────────────────────────────────────── */
+        .guide-banner {
+            margin: 18px 24px 0;
+            padding: 12px 18px;
+            font-size: 13px;
+            line-height: 1.7;
+            color: #92400e;
+            background: #fffbeb;
+            border: 1px solid #fde68a;
+            border-radius: 10px;
+        }
+        .guide-banner b { color: #b45309; }
+        .guide-banner code {
+            font-family: inherit;
+            background: #fef3c7;
+            border: 1px solid #fde68a;
+            border-radius: 4px;
+            padding: 1px 6px;
+            color: #92400e;
+            font-size: 12px;
+        }
+        .guide-banner-ok {
+            color: #166534;
+            background: #f0fdf4;
+            border-color: #bbf7d0;
+        }
+        .guide-banner-ok b { color: #15803d; }
+        .guide-section {
+            margin: 18px 24px 0;
+            padding: 18px 22px;
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+        }
+        .guide-section-title {
+            font-size: 14px;
+            font-weight: 600;
+            color: #1e293b;
+            margin-bottom: 14px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .guide-section-title .guide-title-num {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 20px;
+            height: 20px;
+            font-size: 12px;
+            color: #2563eb;
+            background: #dbeafe;
+            border-radius: 6px;
+            flex: none;
+        }
+        .guide-cards {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 14px;
+        }
+        .guide-card {
+            padding: 14px 16px;
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
+        }
+        .guide-card-title {
+            font-size: 13px;
+            font-weight: 600;
+            color: #1e293b;
+            margin-bottom: 8px;
+            display: flex;
+            align-items: center;
+            gap: 7px;
+        }
+        .guide-card-step {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 20px;
+            height: 20px;
+            font-size: 12px;
+            color: #ffffff;
+            background: #2563eb;
+            border-radius: 50%;
+            flex: none;
+        }
+        .guide-card ol { margin: 0; padding-left: 18px; }
+        .guide-card li { font-size: 12.5px; color: #475569; line-height: 1.9; }
+        .guide-card code, .guide-table code, .profile-card code {
+            font-family: inherit;
+            font-size: 11.5px;
+            color: #1d4ed8;
+            background: #eff6ff;
+            border: 1px solid #dbeafe;
+            border-radius: 4px;
+            padding: 1px 5px;
+        }
+        .guide-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 12.5px;
+        }
+        .guide-table th {
+            text-align: left;
+            padding: 8px 12px;
+            color: #475569;
+            background: #f8fafc;
+            border-bottom: 1px solid #e2e8f0;
+            font-weight: 600;
+            white-space: nowrap;
+        }
+        .guide-table td {
+            padding: 8px 12px;
+            color: #334155;
+            border-bottom: 1px solid #f1f5f9;
+            line-height: 1.7;
+            vertical-align: top;
+        }
+        .guide-table tr:last-child td { border-bottom: none; }
+        .profile-cards {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+            gap: 12px;
+        }
+        .profile-card {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 12px 16px;
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.15s;
+        }
+        .profile-card:hover { border-color: #93c5fd; background: #eff6ff; }
+        .profile-card-name { font-size: 13px; font-weight: 600; color: #1e293b; }
+        .profile-card-sub { font-size: 11.5px; color: #64748b; margin-top: 3px; }
+        .profile-card-badge {
+            flex: none;
+            font-size: 11px;
+            padding: 3px 9px;
+            border-radius: 999px;
+            white-space: nowrap;
+        }
+        .profile-card-badge.techstack { color: #6d28d9; background: #f5f3ff; border: 1px solid #ddd6fe; }
+        .profile-card-badge.business  { color: #b45309; background: #fffbeb; border: 1px solid #fde68a; }
+        .guide-links {
+            margin-top: 4px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        .guide-link {
+            font-size: 12.5px;
+            color: #2563eb;
+            cursor: pointer;
+            padding: 5px 12px;
+            background: #eff6ff;
+            border: 1px solid #dbeafe;
+            border-radius: 6px;
+        }
+        .guide-link:hover { background: #dbeafe; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- 左侧导航（文档视图） -->
+        <div class="sidebar" id="docSidebar">
+            <div class="sidebar-header">
+                <h1>AI 工程化引擎文档中心</h1>
+                <p>产品需求 & 设计文档</p>
+            </div>
+
+            <div class="search-box">
+                <input type="text" class="search-input" placeholder="搜索文档..." id="searchInput">
+            </div>
+
+            <div class="root-tabs" id="rootTabs"></div>
+
+            <div class="nav-tree" id="navTree">
+                <div style="padding:30px;text-align:center;color:#94a3b8;">加载中...</div>
+            </div>
+        </div>
+
+        <!-- 右侧内容 -->
+        <div class="main-content" id="mainContent">
+            <div class="content-header">
+                <div class="breadcrumb" id="breadcrumb">
+                    <span>功能视图</span>
+                </div>
+                <div class="header-actions" id="headerActions">
+                    <button class="header-back-btn" id="headerBackBtn" style="display:none;">← 返回</button>
+                    <div class="view-tabs" id="viewTabs">
+                        <button class="view-tab active" data-view="func" onclick="switchView('func')">功能视图</button>
+                        <button class="view-tab" data-view="doc" onclick="switchView('doc')">文档视图</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="content-body">
+                <!-- 功能视图（全屏） -->
+                <div id="funcView">
+                    <div class="func-body" id="funcBody">
+                        <div style="text-align:center;color:#94a3b8;padding:60px;">加载中...</div>
+                    </div>
+                </div>
+
+                <!-- 文档视图内容 -->
+                <div id="docContent">
+                    <div class="empty-state" id="emptyState">
+                        <div class="empty-state-icon">📄</div>
+                        <h2>选择文档查看</h2>
+                        <p>从左侧导航选择要查看的文档</p>
+                    </div>
+                    <iframe class="content-frame" id="contentFrame" style="display: none;"></iframe>
+                    <div class="toc-toggle" id="tocToggle" title="目录">☰</div>
+                    <div class="toc-panel" id="tocPanel">
+                        <div class="toc-header">📑 目录</div>
+                        <div id="tocContent"></div>
+                    </div>
+                    <div class="refs-toggle" id="refsToggle" title="引用关系">🔗</div>
+                    <div class="refs-panel" id="refsPanel">
+                        <div class="refs-header">
+                            <span>🔗 引用关系</span>
+                            <span class="refs-close" onclick="closeRefs()">×</span>
+                        </div>
+                        <div class="refs-body" id="refsBody"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let docTree = [];
+        let currentDoc = null;
+        let allFileNodes = [];
+        let docHeadings = [];
+        let currentRefsPath = null;
+        let pendingPath = null;   // URL ?path= 深链（声明置顶：checkUrlPath 在文件中部即对其赋值）
+
+        // 中英文名称映射（从 API 动态加载）
+        let nameMap = {};
+
+        // 多根状态（/api/roots：engine / repo / profile:<name>）
+        let rootsList = [];
+        let activeProfile = null;      // 激活的业务 profile 名（null = 未激活）
+        let currentRootId = null;      // 当前浏览的根
+        let rootsReady = null;         // loadRoots 的 Promise（renderL1 等待其完成）
+
+        function loadNameMap() {
+            return fetch('/dc/api/names')
+                .then(res => res.json())
+                .then(data => { nameMap = data; })
+                .catch(() => {});
+        }
+
+        // 硬编码兜底（API 加载失败时使用，仅含通用术语；权威词条在 doc-center/defaults/doc-center.json）
+        const fallbackNameMap = {
+            'ai-guide': 'AI开发指南',
+            'api': 'API接口设计',
+            'application-arch': '应用架构',
+            'arch-design': '架构设计',
+            'architecture-overview': '架构概览',
+            'asset-migration': '资产迁移清单',
+            'business-arch': '业务架构',
+            'CHANGELOG': '变更日志',
+            'CLAUDE': '项目知识入口',
+            'common-enums': '通用枚举',
+            'common-roles': '通用角色',
+            'common-spec': '通用规范',
+            'ddl': '数据库表结构',
+            'demo-guide': '示例指南',
+            'design': '设计文档',
+            'design-decisions': '设计决策',
+            'doc-center': '文档中心',
+            'engine': '引擎',
+            'engine-abstract': '引擎抽象设计',
+            'extension-guide': '接入指南',
+            'feature-arch': '功能架构',
+            'frontend-framework': '前端框架',
+            'INDEX': '状态索引',
+            'knowledge': '知识库',
+            'pipeline-definition': '流水线定义',
+            'profile-spec': 'Profile契约',
+            'README': '说明',
+            'reference': '参考资料',
+            'service-pool': '选择服务池',
+            'state-machine': '状态机',
+            'validation-checklist': '验证清单',
+            'workflow': '工作流引擎',
+            'workspace': '工作区',
+            'agents': '智能体',
+            'commands': '命令',
+            'rules': '规则',
+            'skills': '技能'
+        };
+
+        function translateName(name) {
+            if (nameMap[name] !== undefined) return nameMap[name];
+            if (fallbackNameMap[name] !== undefined) return fallbackNameMap[name];
+            // 带编号前缀的名字（如 01-pipeline-definition）剥离前缀后再查一次
+            const m = name.match(/^((?:[A-Z]-)?\d{1,2}[-_])(.+)$/);
+            if (m) {
+                const t = nameMap[m[2]] !== undefined ? nameMap[m[2]]
+                        : fallbackNameMap[m[2]] !== undefined ? fallbackNameMap[m[2]] : undefined;
+                if (t !== undefined) return m[1] + t;
+            }
+            return name;
+        }
+
+        // 递归翻译树节点
+        function translateTree(nodes) {
+            nodes.forEach(node => {
+                node.displayName = translateName(node.displayName);
+                if (node.children) translateTree(node.children);
+            });
+        }
+
+        // 图标映射
+        const categoryIcons = {
+            'feature-arch': '📊',
+            'prd-design': '📋',
+            'api-design': '🔌',
+            'interaction-design': '🎨'
+        };
+
+        function getCategoryIcon(name) {
+            for (const [key, icon] of Object.entries(categoryIcons)) {
+                if (name.includes(key)) return icon;
+            }
+            return '📁';
+        }
+
+        // ─── 多根：根列表加载与切换 ──────────────────────────────────────────
+
+        function loadRoots() {
+            return fetch('/dc/api/roots')
+                .then(res => res.json())
+                .then(data => {
+                    rootsList = data.roots || [];
+                    activeProfile = data.active || null;
+                    if (!currentRootId) {
+                        const activeRoot = rootsList.find(r => r.active && r.type === 'profile');
+                        currentRootId = activeRoot ? activeRoot.id : 'engine';
+                    }
+                    renderRootTabs();
+                })
+                .catch(() => {
+                    if (!currentRootId) currentRootId = 'engine';
+                    renderRootTabs();
+                });
+        }
+
+        function renderRootTabs() {
+            const bar = document.getElementById('rootTabs');
+            if (!bar) return;
+            bar.innerHTML = rootsList.map(r => {
+                const selected = r.id === currentRootId;
+                const dot = r.active ? '<span class="root-tab-dot" title="已激活"></span>' : '';
+                return `<div class="root-tab${selected ? ' selected' : ''}" data-root="${escapeHtml(r.id)}" title="${escapeHtml(r.title)}">${dot}${escapeHtml(r.title)}</div>`;
+            }).join('');
+            bar.querySelectorAll('.root-tab').forEach(tab => {
+                tab.addEventListener('click', () => switchRoot(tab.dataset.root));
+            });
+        }
+
+        function switchRoot(rootId) {
+            if (!rootId || rootId === currentRootId) return;
+            currentRootId = rootId;
+            renderRootTabs();
+            resetView();
+            loadDocTree();
+        }
+
+        // 浏览某根的文档（从功能视图引导卡片进入）
+        function browseRoot(rootId) {
+            switchView('doc');
+            switchRoot(rootId);
+        }
+
+        // 在文档视图中打开引擎手册某文档（必要时先切到 engine 根）
+        function openEngineDoc(filePath) {
+            switchView('doc');
+            if (currentRootId !== 'engine') {
+                pendingPath = filePath;   // 树加载完成后由 loadDocTree 消费
+                switchRoot('engine');
+            } else {
+                navigateToDoc(filePath);
+            }
+        }
+
+        // 加载文档树（按当前根）
+        function loadDocTree() {
+            loadNameMap().then(() => {
+            fetch('/dc/api/tree?root=' + encodeURIComponent(currentRootId || 'engine'))
+                .then(res => res.json())
+                .then(tree => {
+                    if (!Array.isArray(tree)) throw new Error(tree.error || '文档树数据异常');
+                    translateTree(tree);
+                    docTree = tree;
+                    allFileNodes = [];
+                    collectAllFiles(tree, []);
+                    renderNavTree();
+                    // 处理 URL 参数中的待导航路径：当前根找不到时按路径推断所属根并切换
+                    if (pendingPath) {
+                        const target = pendingPath;
+                        pendingPath = null;
+                        if (findNodeByPath(target)) {
+                            navigateToDoc(target);
+                        } else {
+                            const rid = inferRootId(target);
+                            if (rid && rid !== currentRootId && rootsList.some(r => r.id === rid)) {
+                                pendingPath = target;   // 交给换根后的下一次 loadDocTree 消费
+                                switchRoot(rid);
+                            } else {
+                                openDocDirect(target);
+                            }
+                        }
+                    }
+                })
+                .catch(err => {
+                    document.getElementById('navTree').innerHTML =
+                        `<div style="padding:20px;color:#cf222e;">加载失败: ${err.message}</div>`;
+                });
+            });
+        }
+
+        // 由仓库相对路径推断所属根（多根深链用）
+        function inferRootId(filePath) {
+            if (filePath === 'CLAUDE.md' || filePath === 'README.md') return 'repo';
+            if (filePath.startsWith('engine/')) return 'engine';
+            const m = filePath.match(/^profiles\/([^/]+)\//);
+            if (m) return 'profile:' + m[1];
+            return null;
+        }
+
+        // 文件不在当前导航树时直接加载（不高亮导航项）
+        function openDocDirect(filePath) {
+            const name = filePath.split('/').pop().replace(/\.(md|sql)$/, '');
+            const docItem = { path: filePath, displayName: translateName(name), name: name };
+            currentDoc = docItem;
+            document.getElementById('emptyState').style.display = 'none';
+            document.getElementById('contentFrame').style.display = 'block';
+            updateBreadcrumb(docItem);
+            loadDocument(docItem);
+        }
+
+        // 根据文件路径在文档视图中定位并打开文档
+        function navigateToDoc(filePath) {
+            const node = findNodeByPath(filePath);
+            if (!node) return;
+            currentDoc = node;
+
+            // 在导航树中展开所有父级
+            expandToPath(filePath);
+
+            // 高亮文档项
+            document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('active'));
+            const item = document.querySelector(`.nav-item[data-path="${escapeHtml(filePath)}"]`);
+            if (item) {
+                item.classList.add('active');
+                // 滚动到可见
+                item.scrollIntoView({ block: 'center', behavior: 'smooth' });
+            }
+
+            // 加载文档
+            updateBreadcrumb(node);
+            loadDocument(node);
+        }
+
+        // 在导航树中展开到指定路径
+        function expandToPath(filePath) {
+            // 展开所有分类
+            document.querySelectorAll('.nav-group').forEach(g => g.classList.add('expanded'));
+            // 展开所有子目录
+            document.querySelectorAll('.nav-dir').forEach(d => {
+                if (d.dataset.isempty !== '1') {
+                    d.classList.add('expanded');
+                    const children = d.nextElementSibling;
+                    if (children && children.classList.contains('nav-children')) {
+                        children.classList.add('expanded');
+                    }
+                }
+            });
+        }
+
+        // 收集所有文件节点（用于搜索）
+        function collectAllFiles(nodes, breadcrumbs) {
+            nodes.forEach(node => {
+                if (node.type === 'file') {
+                    node._breadcrumbs = [...breadcrumbs];
+                    allFileNodes.push(node);
+                } else if (node.type === 'directory' && node.children) {
+                    collectAllFiles(node.children, [...breadcrumbs, node.displayName]);
+                }
+            });
+        }
+
+        // 渲染导航树
+        function renderNavTree() {
+            const navTree = document.getElementById('navTree');
+            let html = '';
+
+            docTree.forEach((category, catIndex) => {
+                html += `<div class="nav-group" data-cat="${catIndex}">`;
+                html += `<div class="nav-group-header">`;
+                html += `<span class="group-title"><span class="group-icon">${category.type === 'file' ? '📄' : getCategoryIcon(category.name)}</span>${category.displayName}</span>`;
+                html += `<span class="toggle-icon">▶</span>`;
+                html += `</div>`;
+                html += `<div class="nav-group-items">`;
+                // 顶层文件节点（如 engine/ 下的 01-pipeline-definition.md）直接作为组内条目
+                html += category.type === 'file'
+                    ? renderChildren([category], 0)
+                    : renderChildren(category.children || [], 0);
+                html += `</div>`;
+                html += `</div>`;
+            });
+
+            navTree.innerHTML = html;
+
+            // 绑定分类展开/收起
+            document.querySelectorAll('.nav-group-header').forEach(header => {
+                header.addEventListener('click', () => {
+                    const group = header.parentElement;
+                    group.classList.toggle('expanded');
+                });
+            });
+
+            // 绑定子目录（点击展开/收起，空目录显示暂无内容）
+            document.querySelectorAll('.nav-dir').forEach(dir => {
+                dir.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    if (dir.dataset.isempty === '1') {
+                        document.querySelectorAll('.nav-dir').forEach(d => d.classList.remove('active'));
+                        document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('active'));
+                        dir.classList.add('active');
+                        showEmptyDir(dir.dataset.name, dir.dataset.path);
+                    } else {
+                        dir.classList.toggle('expanded');
+                        const children = dir.nextElementSibling;
+                        if (children && children.classList.contains('nav-children')) {
+                            children.classList.toggle('expanded');
+                        }
+                    }
+                });
+            });
+
+            // 绑定文件选择
+            document.querySelectorAll('.nav-item').forEach(item => {
+                item.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    selectDocument(item);
+                });
+            });
+
+            // 默认展开第一个分类
+            const firstGroup = document.querySelector('.nav-group');
+            if (firstGroup) firstGroup.classList.add('expanded');
+        }
+
+        function renderChildren(children, depth) {
+            let html = '';
+            children.forEach(node => {
+                if (node.type === 'directory') {
+                    const icon = node.isEmpty ? '📂' : '📁';
+                    html += `<div class="nav-dir" data-path="${escapeHtml(node.path)}" data-name="${escapeHtml(node.displayName)}" data-isempty="${node.isEmpty ? '1' : '0'}">`;
+                    html += `<span class="dir-name">${icon} ${node.displayName}</span>`;
+                    if (!node.isEmpty) {
+                        html += `<span class="dir-toggle">▶</span>`;
+                    }
+                    html += `</div>`;
+                    html += `<div class="nav-children">`;
+                    if (node.children) {
+                        html += renderChildren(node.children, depth + 1);
+                    }
+                    html += `</div>`;
+                } else {
+                    const ext = node.name.split('.').pop().toLowerCase();
+                    const typeLabel = ext === 'sql' ? 'SQL' : 'MD';
+                    const typeClass = ext === 'sql' ? 'doc-type-sql' : 'doc-type-md';
+                    html += `<div class="nav-item" data-path="${escapeHtml(node.path)}" data-name="${escapeHtml(node.displayName)}">`;
+                    html += `<span class="item-name">${escapeHtml(node.displayName)}</span>`;
+                    html += `<span class="doc-type ${typeClass}">${typeLabel}</span>`;
+                    html += `</div>`;
+                }
+            });
+            return html;
+        }
+
+        function escapeHtml(str) {
+            const div = document.createElement('div');
+            div.textContent = str;
+            return div.innerHTML;
+        }
+
+        // 选择文档
+        function selectDocument(item) {
+            document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('active'));
+            item.classList.add('active');
+
+            const filePath = item.dataset.path;
+            const fileName = item.dataset.name;
+
+            // 找到对应节点获取面包屑
+            const node = findNodeByPath(filePath);
+            if (node) {
+                currentDoc = node;
+                loadDocument(node);
+                updateBreadcrumb(node);
+            }
+
+            // 确保父级展开
+            let parent = item.closest('.nav-children');
+            while (parent) {
+                parent.classList.add('expanded');
+                const dir = parent.previousElementSibling;
+                if (dir && dir.classList.contains('nav-dir')) {
+                    dir.classList.add('expanded');
+                }
+                const outerGroup = parent.closest('.nav-group-items');
+                if (outerGroup) {
+                    const group = outerGroup.parentElement;
+                    if (group) group.classList.add('expanded');
+                }
+                parent = parent.parentElement ? parent.parentElement.closest('.nav-children') : null;
+            }
+        }
+
+        function findNodeByPath(filePath) {
+            let result = null;
+            function search(nodes) {
+                for (const node of nodes) {
+                    if (node.type === 'file' && node.path === filePath) {
+                        result = node;
+                        return;
+                    }
+                    if (node.children) search(node.children);
+                }
+            }
+            search(docTree);
+            return result;
+        }
+
+        // 加载文档
+        function loadDocument(docItem) {
+            const emptyState = document.getElementById('emptyState');
+            const contentFrame = document.getElementById('contentFrame');
+
+            emptyState.style.display = 'none';
+            contentFrame.style.display = 'block';
+
+            const filePath = docItem.path;
+            const ext = filePath.split('.').pop().toLowerCase();
+
+            // HTML / SVG 文件直接通过 iframe.src 加载，以保证正确渲染和内部链接可用
+            if (ext === 'html' || ext === 'svg') {
+                docHeadings = [];
+                contentFrame.src = '/' + filePath;
+                contentFrame.onload = function() {
+                    buildTOC();
+                    loadRefs(filePath);
+                    setupIframeLinkHandler(docItem);
+                };
+                return;
+            }
+
+            fetch(`/dc/api/file?path=${encodeURIComponent(filePath)}`)
+                .then(res => {
+                    if (!res.ok) throw new Error(`HTTP ${res.status}: ${res.statusText}`);
+                    return res.text();
+                })
+                .then(content => {
+                    if (ext === 'md') {
+                        // 自定义 renderer 收集标题生成目录
+                        const headingMap = {};
+                        docHeadings = [];
+
+                        marked.use({
+                            renderer: {
+                                heading(text, level) {
+                                    const rawText = text.replace(/<[^>]*>/g, '');
+                                    let id = rawText.toLowerCase().replace(/[^\w一-鿿]+/g, '-').replace(/^-|-$/g, '');
+                                    if (headingMap[id] !== undefined) {
+                                        headingMap[id]++;
+                                        id = id + '-' + headingMap[id];
+                                    } else {
+                                        headingMap[id] = 0;
+                                    }
+                                    docHeadings.push({ level, text: rawText, id });
+                                    return `<h${level} id="${id}">${text}</h${level}>`;
+                                }
+                            }
+                        });
+
+                        marked.setOptions({
+                            gfm: true,
+                            breaks: false,
+                            highlight: function(code, lang) {
+                                if (lang && hljs.getLanguage(lang)) {
+                                    return hljs.highlight(code, { language: lang }).value;
+                                }
+                                return hljs.highlightAuto(code).value;
+                            }
+                        });
+
+                        const htmlContent = marked.parse(content);
+                        docHeadings = docHeadings.filter(h => h.level >= 2 && h.level <= 4);
+                        contentFrame.srcdoc = buildDocHtml(htmlContent, docItem);
+                        contentFrame.onload = function() {
+                            buildTOC();
+                            loadRefs(filePath);
+                            setupIframeLinkHandler(docItem);
+                        };
+                    } else if (ext === 'sql') {
+                        docHeadings = [];
+                        const escaped = escapeHtml(content);
+                        contentFrame.srcdoc = buildDocHtml(`<pre><code class="language-sql">${escaped}</code></pre>`, docItem);
+                        contentFrame.onload = function() {
+                            buildTOC();
+                            loadRefs(filePath);
+                            setupIframeLinkHandler(docItem);
+                        };
+                    } else {
+                        docHeadings = [];
+                        contentFrame.srcdoc = buildDocHtml(`<pre><code>${escapeHtml(content)}</code></pre>`, docItem);
+                        contentFrame.onload = function() {
+                            buildTOC();
+                            loadRefs(filePath);
+                            setupIframeLinkHandler(docItem);
+                        };
+                    }
+                })
+                .catch(err => {
+                    docHeadings = [];
+                    contentFrame.srcdoc = buildDocHtml(
+                        `<div style="color:#cf222e;"><h2>加载文档失败</h2><p>路径：${escapeHtml(filePath)}</p><p>错误：${escapeHtml(err.message)}</p></div>`,
+                        docItem
+                    );
+                    contentFrame.onload = function() { buildTOC(); loadRefs(filePath); };
+                });
+        }
+
+        // 拦截 iframe 内链接点击，实现跨文档导航
+        function setupIframeLinkHandler(docItem) {
+            const iframe = document.getElementById('contentFrame');
+            try {
+                const iframeDoc = iframe.contentDocument || iframe.contentWindow.document;
+                if (!iframeDoc) return;
+                iframeDoc.addEventListener('click', function(e) {
+                    const link = e.target.closest('a');
+                    if (!link) return;
+                    const href = link.getAttribute('href');
+                    if (!href || href.startsWith('http://') || href.startsWith('https://') || href.startsWith('mailto:')) return;
+                    // 保留 target="_blank" 的原生行为
+                    if (link.getAttribute('target') === '_blank') return;
+
+                    // 处理文档内锚点跳转：使用 scrollIntoView 平滑定位
+                    if (href.startsWith('#')) {
+                        e.preventDefault();
+                        const id = href.substring(1);
+                        const target = iframeDoc.getElementById(id);
+                        if (target) {
+                            target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                        }
+                        return;
+                    }
+
+                    // 基于文档目录解析相对路径
+                    const docDir = docItem.path.substring(0, docItem.path.lastIndexOf('/') + 1);
+                    const resolvedUrl = new URL(href, window.location.origin + '/' + docDir);
+                    let targetPath = resolvedUrl.pathname.replace(/^\//, '');
+
+                    if (/\.(md|html|svg)$/i.test(targetPath)) {
+                        e.preventDefault();
+                        navigateToPath(targetPath);
+                    }
+                });
+            } catch (err) {
+                // 跨域限制时忽略
+            }
+        }
+
+        // 根据路径导航到文档（支持 md/html/svg）
+        function navigateToPath(filePath) {
+            const ext = filePath.split('.').pop().toLowerCase();
+
+            if (ext === 'html' || ext === 'svg') {
+                // 直接在 iframe 中加载
+                const iframe = document.getElementById('contentFrame');
+                document.getElementById('emptyState').style.display = 'none';
+                iframe.style.display = 'block';
+                docHeadings = [];
+                iframe.onload = function() {
+                    buildTOC();
+                    loadRefs(filePath);
+                    setupIframeLinkHandler({ path: filePath });
+                };
+                iframe.src = '/' + filePath;
+
+                // 更新面包屑
+                const name = filePath.split('/').pop().replace(/\.[^.]+$/, '');
+                document.getElementById('breadcrumb').innerHTML = `
+                    <span class="breadcrumb-item" onclick="resetView()">文档中心</span>
+                    <span class="breadcrumb-separator">/</span>
+                    <span>${escapeHtml(name)}</span>
+                `;
+                return;
+            }
+
+            if (ext === 'md') {
+                const node = findNodeByPath(filePath);
+                if (node) {
+                    const item = document.querySelector(`.nav-item[data-path="${escapeHtml(filePath)}"]`);
+                    if (item) {
+                        selectDocument(item);
+                    } else {
+                        currentDoc = node;
+                        loadDocument(node);
+                        updateBreadcrumb(node);
+                    }
+                } else {
+                    // 文件不在导航树中（如 .claude/rules/），直接通过 API 加载
+                    currentDoc = { name: filePath.split('/').pop(), path: filePath, type: 'file' };
+                    loadDocument(currentDoc);
+                    updateBreadcrumb(currentDoc);
+                }
+            }
+        }
+
+        // 生成悬浮目录
+        function buildTOC() {
+            const tocPanel = document.getElementById('tocPanel');
+            const tocToggle = document.getElementById('tocToggle');
+            const tocContent = document.getElementById('tocContent');
+
+            if (docHeadings.length === 0) {
+                tocPanel.classList.remove('visible');
+                tocToggle.classList.remove('visible');
+                return;
+            }
+
+            let html = '';
+            docHeadings.forEach(h => {
+                html += `<div class="toc-item level-${h.level}" data-id="${escapeHtml(h.id)}" onclick="scrollToHeading('${escapeHtml(h.id)}')">${escapeHtml(h.text)}</div>`;
+            });
+            tocContent.innerHTML = html;
+
+            tocPanel.classList.add('visible');
+            tocToggle.classList.add('visible');
+
+            // 默认目录折叠，显示切换按钮
+            tocPanel.style.display = 'none';
+        }
+
+        // 跳转到标题
+        function scrollToHeading(id) {
+            const iframe = document.getElementById('contentFrame');
+            try {
+                const iframeDoc = iframe.contentDocument || iframe.contentWindow.document;
+                const target = iframeDoc.getElementById(id);
+                if (target) {
+                    target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }
+            } catch (e) {
+                console.error('Scroll to heading failed:', e);
+            }
+        }
+        window.scrollToHeading = scrollToHeading;
+
+        function buildDocHtml(body, docItem) {
+            return `<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/highlight.js@11/styles/github.min.css">
+<style>
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+    font-size: 16px;
+    line-height: 1.6;
+    color: #24292f;
+    background: #ffffff;
+    padding: 32px 48px;
+    max-width: 980px;
+    margin: 0 auto;
+  }
+  h1, h2, h3, h4, h5, h6 {
+    margin-top: 24px;
+    margin-bottom: 16px;
+    font-weight: 600;
+    line-height: 1.25;
+    color: #1f2328;
+  }
+  h1 { font-size: 2em; padding-bottom: .3em; border-bottom: 1px solid #d0d7de; }
+  h2 { font-size: 1.5em; padding-bottom: .3em; border-bottom: 1px solid #d0d7de; }
+  h3 { font-size: 1.25em; }
+  h4 { font-size: 1em; }
+  p { margin-top: 0; margin-bottom: 16px; }
+  a { color: #0969da; text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  code {
+    font-family: ui-monospace, SFMono-Regular, SF Mono, Menlo, Consolas, Liberation Mono, monospace;
+    font-size: 85%;
+    background: rgba(175,184,193,0.2);
+    padding: .2em .4em;
+    border-radius: 6px;
+  }
+  pre {
+    font-size: 85%;
+    line-height: 1.45;
+    background: #f6f8fa;
+    border-radius: 6px;
+    padding: 16px;
+    overflow: auto;
+    margin-bottom: 16px;
+  }
+  pre code {
+    background: transparent;
+    padding: 0;
+    font-size: 100%;
+    white-space: pre;
+  }
+  table {
+    border-spacing: 0;
+    border-collapse: collapse;
+    width: max-content;
+    max-width: 100%;
+    overflow: auto;
+    margin-bottom: 16px;
+    display: block;
+  }
+  th {
+    font-weight: 600;
+    background: #f6f8fa;
+  }
+  th, td {
+    padding: 6px 13px;
+    border: 1px solid #d0d7de;
+  }
+  tr:nth-child(2n) { background: #f6f8fa; }
+  blockquote {
+    margin: 0 0 16px 0;
+    padding: 0 1em;
+    color: #656d76;
+    border-left: .25em solid #d0d7de;
+  }
+  blockquote > :first-child { margin-top: 0; }
+  blockquote > :last-child { margin-bottom: 0; }
+  ul, ol {
+    margin-top: 0;
+    margin-bottom: 16px;
+    padding-left: 2em;
+  }
+  li { margin: 4px 0; }
+  li + li { margin-top: .25em; }
+  hr {
+    height: .25em;
+    padding: 0;
+    margin: 24px 0;
+    background-color: #d0d7de;
+    border: 0;
+  }
+  img { max-width: 100%; }
+</style>
+</head>
+<body>${body}</body>
+</html>`;
+        }
+
+        // 更新面包屑
+        function updateBreadcrumb(docItem) {
+            const breadcrumb = document.getElementById('breadcrumb');
+            let html = `<span class="breadcrumb-item" onclick="resetView()">文档中心</span>`;
+
+            // 找到分类
+            for (const cat of docTree) {
+                const found = findInTree(cat, docItem.path);
+                if (found) {
+                    html += `<span class="breadcrumb-separator">/</span>`;
+                    html += `<span class="breadcrumb-item">${escapeHtml(cat.displayName)}</span>`;
+                    // 面包屑中间路径
+                    if (docItem._breadcrumbs) {
+                        docItem._breadcrumbs.forEach(crumb => {
+                            html += `<span class="breadcrumb-separator">/</span>`;
+                            html += `<span>${escapeHtml(crumb)}</span>`;
+                        });
+                    }
+                    html += `<span class="breadcrumb-separator">/</span>`;
+                    html += `<span>${escapeHtml(docItem.displayName)}</span>`;
+                    break;
+                }
+            }
+
+            breadcrumb.innerHTML = html;
+        }
+
+        function findInTree(node, targetPath) {
+            if (node.type === 'file' && node.path === targetPath) return true;
+            if (node.children) {
+                for (const child of node.children) {
+                    if (findInTree(child, targetPath)) return true;
+                }
+            }
+            return false;
+        }
+
+        // 显示空目录提示
+        function showEmptyDir(name, path) {
+            const emptyState = document.getElementById('emptyState');
+            const contentFrame = document.getElementById('contentFrame');
+            emptyState.style.display = 'flex';
+            contentFrame.style.display = 'none';
+            emptyState.querySelector('.empty-state-icon').textContent = '📂';
+            emptyState.querySelector('h2').textContent = escapeHtml(name);
+            emptyState.querySelector('p').textContent = '暂无内容';
+            document.getElementById('breadcrumb').innerHTML = `
+                <span class="breadcrumb-item" onclick="resetView()">文档中心</span>
+                <span class="breadcrumb-separator">/</span>
+                <span>${escapeHtml(name)}</span>
+            `;
+            document.getElementById('tocPanel').classList.remove('visible');
+            document.getElementById('tocToggle').classList.remove('visible');
+            document.getElementById('tocPanel').style.display = 'none';
+            document.getElementById('refsToggle').classList.remove('visible');
+            document.getElementById('refsPanel').classList.remove('visible');
+        }
+
+        function resetView() {
+            document.getElementById('emptyState').style.display = 'flex';
+            document.getElementById('contentFrame').style.display = 'none';
+            document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('active'));
+            document.querySelectorAll('.nav-dir').forEach(d => d.classList.remove('active'));
+            document.getElementById('breadcrumb').innerHTML = '<span>请选择文档</span>';
+            document.getElementById('tocPanel').classList.remove('visible');
+            document.getElementById('tocToggle').classList.remove('visible');
+            document.getElementById('tocPanel').style.display = 'none';
+            document.getElementById('refsToggle').classList.remove('visible');
+            document.getElementById('refsPanel').classList.remove('visible');
+            currentDoc = null;
+        }
+
+        // 搜索功能
+        document.getElementById('searchInput').addEventListener('input', (e) => {
+            const keyword = e.target.value.trim().toLowerCase();
+            const navTree = document.getElementById('navTree');
+
+            if (!keyword) {
+                // 恢复显示所有
+                navTree.querySelectorAll('.nav-group').forEach(g => g.style.display = '');
+                navTree.querySelectorAll('.nav-item').forEach(i => i.style.display = '');
+                navTree.querySelectorAll('.nav-dir').forEach(d => d.style.display = '');
+                navTree.querySelectorAll('.nav-children').forEach(c => c.classList.remove('expanded'));
+                document.querySelectorAll('.nav-dir').forEach(d => d.classList.remove('expanded'));
+                return;
+            }
+
+            // 过滤
+            const matches = allFileNodes.filter(n =>
+                n.displayName.toLowerCase().includes(keyword) ||
+                n.name.toLowerCase().includes(keyword)
+            );
+
+            navTree.querySelectorAll('.nav-group').forEach(g => g.style.display = 'none');
+            navTree.querySelectorAll('.nav-item').forEach(i => i.style.display = 'none');
+            navTree.querySelectorAll('.nav-dir').forEach(d => d.style.display = 'none');
+
+            if (matches.length > 0) {
+                // 展开匹配项所在的分类和目录
+                const seenCategories = new Set();
+                matches.forEach(node => {
+                    // 找到所属分类
+                    for (const cat of docTree) {
+                        if (findInTree(cat, node.path)) {
+                            const catIndex = docTree.indexOf(cat);
+                            seenCategories.add(catIndex);
+                            const group = navTree.querySelector(`.nav-group[data-cat="${catIndex}"]`);
+                            if (group) {
+                                group.style.display = '';
+                                group.classList.add('expanded');
+                            }
+                            break;
+                        }
+                    }
+                    const item = navTree.querySelector(`.nav-item[data-path="${escapeHtml(node.path)}"]`);
+                    if (item) {
+                        item.style.display = '';
+                        let parent = item.parentElement;
+                        while (parent) {
+                            if (parent.classList.contains('nav-children')) {
+                                parent.classList.add('expanded');
+                                const dir = parent.previousElementSibling;
+                                if (dir) {
+                                    dir.style.display = '';
+                                    dir.classList.add('expanded');
+                                }
+                            }
+                            if (parent.classList.contains('nav-group-items')) {
+                                parent.style.display = '';
+                            }
+                            parent = parent.parentElement;
+                        }
+                    }
+                });
+            }
+        });
+
+        // TOC 切换按钮
+        document.getElementById('tocToggle').addEventListener('click', () => {
+            const tocPanel = document.getElementById('tocPanel');
+            if (tocPanel.style.display === 'none') {
+                tocPanel.style.display = '';
+            } else {
+                tocPanel.style.display = 'none';
+            }
+        });
+
+        // 引用关系
+        function loadRefs(filePath) {
+            const refsToggle = document.getElementById('refsToggle');
+            const refsPanel = document.getElementById('refsPanel');
+            refsToggle.classList.remove('visible');
+            refsPanel.classList.remove('visible');
+            currentRefsPath = null;
+
+            fetch(`/dc/api/refs?path=${encodeURIComponent(filePath)}`)
+                .then(res => res.json())
+                .then(data => {
+                    const refs = data.refs || [];
+                    const refedBy = data.refedBy || [];
+                    const total = refs.length + refedBy.length;
+                    currentRefsPath = filePath;
+
+                    refsToggle.classList.add('visible');
+                    refsToggle.innerHTML = '🔗 ' + (total > 0 ? `<span class="refs-count">${total}</span>` : '0');
+
+                    let html = '';
+                    if (refs.length > 0) {
+                        html += '<div class="refs-section"><div class="refs-section-title">引用以下文档</div>';
+                        refs.forEach(r => {
+                            const name = r.split('/').pop().replace(/\.(md|sql)$/, '');
+                            html += `<div class="refs-link" data-refpath="${escapeHtml(r)}">${escapeHtml(translateName(name))}</div>`;
+                        });
+                        html += '</div>';
+                    }
+                    if (refedBy.length > 0) {
+                        html += '<div class="refs-section"><div class="refs-section-title">被以下文档引用</div>';
+                        refedBy.forEach(r => {
+                            const name = r.split('/').pop().replace(/\.(md|sql)$/, '');
+                            html += `<div class="refs-link refs-link-in" data-refpath="${escapeHtml(r)}">${escapeHtml(translateName(name))}</div>`;
+                        });
+                        html += '</div>';
+                    }
+                    if (total === 0) {
+                        html += '<div class="refs-empty" style="padding:8px 14px;">暂无引用关系</div>';
+                    }
+                    document.getElementById('refsBody').innerHTML = html;
+                })
+                .catch(err => { /* silent */ });
+        }
+
+        function closeRefs() {
+            document.getElementById('refsPanel').classList.remove('visible');
+        }
+
+        function navigateRefDoc(filePath) {
+            closeRefs();
+            switchView('doc');
+            // 先尝试从树中定位，找不到则按根推断切换或直接加载
+            const node = findNodeByPath(filePath);
+            if (node) {
+                navigateToDoc(filePath);
+            } else {
+                const rid = inferRootId(filePath);
+                if (rid && rid !== currentRootId && rootsList.some(r => r.id === rid)) {
+                    pendingPath = filePath;   // 换根后由 loadDocTree 消费并定位
+                    switchRoot(rid);
+                } else {
+                    openDocDirect(filePath);
+                }
+            }
+        }
+
+        document.getElementById('refsToggle').addEventListener('click', (e) => {
+            e.stopPropagation();
+            const refsPanel = document.getElementById('refsPanel');
+            refsPanel.classList.toggle('visible');
+        });
+
+        document.getElementById('refsBody').addEventListener('click', (e) => {
+            const link = e.target.closest('.refs-link');
+            if (!link) return;
+            const filePath = link.dataset.refpath;
+            if (filePath) navigateRefDoc(filePath);
+        });
+
+        // ⚠️ 初始化统一在脚本末尾执行（见"默认初始"块）——
+        // checkUrlPath→switchView 会触碰 currentView 等本节之后声明的状态，前置执行会触发 TDZ ReferenceError
+
+        // ========== 功能视图 ==========
+
+        let currentView = 'func'; // 'func' | 'doc'
+        let funcLevel = 1;       // 1=领域对象, 2=鱼骨图, 3=文档目录
+        let funcDomainId = null; // 当前领域
+        let funcModuleCode = null; // 当前模块
+        let domainsData = {};       // 鱼骨图数据
+        let domainDetailsData = {}; // 领域对象详情
+
+        // 视图切换
+        function switchView(view) {
+            currentView = view;
+            const docSidebar = document.getElementById('docSidebar');
+            const funcView = document.getElementById('funcView');
+            const docContent = document.getElementById('docContent');
+            const backBtn = document.getElementById('headerBackBtn');
+            const breadcrumb = document.getElementById('breadcrumb');
+            const tabs = document.querySelectorAll('.view-tab');
+
+            tabs.forEach(t => t.classList.toggle('active', t.dataset.view === view));
+
+            if (view === 'doc') {
+                docSidebar.classList.remove('sidebar-hidden');
+                funcView.classList.remove('visible');
+                docContent.classList.remove('hidden');
+                backBtn.style.display = 'none';
+                if (!currentDoc) {
+                    breadcrumb.innerHTML = '<span>请选择文档</span>';
+                }
+            } else {
+                docSidebar.classList.add('sidebar-hidden');
+                funcView.classList.add('visible');
+                docContent.classList.add('hidden');
+                backBtn.style.display = 'none';
+                // 恢复功能视图 header
+                if (funcLevel === 1 || !funcDomainId) {
+                    breadcrumb.innerHTML = '<span>功能视图</span>';
+                } else {
+                    // 恢复当前层级的 header
+                    if (funcLevel === 2) {
+                        const domain = domainsData[funcDomainId];
+                        updateFuncHeader(domain ? domain.name : '', []);
+                    } else if (funcLevel === 3) {
+                        // 重新触发 enterModule 来恢复 header
+                        updateFuncHeader(funcModuleCode || '', []);
+                    }
+                }
+                if (!domainsData || Object.keys(domainsData).length === 0) {
+                    loadDomains();
+                }
+            }
+        }
+
+        // 加载领域数据
+        let mermaidSeq = 0;
+        async function renderMermaidDiagram(code) {
+            const id = 'mermaid-' + (Date.now()) + '-' + (++mermaidSeq);
+            try {
+                const { svg } = await mermaid.render(id, code);
+                return svg;
+            } catch(e) {
+                console.error('Mermaid render error:', e);
+                return `<div style="color:#cf222e;padding:16px;">图表渲染失败: ${escapeHtml(e.message)}</div>`;
+            }
+        }
+
+        function loadDomains() {
+            fetch('/dc/api/domains')
+                .then(res => res.json())
+                .then(async (data) => {
+                    domainsData = data.domains || {};
+                    domainDetailsData = data.domainDetails || {};
+                    await rootsReady;   // renderL1 需要 rootsList 渲染技术栈/业务层节点
+                    renderL1();
+                })
+                .catch(err => {
+                    document.getElementById('funcBody').innerHTML =
+                        `<div style="color:#cf222e;padding:20px;">加载失败: ${err.message}</div>`;
+                });
+        }
+
+        // ===== L1: 引擎总览（三层架构 + 无 profile 落地引导） =====
+        function buildArchNode(onclickJs, name, cls) {
+            return `<div class="arch-node arch-node-${cls}"${onclickJs ? ` onclick="${onclickJs}"` : ''}><div class="arch-node-name">${name}</div></div>`;
+        }
+        function buildFlowArrow(pending) {
+            return `<div class="arch-flow-arrow${pending ? ' arch-flow-arrow-pending' : ''}"></div>`;
+        }
+
+        function renderL1() {
+            funcLevel = 1;
+            funcDomainId = null;
+            funcModuleCode = null;
+            updateFuncHeader('功能视图', []);
+
+            const PIPELINE_DOC = "openEngineDoc('engine/01-pipeline-definition.md')";
+            const info = `<div class="func-info">AI 工程化引擎：从需求到代码的端到端流水线，业务项目以 profile 形式接入，一次激活一个；点击节点可跳转对应内容</div>`;
+
+            // ❷/❸ 层节点由 /api/roots 动态渲染（引擎静态文本不含 profile 专名，ER-01）
+            const stackRoots = rootsList.filter(r => r.type === 'profile' && r.profileType === 'techstack');
+            const bizRoots   = rootsList.filter(r => r.type === 'profile' && r.profileType !== 'techstack');
+
+            const stackNodes = stackRoots.length > 0
+                ? stackRoots.map(r => buildArchNode(`browseRoot('${escapeHtml(r.id)}')`, escapeHtml(r.title), 'support')).join('')
+                : buildArchNode('', '（暂无技术栈 profile）', 'support');
+
+            const bizNodes = bizRoots.length > 0
+                ? bizRoots.map(r => buildArchNode(`browseRoot('${escapeHtml(r.id)}')`, escapeHtml(r.title), 'platform')).join('')
+                : ['knowledge/', 'workspace/', 'doc-center.json'].map(n => buildArchNode('', n, 'platform')).join('');
+
+            const html = info + `
+            <div class="arch-diagram">
+                <div class="arch-title">AI 工程化引擎 · 三层可插拔架构</div>
+
+                <!-- ❶ 引擎核心 -->
+                <div class="arch-layer arch-layer-core">
+                    <div class="arch-layer-header">❶ 引擎核心 · 流水线编排</div>
+                    <div class="arch-flow-row">
+                        ${buildArchNode(PIPELINE_DOC, 'D0-D4 设计阶段', 'core')}
+                        ${buildFlowArrow()}
+                        ${buildArchNode(PIPELINE_DOC, 'Gate 1 门控', 'core')}
+                        ${buildFlowArrow()}
+                        ${buildArchNode(PIPELINE_DOC, 'B1-B7 后端生成', 'core')}
+                        ${buildFlowArrow()}
+                        ${buildArchNode(PIPELINE_DOC, 'F1-F4 前端生成', 'core')}
+                        ${buildFlowArrow()}
+                        ${buildArchNode(PIPELINE_DOC, 'Gate 2 门控', 'core')}
+                    </div>
+                </div>
+
+                <!-- 依赖 -->
+                <div class="arch-dep">
+                    <div class="arch-dep-line"></div>
+                    <div class="arch-dep-head"></div>
+                    <div class="arch-dep-label">叠加</div>
+                </div>
+
+                <!-- ❷ 技术栈 Profile -->
+                <div class="arch-layer arch-layer-data">
+                    <div class="arch-layer-header">❷ 技术栈 Profile · 代码生成规格</div>
+                    <div class="arch-data-content">
+                        <div class="arch-sub-group arch-sub-support">
+                            <div class="arch-sub-header">已接入栈</div>
+                            <div class="arch-sub-nodes">${stackNodes}</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 依赖 -->
+                <div class="arch-dep">
+                    <div class="arch-dep-line"></div>
+                    <div class="arch-dep-head"></div>
+                    <div class="arch-dep-label">注入</div>
+                </div>
+
+                <!-- ❸ 业务 Profile -->
+                <div class="arch-layer arch-layer-platform">
+                    <div class="arch-layer-header">❸ 业务 Profile · 知识库与工作区（/profile create 创建）</div>
+                    <div class="arch-flow-row" style="gap:18px;">${bizNodes}</div>
+                </div>
+
+                <!-- 图例 -->
+                <div class="arch-legend">
+                    <div class="arch-legend-item"><div class="arch-arrow-demo" style="width:24px;height:3px;background:#2563eb;position:static;border-radius:2px;"></div><span>流水线阶段</span></div>
+                    <div class="arch-legend-item"><div class="arch-dep-line" style="display:inline-block;width:2px;height:16px;background:#94a3b8;border-radius:1px;"></div><span>层间叠加</span></div>
+                    <div class="arch-legend-item"><div class="arch-legend-dot" style="background:#2563eb;"></div><span>引擎核心</span></div>
+                    <div class="arch-legend-item"><div class="arch-legend-dot" style="background:#7c3aed;"></div><span>技术栈 Profile</span></div>
+                    <div class="arch-legend-item"><div class="arch-legend-dot" style="background:#d97706;"></div><span>业务 Profile 插槽</span></div>
+                </div>
+            </div>` + renderGuide();
+
+            document.getElementById('funcBody').innerHTML = html;
+        }
+
+        // 无 profile 落地引导 / 激活状态条（数据源：/api/roots）
+        function renderGuide() {
+            const activeRoot = rootsList.find(r => r.active && r.type === 'profile');
+            if (activeProfile && activeRoot) {
+                return `
+                <div class="guide-banner guide-banner-ok">✅ 已激活业务 Profile：<b>${escapeHtml(activeRoot.title)}</b>（<code>${escapeHtml(activeProfile)}</code>）— 技术栈与业务知识已注入，可直接运行 /design、/feature、/pipeline；/profile off 可摘除。</div>`;
+            }
+
+            const profileCards = rootsList.filter(r => r.type === 'profile').map(r => `
+                    <div class="profile-card" onclick="browseRoot('${escapeHtml(r.id)}')">
+                        <div>
+                            <div class="profile-card-name">${escapeHtml(r.profileName || r.title)}</div>
+                            <div class="profile-card-sub">${escapeHtml(r.title)}</div>
+                        </div>
+                        <span class="profile-card-badge ${r.profileType === 'techstack' ? 'techstack' : 'business'}">${r.profileType === 'techstack' ? '技术栈' : '业务'}</span>
+                    </div>`).join('\n');
+
+            return `
+            <div class="guide-banner">⚠️ 当前未激活业务 Profile — 引擎以<b>纯引擎模式</b>运行，可自由浏览全部文档；运行 /design、/feature、/pipeline 前需先完成 Profile 绑定（ER-03 绑定第 0 步）。</div>
+
+            <div class="guide-section">
+                <div class="guide-section-title"><span class="guide-title-num">1</span>三步上手</div>
+                <div class="guide-cards">
+                    <div class="guide-card">
+                        <div class="guide-card-title"><span class="guide-card-step">1</span>激活已有项目</div>
+                        <ol>
+                            <li><code>/profile list</code> 查看可选 profile</li>
+                            <li><code>/profile use &lt;name&gt;</code> 激活</li>
+                            <li>重启会话生效，确认激活报告无告警</li>
+                        </ol>
+                    </div>
+                    <div class="guide-card">
+                        <div class="guide-card-title"><span class="guide-card-step">2</span>接入新项目</div>
+                        <ol>
+                            <li><code>/profile create &lt;name&gt; --stack &lt;栈1&gt;,&lt;栈2&gt;</code> 生成骨架</li>
+                            <li>填 knowledge/ 四类知识与 slots 槽位</li>
+                            <li><code>/profile check</code> 修复至 PASS，再 <code>/profile use</code></li>
+                        </ol>
+                    </div>
+                    <div class="guide-card">
+                        <div class="guide-card-title"><span class="guide-card-step">3</span>跑流水线</div>
+                        <ol>
+                            <li><code>/design "模块需求"</code> — D0-D4 设计 + Gate 1</li>
+                            <li><code>/feature</code> — 后端代码生成 B1-B7</li>
+                            <li><code>/validate</code> — 交付验证 Gate 2</li>
+                        </ol>
+                    </div>
+                </div>
+            </div>
+
+            <div class="guide-section">
+                <div class="guide-section-title"><span class="guide-title-num">2</span>接入新项目需要准备什么</div>
+                <table class="guide-table">
+                    <tr><th>准备项</th><th>要点</th><th>完成标志</th></tr>
+                    <tr><td><b>profile.yaml</b></td><td>name / type=business / title / depends（依赖的技术栈）+ workspace 五阶段目录 + slots 槽位（表前缀、脚手架参数）</td><td><code>/profile check</code> 无 FAIL</td></tr>
+                    <tr><td><b>knowledge/ 四类知识</b></td><td>business-concepts（业务对象/状态机/角色）、design-decisions（业务 ADR）、service-pool（选择服务池索引）、architecture-choices（领域划分/栈版本）</td><td>四类 index.md 非空</td></tr>
+                    <tr><td><b>workspace/</b></td><td>INDEX.md 登记首批模块；conventions（枚举池/通用枚举/选择服务池）</td><td>INDEX.md 可解析</td></tr>
+                    <tr><td><b>代码仓路径</b></td><td>.claude/settings.json 配置 BACKEND_ROOT / FRONTEND_ROOT（栈 requires_env 激活时校验）</td><td>激活报告无 WARN</td></tr>
+                    <tr><td><b>可选增强</b></td><td>doc-center.json（本中心展示数据）、assets 业务 skills / rules 挂载</td><td>—</td></tr>
+                </table>
+            </div>
+
+            <div class="guide-section">
+                <div class="guide-section-title"><span class="guide-title-num">3</span>当前可用 Profile（点击浏览文档）</div>
+                <div class="profile-cards">${profileCards || '<div class="profile-card-sub">profiles/ 下暂无 profile</div>'}</div>
+                <div class="profile-card-sub" style="margin-top:10px;">技术栈 profile 由业务 profile 的 depends 自动叠加激活，无需单独 use；本页为只读浏览，不影响激活态。</div>
+            </div>
+
+            <div class="guide-section">
+                <div class="guide-section-title"><span class="guide-title-num">4</span>深入阅读</div>
+                <div class="guide-links">
+                    <span class="guide-link" onclick="openEngineDoc('engine/01-pipeline-definition.md')">01 · 流水线定义</span>
+                    <span class="guide-link" onclick="openEngineDoc('engine/02-profile-spec.md')">02 · Profile 契约</span>
+                    <span class="guide-link" onclick="openEngineDoc('engine/03-extension-guide.md')">03 · 接入指南</span>
+                    <span class="guide-link" onclick="openEngineDoc('engine/INDEX.md')">INDEX · 引擎模块状态</span>
+                </div>
+            </div>`;
+        }
+
+        // ===== L2: 领域详情 —— 对象关系图 + 鱼骨图 =====
+        async function enterDomain(domainId) {
+            funcLevel = 2;
+            funcDomainId = domainId;
+            funcModuleCode = null;
+
+            const domain = domainsData[domainId];
+            if (!domain) return;
+
+            updateFuncHeader(domain.name, [
+                { label: '功能视图', action: 'renderL1()' },
+                { label: domain.name }
+            ]);
+
+            const detail = domainDetailsData[domainId];
+
+            let html = '';
+            if (detail) {
+                html += await renderDomainDetail(detail);
+            }
+            html += '<div id="l2-fishbone" class="fishbone-card">';
+            html += '<div style="margin:0 0 8px;"><h3 style="font-size:15px;color:#0f172a;font-weight:600;">流程与模块引用</h3></div>';
+            html += '<div class="func-info" style="margin:0 0 14px;">点击节点查看关联的设计文档</div>';
+            html += renderFishboneHTML(domain);
+            html += '</div>';
+
+            // 悬浮锚点导航
+            const hasDetail = !!detail;
+            html += `<div class="l2-anchor" id="l2Anchor">
+                <div class="l2-anchor-header">页面导航</div>
+                ${hasDetail ? `<div class="l2-anchor-item active" onclick="scrollToL2Section('l2-detail', this)">领域对象清单</div>` : ''}
+                <div class="l2-anchor-item${hasDetail ? '' : ' active'}" onclick="scrollToL2Section('l2-fishbone', this)">流程与模块引用</div>
+            </div>`;
+
+            document.getElementById('funcBody').innerHTML = html;
+            // Delay to ensure layout is complete (mermaid SVGs may reflow)
+            setTimeout(() => { alignFishboneStages(); }, 80);
+        }
+
+        // 渲染领域对象关系图 (Mermaid)
+        async function renderDomainDetail(detail) {
+            const objects = detail.objects || [];
+            const aggObj = objects.find(o => o.type === 'aggregate') || objects[0];
+            const aggName = aggObj ? (aggObj.name || aggObj.table) : detail.aggregateRoot;
+            const aggTable = aggObj ? aggObj.table : detail.tablePrefix;
+
+            // Assign IDs — 用英文 table 名做 ID，避免 Mermaid 中文 ID 问题
+            function toId(name, table, idx) {
+                if (table) return 'n_' + table.replace(/[^a-zA-Z0-9_]/g, '_');
+                return 'n' + idx;
+            }
+
+            let mermaidCode = `%%{init: {'theme':'base','themeVariables':{'primaryColor':'#eff6ff','primaryTextColor':'#0d47a1','primaryBorderColor':'#2563eb','lineColor':'#94a3b8','secondaryColor':'#f8fafc','tertiaryColor':'#f1f5f9','background':'#ffffff','mainBkg':'#f8fafc','nodeBorder':'#cbd5e1','clusterBkg':'#f8fafc','clusterBorder':'#e2e8f0','titleColor':'#1e3a5f','edgeLabelBackground':'#ffffff','fontFamily':'-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif'}}}%%
+flowchart LR
+    agg["<b>${aggName}</b><br/>${aggTable} · 聚合根"]\n`;
+
+            const rootChildren = objects.filter(o => o.relation && !o.parent);
+            const grandchildren = objects.filter(o => o.parent);
+
+            // Node definitions
+            rootChildren.forEach((obj, i) => {
+                const id = toId(obj.name, obj.table, i);
+                const cond = obj.condition ? ` [${obj.condition}]` : '';
+                mermaidCode += `    ${id}["${obj.name}${cond}<br/>${obj.table}"]\n`;
+            });
+            grandchildren.forEach((obj, i) => {
+                const id = toId(obj.name, obj.table, i + rootChildren.length);
+                mermaidCode += `    ${id}["${obj.name}<br/>${obj.table}"]\n`;
+            });
+
+            // Edges: agg → children
+            rootChildren.forEach((obj, i) => {
+                const id = toId(obj.name, obj.table, i);
+                mermaidCode += `    agg -->|"${obj.relation}"| ${id}\n`;
+            });
+
+            // Edges: parent → grandchildren
+            grandchildren.forEach((obj, i) => {
+                const id = toId(obj.name, obj.table, i + rootChildren.length);
+                const parentObj = objects.find(o => o.name === obj.parent);
+                const parentId = parentObj ? toId(parentObj.name, parentObj.table, rootChildren.indexOf(parentObj)) : 'agg';
+                mermaidCode += `    ${parentId} -->|"1:N"| ${id}\n`;
+            });
+
+            // Class definitions
+            mermaidCode += `\n    classDef agg fill:#2563eb,stroke:#1d4ed8,stroke-width:3px,color:#fff,font-weight:bold\n`;
+            mermaidCode += `    classDef entity fill:#f0fdf4,stroke:#16a34a,stroke-width:2px,color:#14532d\n`;
+            mermaidCode += `    classDef child fill:#f5f3ff,stroke:#7c3aed,stroke-width:1px,color:#3b0764\n\n`;
+
+            mermaidCode += `    class agg agg\n`;
+            if (rootChildren.length > 0) {
+                mermaidCode += `    class ${rootChildren.map((o, i) => toId(o.name, o.table, i)).join(',')} entity\n`;
+            }
+            if (grandchildren.length > 0) {
+                mermaidCode += `    class ${grandchildren.map((o, i) => toId(o.name, o.table, i + rootChildren.length)).join(',')} child\n`;
+            }
+
+            const svg = await renderMermaidDiagram(mermaidCode);
+
+            return `<div id="l2-detail" style="background:#fff;border-radius:10px;border:1px solid #e2e8f0;padding:20px 24px;margin:20px 32px 20px;">
+                <h3 style="font-size:15px;color:#0f172a;margin:0 0 4px;font-weight:600;">领域对象清单</h3>
+                <p style="font-size:13px;color:#64748b;margin:0 0 12px;">${detail.description} · ${detail.tablePrefix} · ${detail.tableCount} 张表</p>
+                <div class="mermaid-container" style="border:1px solid #e2e8f0;border-radius:8px;background:#fafbfc;">${svg}</div>
+                <div style="display:flex;gap:20px;justify-content:center;margin-top:14px;font-size:12px;color:#64748b;">
+                    <span style="display:flex;align-items:center;gap:6px;"><span style="width:12px;height:12px;border-radius:3px;background:#2563eb;"></span> 聚合根</span>
+                    <span style="display:flex;align-items:center;gap:6px;"><span style="width:12px;height:12px;border-radius:3px;background:#16a34a;"></span> 实体</span>
+                    <span style="display:flex;align-items:center;gap:6px;"><span style="width:12px;height:12px;border-radius:3px;background:#7c3aed;"></span> 子实体</span>
+                </div>
+            </div>`;
+        }
+
+        // 渲染 L2 鱼骨图 (HTML+CSS)
+        // 渲染 L2 流程关联图 (Grid Layout)
+        function renderFishboneHTML(domain) {
+            const fb = domain.fishbone;
+            const spine = fb.spine;
+            const upperRibs = fb.upperRibs || [];
+            const lowerRibs = fb.lowerRibs || [];
+            const n = spine.length;
+
+            const upperByCol = Array.from({length: n}, () => []);
+            const lowerByCol = Array.from({length: n}, () => []);
+            upperRibs.forEach(r => { const c = Math.min(r.col||0, n-1); upperByCol[c].push(r); });
+            lowerRibs.forEach(r => { const c = Math.min(r.col||0, n-1); lowerByCol[c].push(r); });
+
+            function modCard(node, cls) {
+                const descHtml = node.desc ? `<div class="fb-desc">${node.desc}</div>` : '';
+                return `<div class="fb-mod ${cls}" onclick="enterModule('${node.code}','${node.name.replace(/'/g, "\\'")}')" title="${(node.desc||node.name).replace(/"/g, '&quot;')} (${node.code})"><span class="fb-code">${node.code}</span>${node.name}${descHtml}</div>`;
+            }
+            function lowerModCls(r) {
+                if (r.cat === 'base') return 'fb-mod-base';
+                if (r.cat === 'platform') return 'fb-mod-platform';
+                return 'fb-mod-support';
+            }
+
+            let html = '<div class="fb-grid">';
+            for (let i = 0; i < n; i++) {
+                const hasUpper = upperByCol[i].length > 0;
+                const hasLower = lowerByCol[i].length > 0;
+
+                html += '<div class="fb-col">';
+
+                // Section label above
+                if (hasUpper) {
+                    html += '<div class="fb-section-label">子流程</div>';
+                }
+
+                html += '<div class="fb-col-inner">';
+
+                // Above: flexible top half — upper stack sits at bottom
+                html += '<div class="fb-col-above">';
+                if (hasUpper) {
+                    html += '<div class="fb-upper-stack">';
+                    upperByCol[i].forEach(r => { html += modCard(r, 'fb-mod-sub'); });
+                    html += '</div>';
+                    html += '<div class="fb-col-spacer"></div>';
+                }
+                html += '</div>';
+
+                // Middle: main stage (fixed position at parity line)
+                const st = spine[i];
+                const stageDescHtml = st.desc ? `<div class="fb-stage-desc">${st.desc}</div>` : '';
+                html += `<div class="fb-stage" onclick="enterModule('${st.code}','${st.name.replace(/'/g, "\\'")}')"><div class="fb-stage-code">${st.code}</div><div class="fb-stage-name">${st.name}</div>${stageDescHtml}</div>`;
+
+                // Below: flexible bottom half — lower stack sits at top
+                html += '<div class="fb-col-below">';
+                html += '<div class="fb-col-spacer"></div>';
+                if (hasLower) {
+                    html += '<div class="fb-lower-stack">';
+                    lowerByCol[i].forEach(r => { html += modCard(r, lowerModCls(r)); });
+                    html += '</div>';
+                }
+                html += '</div>';
+
+                html += '</div>'; // fb-col-inner
+
+                // Section label below
+                if (hasLower) {
+                    html += '<div class="fb-section-label">支撑</div>';
+                }
+
+                html += '</div>'; // fb-col
+
+                // Arrow between columns
+                if (i < n - 1) {
+                    html += '<div class="fb-col-arrow"><div class="fb-col-arrow-body"></div><div class="fb-col-arrow-head"></div></div>';
+                }
+            }
+            html += '</div>';
+
+            // Legend
+            html += '<div class="fb-legend">';
+            html += '<span class="fb-legend-item"><span class="fb-legend-swatch" style="background:#f59e0b;"></span>核心业务域子流程模块</span>';
+            html += '<span class="fb-legend-item"><span class="fb-legend-swatch" style="background:#7c3aed;"></span>支撑业务域</span>';
+            html += '<span class="fb-legend-item"><span class="fb-legend-swatch" style="background:#0d9488;"></span>基础数据域</span>';
+            html += '</div>';
+
+            return '<div class="fishbone-container">' + html + '</div>';
+        }
+
+        function renderFishbone(domain) {
+            document.getElementById('funcBody').innerHTML = renderFishboneHTML(domain);
+            requestAnimationFrame(() => {
+                requestAnimationFrame(() => { alignFishboneStages(); });
+            });
+        }
+
+        // Equalize stage vertical positions by padding above-section heights
+        function alignFishboneStages() {
+            const stages = document.querySelectorAll('.fb-col-inner .fb-stage');
+            if (stages.length < 2) return;
+
+            // Reset all above-section min-heights and arrow margins
+            document.querySelectorAll('.fb-col-above').forEach(el => { el.style.minHeight = ''; });
+            document.querySelectorAll('.fb-col-arrow').forEach(el => { el.style.marginTop = ''; });
+
+            // Measure stage Y positions after reset
+            let maxY = 0;
+            const positions = [];
+            stages.forEach(stage => {
+                const y = stage.getBoundingClientRect().top;
+                positions.push({ stage, y });
+                if (y > maxY) maxY = y;
+            });
+
+            // Push each stage down to maxY by growing its above section
+            positions.forEach(({ stage, y }) => {
+                const diff = Math.round(maxY - y);
+                if (diff > 0) {
+                    const above = stage.parentElement.querySelector('.fb-col-above');
+                    if (above) {
+                        above.style.minHeight = (above.getBoundingClientRect().height + diff) + 'px';
+                    }
+                }
+            });
+
+            // Align arrows to stage Y via margin-top (arrow has align-self:flex-start, doesn't stretch)
+            const gridTop = document.querySelector('.fb-grid').getBoundingClientRect().top;
+            const stageMid = stages[0].getBoundingClientRect().top + stages[0].getBoundingClientRect().height / 2;
+            document.querySelectorAll('.fb-col-arrow').forEach(arrow => {
+                const mt = stageMid - gridTop - arrow.getBoundingClientRect().height / 2;
+                if (mt > 0) arrow.style.marginTop = Math.round(mt) + 'px';
+            });
+        }
+
+        // L2 锚点滚动
+        function scrollToL2Section(targetId, el) {
+            const target = document.getElementById(targetId);
+            if (target) {
+                target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
+            document.querySelectorAll('.l2-anchor-item').forEach(i => i.classList.remove('active'));
+            if (el) el.classList.add('active');
+        }
+
+        // 进入模块 L3 文档目录
+        function enterModule(code, name) {
+            funcLevel = 3;
+            funcModuleCode = code;
+
+            const domain = domainsData[funcDomainId];
+            updateFuncHeader(name, [
+                { label: '功能视图', action: 'renderL1()' },
+                { label: domain ? domain.name : funcDomainId, action: `enterDomain('${funcDomainId}')` },
+                { label: name }
+            ]);
+
+            // 无后端模块文档接口，显示占位提示
+            document.getElementById('funcBody').innerHTML =
+                `<div style="text-align:center;color:#94a3b8;padding:40px;">
+                    <div style="font-size:48px;margin-bottom:16px;">📦</div>
+                    <div style="font-size:16px;font-weight:600;">模块详情暂未接入</div>
+                    <div style="margin-top:8px;">激活业务 Profile 后，在 <code>profiles/&lt;name&gt;/doc-center.json</code> 中配置 module-docs 数据即可展示</div>
+                </div>`;
+        }
+
+        // 渲染 L3 文档树
+        function renderL3(moduleDoc, moduleName, moduleCode) {
+            let html = '<div class="doc-aggregate">';
+            html += `<div class="func-info" style="margin:0 0 16px 0;border-left:none;border-bottom:1px solid #e2e8f0;border-radius:0;padding:0 0 14px 0;background:none;"><b>${moduleName}</b> (${moduleCode}) 关联的设计文档</div>`;
+
+            const sections = [
+                { key: 'prd', title: '📋 PRD产品需求', cls: 'prd' },
+                { key: 'api', title: '🔌 API接口设计', cls: 'api' },
+                { key: 'interaction', title: '🎨 交互设计', cls: 'interaction' }
+            ];
+
+            let hasAny = false;
+
+            sections.forEach(sec => {
+                const docs = moduleDoc.docs[sec.key] || [];
+                html += `<div class="section-title">${sec.title} <span style="font-weight:400;font-size:11px;color:#94a3b8;">(${docs.length})</span></div>`;
+                if (docs.length === 0) {
+                    html += '<div class="doc-tree-empty">暂无文档</div>';
+                } else {
+                    hasAny = true;
+                    docs.forEach(doc => {
+                        const isTodo = doc.path.endsWith('to-do-list.md');
+                        const icon = isTodo ? '📝' : '📄';
+                        const style = isTodo ? 'color:#94a3b8;' : '';
+                        html += `<div class="doc-tree-item" onclick="loadFuncDoc('${escapeHtml(doc.path)}', '${escapeHtml(doc.name)}')" style="${style}">`;
+                        html += `<span>${icon}</span>`;
+                        html += `<span>${escapeHtml(doc.name)}</span>`;
+                        html += `<span class="doc-type-tag ${sec.cls}">${sec.cls.toUpperCase()}</span>`;
+                        html += `</div>`;
+                    });
+                }
+            });
+
+            html += '</div>';
+            document.getElementById('funcBody').innerHTML = html;
+        }
+
+        // 在功能视图中点击文档 → 打开新页签，切换到文档视图定位到具体文档
+        function loadFuncDoc(filePath, docName) {
+            const url = '/doc-center/?path=' + encodeURIComponent(filePath);
+            window.open(url, '_blank');
+        }
+
+        // 初始化时检查 URL 参数，如果有 ?path= 则自动导航到文档
+        function checkUrlPath() {
+            const params = new URLSearchParams(window.location.search);
+            const pathParam = params.get('path');
+            if (pathParam) {
+                pendingPath = decodeURIComponent(pathParam);
+                // 切换到文档视图
+                switchView('doc');
+            }
+        }
+
+        // 更新功能视图 header（写入顶部统一 breadcrumb 区域）
+        function updateFuncHeader(title, breadcrumbs) {
+            const breadcrumb = document.getElementById('breadcrumb');
+            const backBtn = document.getElementById('headerBackBtn');
+
+            let html = '';
+            breadcrumbs.forEach((crumb, i) => {
+                if (i > 0) html += '<span class="breadcrumb-separator">/</span>';
+                if (crumb.action) {
+                    html += `<span class="breadcrumb-item" onclick="${crumb.action}">${escapeHtml(crumb.label)}</span>`;
+                } else {
+                    html += `<span class="breadcrumb-item" style="color:#334155;cursor:default;">${escapeHtml(crumb.label)}</span>`;
+                }
+            });
+            if (!html) html = `<span>${escapeHtml(title)}</span>`;
+            breadcrumb.innerHTML = html;
+
+            // L2/L3 显示返回按钮，L1 隐藏
+            if (funcLevel >= 2) {
+                backBtn.style.display = 'inline-flex';
+                backBtn.onclick = goBackLevel;
+            } else {
+                backBtn.style.display = 'none';
+            }
+        }
+
+        // 返回上一级
+        function goBackLevel() {
+            if (funcLevel === 3) {
+                enterDomain(funcDomainId);
+            } else if (funcLevel === 2) {
+                renderL1();
+            }
+        }
+
+        // ===== 初始化（置于所有状态声明之后，避免 TDZ）=====
+        // 先加载根列表（确定默认根），再加载文档树；?path= 深链已在 checkUrlPath 切到文档视图
+        checkUrlPath();
+        rootsReady = loadRoots();
+        rootsReady.then(() => loadDocTree());
+        if (!pendingPath) {
+            switchView('func');
+        }
+
+        // 窗口大小变化时重新对齐流程与模块引用主线
+        let _alignTimer = null;
+        window.addEventListener('resize', () => {
+            clearTimeout(_alignTimer);
+            _alignTimer = setTimeout(() => {
+                requestAnimationFrame(() => {
+                    requestAnimationFrame(() => { alignFishboneStages(); });
+                });
+            }, 120);
+        });
+    </script>
+</body>
+</html>

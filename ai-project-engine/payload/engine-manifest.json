@@ -1,0 +1,51 @@
+{
+  "apiVersion": 1,
+  "kind": "ai-project-engine-manifest",
+  "engine": {
+    "name": "ai-project-engine",
+    "version": "1.0.0"
+  },
+  "docs": {
+    "pipeline-definition": "engine/01-pipeline-definition.md",
+    "workflow-adapter": "engine/05-workflow-adapter.md",
+    "profile-spec": "engine/02-profile-spec.md",
+    "extension-guide": "engine/03-extension-guide.md",
+    "engine-index": "engine/INDEX.md",
+    "profile-command-spec": "engine/07-profile-command-spec.md",
+    "engine-docset-design": "engine/06-engine-docset-design.md",
+    "kb-bootstrap": "engine/design/kb-bootstrap/"
+  },
+  "tools": {
+    "cli": "engine/cli/bin/engine-cli.js",
+    "brand": "engine/brand"
+  },
+  "brand": {
+    "png_url": "https://stack-icons.pages.dev/logo-256.png"
+  },
+  "ownership": {
+    "engine": [
+      "engine-manifest.json",
+      "engine/",
+      ".claude/commands/",
+      ".claude/rules/engine-rules.md",
+      ".claude/agents/pipeline.md",
+      ".claude/skills/design/",
+      ".claude/skills/validation/",
+      "profiles/vue3-engine/",
+      "profiles/react-vite-web/",
+      "profiles/go-vue3/"
+    ],
+    "project": [
+      "profiles/",
+      ".claude/settings.json",
+      ".claude/.profile-mounts.json",
+      ".claude/agents/",
+      ".claude/rules/",
+      ".claude/skills/"
+    ],
+    "shared": [
+      "CLAUDE.md（「Profile 绑定」节由 use/off 维护，其余内容归项目）"
+    ],
+    "note": "ownership 描述分发归属（插件 payload / 项目仓）。技术栈 profile 随引擎分发（engine 列显式列出）——项目仓的 depends 引用栈时，若项目仓无此栈则回退引擎根解析（engine-rules「引擎根解析」；CLI 所在目录即引擎根标记）。project 列中的 .claude/{agents,rules,skills}/ 指挂载产物与项目自建资产。第三方技能一律不随引擎分发。"
+  }
+}

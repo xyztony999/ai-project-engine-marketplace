@@ -1,0 +1,10 @@
+{
+  "name": "engine-doc-center",
+  "version": "2.0.0",
+  "description": "AI 工程化引擎文档中心（多根数据源 + 流水线状态板 + 全文检索）",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  }
+}

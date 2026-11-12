@@ -1,0 +1,32 @@
+{
+  "names-map": {
+    "pipeline-definition": "流水线定义",
+    "profile-spec": "Profile 契约",
+    "extension-guide": "接入指南",
+    "INDEX": "状态索引",
+    "README": "说明",
+    "CLAUDE": "项目知识入口",
+    "design": "设计文档",
+    "doc-center": "文档中心",
+    "defaults": "默认数据",
+    "requirement-clarification": "需求澄清",
+    "service-architecture": "服务架构",
+    "api-design": "API 设计",
+    "interaction-design": "交互设计",
+    "gate1-report": "Gate 1 报告",
+    "engine-docset-design": "引擎文档集设计",
+    "profile-command-spec": "/profile 命令规格",
+    "kb-bootstrap": "KB 冷启动设计",
+    "agents": "智能体",
+    "commands": "命令",
+    "rules": "规则",
+    "skills": "技能",
+    "reference": "参考资料",
+    "knowledge": "知识库",
+    "workspace": "工作区",
+    "assets": "资产"
+  },
+  "doc-sort": {},
+  "nav": [],
+  "module-docs": { "domains": {}, "domainDetails": {} }
+}

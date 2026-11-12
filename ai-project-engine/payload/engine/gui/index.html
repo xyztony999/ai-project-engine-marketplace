@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <title>engine 工作台 — 跨项目 profile 管理</title>
+  <script>
+    // 主题免闪：启动即按 localStorage 缓存应用（权威值随 /api/settings 到达后由 store 校正）
+    try {
+      document.documentElement.setAttribute('data-theme', localStorage.getItem('engine-gui-theme') === 'light' ? 'light' : 'dark');
+    } catch (e) { /* 隐私模式 */ }
+  </script>
+</head>
+<body>
+  <div id="app"></div>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
