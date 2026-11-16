@@ -1,0 +1,20 @@
+{
+  "name": "dev-ai-project-engine-codex",
+  "interface": {
+    "displayName": "AI Project Engine (Codex)"
+  },
+  "plugins": [
+    {
+      "name": "ai-project-engine",
+      "source": {
+        "source": "local",
+        "path": "./ai-project-engine"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Productivity"
+    }
+  ]
+}

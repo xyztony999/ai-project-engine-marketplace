@@ -120,7 +120,7 @@ test('packAll + 本地测试市场：zcode 壳目录名=manifest name，marketpl
 test('market（P4 统一市场）：一个插件目录挂三份清单共享 payload，市场根含 ZCode/Claude/Cursor 清单与接入脚本', () => {
   const dir = mkRepo();
   const manifest = JSON.parse(fs.readFileSync(path.join(dir, 'engine-manifest.json'), 'utf8'));
-  manifest.ownership.engine = ['engine-manifest.json', '.claude/commands/', '.claude/rules/engine-rules.md', '.claude/agents/pipeline.md', '.claude/skills/design/', 'engine/brand/'];
+  manifest.ownership.engine = ['engine-manifest.json', '.claude/commands/', '.claude/rules/engine-rules.md', '.claude/agents/pipeline.md', '.claude/skills/design/', '.claude/skills/validation/', 'engine/brand/'];
   manifest.tools.brand = 'engine/brand';
   manifest.brand = { png_url: 'https://example-host.invalid/logo-256.png' };
   fs.writeFileSync(path.join(dir, 'engine-manifest.json'), JSON.stringify(manifest, null, 2));
@@ -128,6 +128,7 @@ test('market（P4 统一市场）：一个插件目录挂三份清单共享 payl
   write(path.join(dir, '.claude/rules/engine-rules.md'), '# 引擎级规则（engine-rules）\n\n- ER-01\n');
   write(path.join(dir, '.claude/agents/pipeline.md'), '---\nname: pipeline\ndescription: p\n---\n');
   write(path.join(dir, '.claude/skills/design/SKILL.md'), '---\nname: design\ndescription: d\n---\n');
+  write(path.join(dir, '.claude/skills/validation/SKILL.md'), '---\nname: validation\ndescription: v\n---\n');
   write(path.join(dir, 'engine/brand/logo.svg'), '<svg viewBox="0 0 64 64"/>');
   write(path.join(dir, 'engine/brand/logo-256.png'), Buffer.from([0x89, 0x50, 0x4e, 0x47]));
 
@@ -173,6 +174,17 @@ test('market（P4 统一市场）：一个插件目录挂三份清单共享 payl
   nodeAssert.strictEqual(claude.plugins[0].icon, 'https://example-host.invalid/logo-256.png');
   nodeAssert.ok(existsUnder(market, 'install-cursor.mjs'));
   nodeAssert.ok(existsUnder(market, 'README.md'));
+
+  // Codex 壳（market 同步携带）：.codex-plugin 清单 + 插件根 skills/ 路由技能 + .agents 市场发现文件
+  const codexPj = JSON.parse(fs.readFileSync(path.join(plugin, '.codex-plugin', 'plugin.json'), 'utf8'));
+  nodeAssert.strictEqual(codexPj.skills, './skills/');
+  nodeAssert.strictEqual(codexPj.commands, undefined);
+  nodeAssert.strictEqual(codexPj.agents, undefined);
+  for (const s of ['design', 'validation']) { // 夹具含 commands/design.md + skills/{design,validation}；路由技能 = 两者并集
+    nodeAssert.ok(existsUnder(plugin, path.join('skills', s, 'SKILL.md')), `Codex 路由技能缺失：${s}`);
+  }
+  const codexMarket = JSON.parse(fs.readFileSync(path.join(market, '.agents', 'plugins', 'marketplace.json'), 'utf8'));
+  nodeAssert.strictEqual(path.resolve(market, codexMarket.plugins[0].source.path), plugin, 'Codex 市场 source 应指向插件目录本身');
 });
 
 test('buildShell：zcode 与 claude 双壳结构（plugin.json + 共享 payload）', () => {

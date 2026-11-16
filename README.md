@@ -1,4 +1,4 @@
-# ai-project-engine 插件市场（1.0.0）
+# ai-project-engine 插件市场（1.0.1）
 
 本仓库由引擎源码仓 CI（`engine-cli pack --target market`）自动发布，请勿手工修改。
 
@@ -21,3 +21,8 @@ node install-cursor.mjs --uninstall  # 改回市场安装前先移除，避免�
 ```
 
 两种方式只选其一；同时存在会导致同名插件重复加载。
+
+## Codex（OpenAI CLI）
+
+Codex 从本仓库根的 `.agents/plugins/marketplace.json` 发现市场并安装；插件技能以路由形态在 `skills/`（profile / pipeline / design / feature / validate / validation）。
+Codex 不注册斜杠命令/子代理/常驻规则——路由技能会显式加载激活链与引擎状态执行相同流程（执行方式按注册表，工作流模式降级为会话内执行）。

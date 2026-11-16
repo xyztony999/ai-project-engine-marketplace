@@ -206,14 +206,16 @@ function buildMarket(root, outDir) {
   const pluginDir = childOf(outDir, name);
   let { files } = buildPayload(root, path.join(pluginDir, 'payload'));
   const brand = Boolean(manifest.tools && manifest.tools.brand);
-  for (const [kind, metaDir] of [['zcode', '.zcode-plugin'], ['cursor', '.cursor-plugin'], ['claude', '.claude-plugin']]) {
+  for (const [kind, metaDir] of [['zcode', '.zcode-plugin'], ['cursor', '.cursor-plugin'], ['claude', '.claude-plugin'], ['codex', '.codex-plugin']]) {
     fs.mkdirSync(path.join(pluginDir, metaDir), { recursive: true });
     fs.writeFileSync(path.join(pluginDir, metaDir, 'plugin.json'), pluginJson(manifest, kind, brand));
   }
   files += buildCursorRules(pluginDir);
+  files += buildCodexSkills(pluginDir); // Codex 只发现 skills：路由技能生成在插件根 skills/（读同目录 payload/）
   const { pngUrl } = brand ? copyBrandAssets(root, pluginDir) : { pngUrl: null };
 
   writeZcodeMarket(outDir, manifest, marketName, pngUrl || undefined);
+  writeCodexMarket(outDir, manifest, `./${name}`); // Codex 市场发现文件 .agents/plugins/marketplace.json：插件在本布局根部（非 codex target 的 ./codex/<name>）
   const owner = { name: 'xyztony999' };
   const zcodeIcon = pngUrl ? { icon: pngUrl } : {};
   const claudeMarket = { name: marketName, owner, plugins: [{ name, source: `./${name}`, version, description, category: 'developer-tools', ...zcodeIcon }] };
@@ -248,6 +250,11 @@ function buildMarket(root, outDir) {
     '```',
     '',
     '两种方式只选其一；同时存在会导致同名插件重复加载。',
+    '',
+    '## Codex（OpenAI CLI）',
+    '',
+    'Codex 从本仓库根的 `.agents/plugins/marketplace.json` 发现市场并安装；插件技能以路由形态在 `skills/`（profile / pipeline / design / feature / validate / validation）。',
+    'Codex 不注册斜杠命令/子代理/常驻规则——路由技能会显式加载激活链与引擎状态执行相同流程（执行方式按注册表，工作流模式降级为会话内执行）。',
     '',
   ].join('\n'));
   return { files, version, dir: outDir, market: marketName };

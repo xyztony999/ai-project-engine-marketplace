@@ -63,13 +63,14 @@ function buildCodexSkills(outDir) {
   return files;
 }
 
-function writeCodexMarket(outRoot, manifest) {
+// pluginPath：插件目录相对市场根的路径（codex target 布局为 ./codex/<name>，market 布局为 ./<name>）
+function writeCodexMarket(outRoot, manifest, pluginPath = `./codex/${manifest.engine.name}`) {
   const market = {
     name: `dev-${manifest.engine.name}-codex`,
     interface: { displayName: 'AI Project Engine (Codex)' },
     plugins: [{
       name: manifest.engine.name,
-      source: { source: 'local', path: `./codex/${manifest.engine.name}` },
+      source: { source: 'local', path: pluginPath },
       policy: { installation: 'AVAILABLE', authentication: 'ON_INSTALL' },
       category: 'Productivity',
     }],
