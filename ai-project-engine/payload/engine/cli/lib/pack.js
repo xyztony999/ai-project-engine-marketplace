@@ -10,29 +10,11 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { buildCodexSkills, writeCodexMarket } = require('./codex.js');
+const { buildDshSkill } = require('./dsh-skill.js');
+const { copyTree } = require('./copy-tree.js');
 const { t } = require('./i18n');
 
-const EXCLUDE_DIRS = new Set(['node_modules', '.git', '.mimosa', 'dist']);
-
-function copyTree(srcAbs, dstAbs) {
-  const st = fs.lstatSync(srcAbs);
-  if (st.isSymbolicLink()) {
-    fs.copyFileSync(srcAbs, dstAbs); // 链接本体无意义，跳过内容
-    return 1;
-  }
-  if (st.isFile()) {
-    fs.mkdirSync(path.dirname(dstAbs), { recursive: true });
-    fs.copyFileSync(srcAbs, dstAbs);
-    return 1;
-  }
-  let count = 0;
-  fs.mkdirSync(dstAbs, { recursive: true });
-  for (const ent of fs.readdirSync(srcAbs, { withFileTypes: true })) {
-    if (EXCLUDE_DIRS.has(ent.name)) continue;
-    count += copyTree(path.join(srcAbs, ent.name), path.join(dstAbs, ent.name));
-  }
-  return count;
-}
+// target 排除与 copyTree 已抽至 copy-tree.js（pack/dsh-skill 共用，防循环依赖）
 
 // payload 相对路径映射；非引擎自有前缀返回 null（不打包）
 function payloadRel(rel) {
@@ -216,6 +198,7 @@ function buildMarket(root, outDir) {
 
   writeZcodeMarket(outDir, manifest, marketName, pngUrl || undefined);
   writeCodexMarket(outDir, manifest, `./${name}`); // Codex 市场发现文件 .agents/plugins/marketplace.json：插件在本布局根部（非 codex target 的 ./codex/<name>）
+  files += buildDshSkill(outDir, pluginDir, manifest); // DSH 自包含技能：市场根 skills/<name>/（复制安装不依赖插件布局）
   const owner = { name: 'xyztony999' };
   const zcodeIcon = pngUrl ? { icon: pngUrl } : {};
   const claudeMarket = { name: marketName, owner, plugins: [{ name, source: `./${name}`, version, description, category: 'developer-tools', ...zcodeIcon }] };
@@ -256,6 +239,17 @@ function buildMarket(root, outDir) {
     'Codex 从本仓库根的 `.agents/plugins/marketplace.json` 发现市场并安装；插件技能以路由形态在 `skills/`（profile / pipeline / design / feature / validate / validation）。',
     'Codex 不注册斜杠命令/子代理/常驻规则——路由技能会显式加载激活链与引擎状态执行相同流程（执行方式按注册表，工作流模式降级为会话内执行）。',
     '',
+    '## DeepSeek Harness（DSH）',
+    '',
+    '两种装法任选其一（技能自包含于 `skills/<name>/`，复制安装不依赖本仓库其余布局）：',
+    '',
+    '```bash',
+    `npx skills add <owner>/<本仓库名>      # 装 skills/ 到 ~/.agents/skills/，重启 DSH 生效`,
+    '# 或手动：cp -r skills/<name> ~/.agents/skills/',
+    '```',
+    '',
+    '插件形态亦可：`dsh plugin --profile <p> add <本仓库 git 链接>`（走 .agents/plugins/marketplace.json，整插件安装同 Codex）。',
+    '',
   ].join('\n'));
   return { files, version, dir: outDir, market: marketName };
 }
@@ -290,4 +284,4 @@ function packAll(rootArg, outRoot, targets) {
   };
 }
 
-module.exports = { packAll, buildPayload, buildShell, buildMarket, payloadRel, writeZcodeMarket };
+module.exports = { packAll, buildPayload, buildShell, buildMarket, payloadRel, writeZcodeMarket, copyTree };

@@ -136,14 +136,16 @@ async function create() {
 
     <!-- 步骤一：基本信息 -->
     <div v-if="step === 1" class="wizard-body">
-      <label class="wiz-field">{{ t('gui.wiz.projectName') }} <span class="muted">{{ t('gui.wiz.projectNameHint') }}</span>
-        <input v-model="name" type="text" placeholder="如 demo-app" autocomplete="off">
-        <span v-if="name && !nameOk" class="err-msg">{{ t('gui.wiz.projectNameErr') }}</span>
-      </label>
-      <label class="wiz-field">{{ t('gui.wiz.displayName') }} <span class="muted">{{ t('gui.wiz.displayNameHint') }}</span>
-        <input v-model="title" type="text" :placeholder="t('gui.wiz.displayPlaceholder')" autocomplete="off">
-      </label>
-      <label class="wiz-field">{{ t('gui.wiz.locationLabel') }} <span class="muted">{{ t('gui.wiz.locationHint') }}</span>
+      <div class="fld-2col">
+        <label class="wiz-field"><span class="fld-label">{{ t('gui.wiz.projectName') }} <span class="muted">{{ t('gui.wiz.projectNameHint') }}</span></span>
+          <input v-model="name" type="text" placeholder="如 demo-app" autocomplete="off">
+          <span v-if="name && !nameOk" class="err-msg">{{ t('gui.wiz.projectNameErr') }}</span>
+        </label>
+        <label class="wiz-field"><span class="fld-label">{{ t('gui.wiz.displayName') }} <span class="muted">{{ t('gui.wiz.displayNameHint') }}</span></span>
+          <input v-model="title" type="text" :placeholder="t('gui.wiz.displayPlaceholder')" autocomplete="off">
+        </label>
+      </div>
+      <label class="wiz-field"><span class="fld-label">{{ t('gui.wiz.locationLabel') }} <span class="muted">{{ t('gui.wiz.locationHint') }}</span></span>
         <span class="root-input-wrap" style="display:flex;">
           <input v-model="parentDir" type="text" placeholder="D:\Project" autocomplete="off" style="flex:1;padding-right:34px;">
           <button type="button" class="icon-btn" :title="isTauri ? t('gui.settings.pickTipNative') : t('gui.settings.pickTipBrowser')" :aria-label="t('gui.settings.pickLabel')" style="position:static;transform:none;" @click="pickDir">
@@ -155,7 +157,7 @@ async function create() {
       </label>
       <div class="wiz-field">
         <div class="idea-row">
-          <label for="idea-text">{{ t('gui.wiz.ideaLabel') }} <span class="muted">{{ t('gui.wiz.ideaHint') }}</span></label>
+          <label for="idea-text" class="fld-label">{{ t('gui.wiz.ideaLabel') }} <span class="muted">{{ t('gui.wiz.ideaHint') }}</span></label>
           <button type="button" class="ghost mini idea-import-btn" :title="t('gui.wiz.importTip')" @click="fileInput && fileInput.click()">
             <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
               <path d="M8 2v8m0 0 3-3M8 10 5 7"/><path d="M2.5 11v1.5A1.5 1.5 0 0 0 4 14h8a1.5 1.5 0 0 0 1.5-1.5V11"/>
@@ -166,7 +168,7 @@ async function create() {
         </div>
         <textarea id="idea-text" v-model="idea" rows="3" :placeholder="t('gui.wiz.ideaPlaceholder')"></textarea>
       </div>
-      <label class="wiz-field">{{ t('gui.wiz.noteLabel') }} <span class="muted">{{ t('gui.wiz.noteHint') }}</span>
+      <label class="wiz-field"><span class="fld-label">{{ t('gui.wiz.noteLabel') }} <span class="muted">{{ t('gui.wiz.noteHint') }}</span></span>
         <input v-model="note" type="text" :placeholder="t('gui.wiz.notePlaceholder')" autocomplete="off">
       </label>
     </div>

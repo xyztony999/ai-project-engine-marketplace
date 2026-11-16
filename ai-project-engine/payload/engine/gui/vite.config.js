@@ -9,6 +9,8 @@ const BACKEND = process.env.ENGINE_GUI_PORT || 47730;
 
 module.exports = defineConfig({
   plugins: [vue()],
+  // 客户端版本号注入（关于页展示）：取 package.json version，构建期字面替换
+  define: { __APP_VERSION__: JSON.stringify(require('./package.json').version) },
   build: {
     outDir: 'www-dist',
     emptyOutDir: true,

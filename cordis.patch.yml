@@ -1,0 +1,4 @@
+# Bundle patch layer：注册 ai-project-engine 技能 provider（dsh-plugin/index.js）
+- insert:
+    - id: ai-project-engine
+      name: 'ai-project-engine-marketplace'

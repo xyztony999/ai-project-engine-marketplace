@@ -13,6 +13,7 @@ import AddView from './views/AddView.vue';
 import SettingsView from './views/SettingsView.vue';
 import StacksView from './views/StacksView.vue';
 import StackDetailView from './views/StackDetailView.vue';
+import AboutView from './views/AboutView.vue';
 import OnboardingModal from './components/OnboardingModal.vue';
 import ConfirmDialog from './components/ConfirmDialog.vue';
 import WindowControls from './components/WindowControls.vue';
@@ -34,6 +35,7 @@ function syncTitle() {
   else if (route.view === 'stacks') t = t('gui.app.titleStacks', { n1: APP_TITLE });
   else if (route.view === 'stack-detail') t = t('gui.app.titleStackDetail', { n1: route.stackName, n2: APP_TITLE });
   else if (route.view === 'add') t = t('gui.app.titleAdd', { n1: APP_TITLE });
+  else if (route.view === 'about') t = t('gui.app.titleAbout', { n1: APP_TITLE });
   import('@tauri-apps/api/window').then(({ getCurrentWindow }) => getCurrentWindow().setTitle(t)).catch(() => {});
 }
 watch([() => route.view, () => route.projectId, () => route.stackName, () => store.projects.length], syncTitle);
@@ -115,16 +117,13 @@ onUnmounted(() => {
       <WindowControls />
     </div>
   </nav>
-  <!-- 主导航条：原顶栏胶囊下移为 Win11 pivot tab；列表视图右端「刷新总览」安静小钮（engine-gui-addflow D-AF-3）+ 版本徽标 -->
+  <!-- 主导航条：无框下划线 tab（frontend-design 2026-11-14 二次整改——静语系）；「刷新总览」在列表页汇总带 -->
   <nav class="app-nav" :aria-label="t('gui.app.mainNav')">
     <a href="#/" class="nav-tab" :class="{ on: route.view === 'list' || route.view === 'project' || route.view === 'add' }">{{ t('gui.app.navProjects') }}</a>
     <a href="#/stacks" class="nav-tab" :class="{ on: route.view === 'stacks' || route.view === 'stack-detail' }">{{ t('gui.stacks.title') }}</a>
     <a href="#/settings" class="nav-tab" :class="{ on: route.view === 'settings' }">{{ t('gui.app.navSettings') }}</a>
+    <a href="#/about" class="nav-tab" :class="{ on: route.view === 'about' }">{{ t('gui.app.navAbout') }}</a>
     <span v-if="store.engine && store.engine.ok" class="nav-badge" :title="badgeTitle()">{{ badgeText() }}</span>
-    <button v-if="route.view === 'list'" id="refresh-all" class="nav-refresh" :title="t('gui.app.refreshTip')" @click="refreshOverview().catch((e) => setMsg(t('gui.app.refreshFailed', { n1: e.message }), true))">
-      <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.5 8a5.5 5.5 0 1 1-1.62-3.9"/><path d="M13.5 2.5v3h-3"/></svg>
-      {{ t('gui.app.refreshAll') }}
-    </button>
   </nav>
   <!-- 消息通知（antd message 风格，D-P4）：顶部居中堆叠、类型图标、滑入淡出 -->
   <div class="toast-wrap" aria-live="polite">
@@ -141,6 +140,7 @@ onUnmounted(() => {
     <AddView v-else-if="route.view === 'add'" />
     <DetailView v-else-if="route.view === 'project'" :key="route.projectId" :project-id="route.projectId" />
     <SettingsView v-else-if="route.view === 'settings'" />
+    <AboutView v-else-if="route.view === 'about'" />
     <StacksView v-else-if="route.view === 'stacks'" />
     <StackDetailView v-else-if="route.view === 'stack-detail'" :key="route.stackName" />
   </main>

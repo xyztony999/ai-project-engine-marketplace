@@ -1,0 +1,37 @@
+---
+name: ai-project-engine
+description: AI 工程化流水线引擎：需求→设计(D0-D4)→代码生成→双门控交付；profile 管理 /design /pipeline /feature /validate /stack 全流程
+---
+
+# AI Project Engine（DSH 技能形态）
+
+> 本技能目录**自包含**：SKILL.md 所在目录即为技能根，全部资产在 `references/` 下。
+> 目标项目仓是用户正在操作的工作区，二者不得混淆；所有 engine-cli 操作显式传 `--root "<目标项目绝对路径>"`。
+
+## 引擎入口
+
+- 规则（先读）：`references/rules/engine-rules.md`；引擎清单：`references/engine-manifest.json`
+- engine-cli（确定性操作）：`node <本技能目录>/references/engine/cli/bin/engine-cli.js`
+  （doctor / list / check / use / off / sync / doccenter / stack / pack；`--json` 机器可读；退出码 0/1/2/3）
+- 操作手册（面向人，含排障 FAQ）：`references/manual/` 未随精简打包时以 `references/engine/` 手册族为准
+
+## 意图路由
+
+按用户意图读取对应文件并**按其流程执行当前请求**：
+
+| 用户想做的事 | 读取并执行 |
+|--------------|-----------|
+| 管理/激活/校验 profile（列表·创建·知识冷启动·use·off·sync） | `references/commands/profile.md` |
+| 只做设计（D0-D4 + Gate 1） | `references/commands/design.md` + `references/skills/design/SKILL.md`（方法论在 d1~d4 分册按需加载） |
+| 端到端流水线（设计→代码→双门控） | `references/commands/pipeline.md`（遇到 pipeline agent 读 `references/agents/pipeline.md`） |
+| 只生成后端代码（B1-B7，按激活栈编排） | `references/commands/feature.md` |
+| 验收门控（Gate 2） | `references/commands/validate.md` + `references/skills/validation/SKILL.md` |
+| 技术栈管理（list/create/adopt/edit/forget） | `references/commands/stack.md` |
+
+## 执行纪律
+
+1. 项目状态（`.claude/settings.json`、`.claude/.profile-mounts.json`、CLAUDE.md Profile 绑定节）不会自动加载——
+   执行阶段前**显式读取**；业务 profile 从项目 `profiles/` 解析，项目缺失的内置栈回退 `references/skills` 同级引擎资产目录解析。
+2. 槽位（{ws.*}/{stack.*}/{engine.*} 等）按激活 profile 的 manifest 心智替换后执行；未激活引导用户先 use。
+3. 工作流模式依赖 ZCode 动态工作流——DSH 环境不可用，一律会话内执行（产物落点与状态协议不变）。
+4. 可用子代理时委派，否则在当前会话执行相同职责，不假设特定 CLI 工具存在。

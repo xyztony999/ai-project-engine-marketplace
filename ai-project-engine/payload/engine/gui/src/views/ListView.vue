@@ -1,6 +1,7 @@
 <script setup>
 // 列表视图：只读摘要卡（整卡进详情，hover 显现移除）——操作全部在详情页；
-// 顶部版本升级横幅（engine-gui-domains 06 D-V2）：created_with 落后项目一键幂等重放升级
+// 汇总带（N 项目 · M 活跃 · 引擎版本 + 刷新总览）为 frontend-design 2026-11-14 增补；
+// 顶部版本升级横幅（06 D-V2）与一键升级幂等重放逻辑不变。
 import { t } from '../i18n';
 import { computed, ref } from 'vue';
 import { api } from '../api';
@@ -10,6 +11,14 @@ import { verdictClass, engineVersionLabel } from '../format';
 const projects = computed(() => store.projects);
 const engineVer = computed(() => (store.engine && store.engine.engineVersion) || null);
 const verLabel = (p) => engineVersionLabel(p, engineVer.value);
+const activeCount = computed(() => projects.value.filter((p) => !p.error && p.active).length);
+
+const refreshing = ref(false);
+async function refresh() {
+  if (refreshing.value) return;
+  refreshing.value = true;
+  try { await refreshOverview(); } catch (e) { setMsg(t('gui.app.refreshFailed', { n1: e.message }), true); } finally { refreshing.value = false; }
+}
 
 // 挂载清单落后项目（插件模式：created_with 由最近一次写状态的工具版本记录）
 const staleList = computed(() => {
@@ -76,6 +85,19 @@ function activeLabel(p) {
       <span>{{ t('gui.list.upgradeBanner', { n1: engineVer, n2: staleList.length, n3: staleVersions }) }}</span>
       <button class="primary" :disabled="upgrading" @click="upgradeAll">{{ upgrading ? t('gui.list.upgrading') : t('gui.list.upgradeAll', { n1: staleList.length }) }}</button>
     </div>
+
+    <div class="list-summary">
+      <span>{{ t('gui.list.countLabel', { n1: projects.length }) }}</span>
+      <span class="sum-sep" aria-hidden="true">·</span>
+      <span>{{ t('gui.list.activeCount', { n1: activeCount }) }}</span>
+      <template v-if="engineVer">
+        <span class="sum-sep" aria-hidden="true">·</span>
+        <span>{{ t('gui.list.engineLabel', { n1: engineVer }) }}</span>
+      </template>
+      <span style="flex:1"></span>
+      <button id="refresh-all" class="ghost mini" :disabled="refreshing" :title="t('gui.app.refreshTip')" @click="refresh">{{ t('gui.app.refreshAll') }}</button>
+    </div>
+
     <div id="cards">
       <div v-if="!projects.length" class="empty">{{ t('gui.list.empty') }}</div>
       <div v-for="p in projects" :key="p.id" class="card clickable" :title="p.root" @click="enter(p)">

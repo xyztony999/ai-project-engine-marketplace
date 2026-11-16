@@ -87,6 +87,35 @@ async function registerEngineRepo() {
     setMsg(t('gui.stackDetail.registered'));
   } catch (e) { setMsg(t('gui.stackDetail.registerFailed', { n1: e.message }), true); } finally { registering.value = false; }
 }
+
+// profile 路径复制（frontend-design 重设计 2026-11-14）：引擎仓 profiles/<name> 绝对路径入剪贴板
+async function copyProfilePath() {
+  if (!engine.value || !engine.value.root) return;
+  const p = `${engine.value.root.replace(/[\\/]+$/, '')}\\profiles\\${name}`;
+  try {
+    if (navigator.clipboard && window.isSecureContext) await navigator.clipboard.writeText(p);
+    else {
+      const ta = document.createElement('textarea');
+      ta.value = p;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+    }
+    setMsg(t('gui.stackDetail.copied'));
+  } catch (e) {
+    setMsg(t('gui.stackDetail.copyFailed', { n1: e.message }), true);
+  }
+}
+
+// 右栏引导面板：每组资产取第一个文件作为直达入口（profile.yaml 优先观感由分组序天然靠前）
+function guideFiles() {
+  const out = [];
+  for (const [, files] of fileGroups()) {
+    if (files.length) out.push({ full: files[0].full, label: files[0].rel.split('/').pop() });
+  }
+  return out.slice(0, 6);
+}
 </script>
 
 <template>
@@ -98,13 +127,25 @@ async function registerEngineRepo() {
     <div v-if="missing" class="empty">{{ t('gui.stackDetail.missing') }}<a href="#/stacks">{{ t('gui.stackDetail.backToList') }}</a>。</div>
     <template v-else>
       <div class="stack-head">
-        <h2>{{ name }} <span v-if="meta && meta.title" class="muted" style="font-size:13px;font-weight:400;">{{ meta.title }}</span></h2>
+        <div class="stack-head-bar">
+          <h2>{{ name }} <span v-if="meta && meta.title" class="muted" style="font-size:13px;font-weight:400;">{{ meta.title }}</span></h2>
+          <div class="head-actions">
+            <button v-if="engine && engine.root" class="ghost mini" :title="t('gui.stackDetail.copyPath')" @click="copyProfilePath">{{ t('gui.stackDetail.copyPath') }}</button>
+          </div>
+        </div>
         <div v-if="meta" class="chips">
           <span v-for="l in meta.layers" :key="l" class="chip plain">{{ l }}</span>
           <span class="chip plain">env {{ meta.requiresEnv.length }}</span>
           <span class="chip plain" :title="t('gui.stacks.assetCountTip')">{{ t('gui.stacks.assetCounts', { n1: meta.assets.rules, n2: meta.assets.skills, n3: meta.assets.agents }) }}</span>
         </div>
         <div v-if="meta && !meta.parseOk" class="err-msg">{{ t('gui.stacks.parseFailed', { n1: meta.parseError }) }}</div>
+        <div class="stack-usedby">
+          <template v-if="detail && detail.usedBy && detail.usedBy.length">
+            <span class="muted">{{ t('gui.stackDetail.usedByLine', { n1: detail.usedBy.length }) }}</span>
+            <a v-for="u in detail.usedBy" :key="u.id" :href="`#/project/${u.id}`" :title="u.root">{{ u.note || u.root }}</a>
+          </template>
+          <span v-else-if="detail" class="muted">{{ t('gui.stackDetail.noUsedByHint') }}</span>
+        </div>
       </div>
 
       <div class="detail-section stack-detail">
@@ -123,9 +164,6 @@ async function registerEngineRepo() {
                 引擎目录未注册到工作台——栈文件查看/编辑需经引擎目录注册项。
                 <button :disabled="registering" @click="registerEngineRepo">{{ registering ? t('gui.stackDetail.registering') : t('gui.stackDetail.registerNow') }}</button>
               </div>
-              <h4 style="margin-top:12px;">{{ t('gui.stackDetail.usedByCount', { n1: detail.usedBy.length }) }}</h4>
-              <div v-if="!detail.usedBy.length" class="muted">{{ t('gui.stackDetail.noUsedByHint') }}</div>
-              <div v-for="u in detail.usedBy" :key="u.id" class="tree-item" @click="location.hash = `#/project/${u.id}`">{{ u.note || u.root }}</div>
             </div>
             <div class="stack-file-view">
               <template v-if="activeFile">
@@ -142,6 +180,13 @@ async function registerEngineRepo() {
                 <textarea v-if="editing" v-model="editRaw" class="doc-edit" spellcheck="false" style="min-height:260px;"></textarea>
                 <div v-else class="stack-file-html" v-html="fileHtml"></div>
               </template>
+              <div v-else-if="engine && engine.projectId" class="file-guide">
+                <div class="file-guide-t">{{ t('gui.stackDetail.guideTitle') }}</div>
+                <div class="file-guide-s">{{ t('gui.stackDetail.guideSub') }}</div>
+                <div class="file-guide-btns">
+                  <button v-for="f in guideFiles()" :key="f.full" class="ghost mini" @click="openFile(f.full)">{{ f.label }}</button>
+                </div>
+              </div>
               <div v-else class="empty">{{ t('gui.stackDetail.pickFile') }}</div>
             </div>
           </div>

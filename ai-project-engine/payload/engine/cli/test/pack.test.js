@@ -120,7 +120,7 @@ test('packAll + 本地测试市场：zcode 壳目录名=manifest name，marketpl
 test('market（P4 统一市场）：一个插件目录挂三份清单共享 payload，市场根含 ZCode/Claude/Cursor 清单与接入脚本', () => {
   const dir = mkRepo();
   const manifest = JSON.parse(fs.readFileSync(path.join(dir, 'engine-manifest.json'), 'utf8'));
-  manifest.ownership.engine = ['engine-manifest.json', '.claude/commands/', '.claude/rules/engine-rules.md', '.claude/agents/pipeline.md', '.claude/skills/design/', '.claude/skills/validation/', 'engine/brand/'];
+  manifest.ownership.engine = ['engine-manifest.json', '.claude/commands/', '.claude/rules/engine-rules.md', '.claude/agents/pipeline.md', '.claude/skills/design/', '.claude/skills/validation/', 'engine/']; // engine/ 整目录（含 brand 与 cli，与真实 manifest 同口径）
   manifest.tools.brand = 'engine/brand';
   manifest.brand = { png_url: 'https://example-host.invalid/logo-256.png' };
   fs.writeFileSync(path.join(dir, 'engine-manifest.json'), JSON.stringify(manifest, null, 2));
@@ -131,6 +131,7 @@ test('market（P4 统一市场）：一个插件目录挂三份清单共享 payl
   write(path.join(dir, '.claude/skills/validation/SKILL.md'), '---\nname: validation\ndescription: v\n---\n');
   write(path.join(dir, 'engine/brand/logo.svg'), '<svg viewBox="0 0 64 64"/>');
   write(path.join(dir, 'engine/brand/logo-256.png'), Buffer.from([0x89, 0x50, 0x4e, 0x47]));
+  write(path.join(dir, 'engine/cli/bin/engine-cli.js'), '#!/usr/bin/env node\n');
 
   const outRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'engine-mkt-'));
   const report = packAll(dir, outRoot, ['market']);
@@ -185,6 +186,25 @@ test('market（P4 统一市场）：一个插件目录挂三份清单共享 payl
   }
   const codexMarket = JSON.parse(fs.readFileSync(path.join(market, '.agents', 'plugins', 'marketplace.json'), 'utf8'));
   nodeAssert.strictEqual(path.resolve(market, codexMarket.plugins[0].source.path), plugin, 'Codex 市场 source 应指向插件目录本身');
+
+  // DSH 自包含技能：市场根 skills/<name>/（SKILL.md 路由 + references/ 精简资产，零外部路径依赖）
+  const dshSkill = fs.readFileSync(path.join(market, 'skills', name, 'SKILL.md'), 'utf8');
+  nodeAssert.match(dshSkill, /^---\nname: [\w-]+\ndescription: .+\n---/m);
+  nodeAssert.ok(!dshSkill.includes('../../payload'), 'DSH 技能必须自包含，不得引用插件布局相对路径');
+  nodeAssert.ok(existsUnder(market, path.join('skills', name, 'references', 'commands', 'design.md')));
+  nodeAssert.ok(existsUnder(market, path.join('skills', name, 'references', 'skills', 'design', 'SKILL.md')));
+  nodeAssert.ok(existsUnder(market, path.join('skills', name, 'references', 'rules', 'engine-rules.md')));
+  nodeAssert.ok(existsUnder(market, path.join('skills', name, 'references', 'engine', 'cli', 'bin', 'engine-cli.js')));
+
+  // DSH provider 插件（dsh plugin add <git> 路径）：package.json(dsh.bundle.patch) + cordis.patch.yml + provider 入口
+  const pkg = JSON.parse(fs.readFileSync(path.join(market, 'package.json'), 'utf8'));
+  nodeAssert.strictEqual(pkg.dsh.bundle.patch, './cordis.patch.yml');
+  nodeAssert.strictEqual(pkg.main, 'dsh-plugin/index.js');
+  const patch = fs.readFileSync(path.join(market, 'cordis.patch.yml'), 'utf8');
+  nodeAssert.match(patch, new RegExp(`- id: ${name}\\n\\s+name: '${pkg.name}'`));
+  const provider = fs.readFileSync(path.join(market, 'dsh-plugin', 'index.js'), 'utf8');
+  nodeAssert.ok(provider.includes('registerProvider'), 'provider 入口必须注册技能');
+  nodeAssert.ok(!provider.includes('../..'), 'provider 不得越出包根');
 });
 
 test('buildShell：zcode 与 claude 双壳结构（plugin.json + 共享 payload）', () => {

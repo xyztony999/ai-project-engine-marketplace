@@ -1,13 +1,15 @@
 <script setup>
-// 添加项目页（engine-gui-addflow D-AF-4）：列表页工具条迁来的独立页，双区并列——
-// 区一「手动添加已有项目」（原 #add-form：路径 + 目录对话框 + 备注）成功后回列表；
-// 区二「从想法新建」内嵌 WizardSteps（原 WizardModal 弹窗流程页内化），创建成功跳新项目详情页。
+// 添加项目页（engine-gui-addflow D-AF-4 → frontend-design 重设计 2026-11-14：双区并列 → 模式切换单列）——
+// 页首两张模式卡（单选：接入已有项目 / 从想法新建），下方只渲染选中模式的表单，消除双卡失衡；
+// 手动添加成功后回列表；从想法新建内嵌 WizardSteps（原弹窗流程页内化），创建成功跳新项目详情页。
 import { ref } from 'vue';
 import { api } from '../api';
 import { setMsg, refreshOverview } from '../store';
+import { t } from '../i18n';
 import { isTauri, pickDirectory } from '../native';
 import WizardSteps from '../components/WizardSteps.vue';
 
+const mode = ref('wizard'); // 旗舰动线优先：默认「从想法新建」
 const addRoot = ref('');
 const addNote = ref('');
 
@@ -50,36 +52,54 @@ function onWizardCreated(projectId) {
       <h2>添加项目</h2>
       <p class="muted">把已有的引擎项目仓接入工作台，或从一个想法直接孵化新仓。</p>
     </div>
-    <div class="add-grid">
-      <!-- 区一：手动添加已有项目（原列表页 #add-form 迁入） -->
-      <div class="detail-section" id="add-manual">
-        <h3>手动添加已有项目</h3>
-        <p class="muted add-zone-sub">浏览或粘贴一个已初始化过引擎的项目文件夹路径，把它接入工作台。</p>
-        <form class="add-form" @submit.prevent="addProject">
-          <label class="wiz-field">项目文件夹路径
-            <span class="root-input-wrap">
-              <input v-model="addRoot" type="text" placeholder="D:\Path\To\MyProject" autocomplete="off">
-              <button type="button" class="icon-btn" :title="isTauri ? '系统对话框选择目录' : '浏览器模式：粘贴路径提示'" aria-label="选择目录" @click="pickDir">
-                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
-                  <path d="M1.5 4A1.5 1.5 0 0 1 3 2.5h3.2l1.5 2H13A1.5 1.5 0 0 1 14.5 6v6.5A1.5 1.5 0 0 1 13 14H3a1.5 1.5 0 0 1-1.5-1.5V4z"/>
-                </svg>
-              </button>
-            </span>
-          </label>
-          <label class="wiz-field">备注 <span class="muted">（可选）</span>
-            <input v-model="addNote" type="text" placeholder="工作台卡片备注" autocomplete="off">
-          </label>
-          <div class="add-actions">
-            <button type="submit" class="primary">添加项目</button>
-          </div>
-        </form>
-      </div>
-      <!-- 区二：从想法新建（原 WizardModal 弹窗流程页内化，D-AF-5） -->
-      <div class="detail-section" id="add-wizard">
-        <h3>从想法新建</h3>
-        <p class="muted add-zone-sub">描述你的想法，向导会建独立仓、预激活并注册到工作台，一步到位。</p>
-        <WizardSteps @created="onWizardCreated" />
-      </div>
+
+    <!-- 模式选择带（单选）：选中态 accent 描边+弱底，路径一选即渲染对应表单 -->
+    <div class="mode-band" role="radiogroup" aria-label="添加方式">
+      <button type="button" class="mode-card" :class="{ on: mode === 'manual' }" role="radio" :aria-checked="mode === 'manual'" @click="mode = 'manual'">
+        <span class="mode-head">
+          <svg class="mode-ic" width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" aria-hidden="true">
+            <path d="M1.5 4A1.5 1.5 0 0 1 3 2.5h3.2l1.5 2H13A1.5 1.5 0 0 1 14.5 6v6.5A1.5 1.5 0 0 1 13 14H3a1.5 1.5 0 0 1-1.5-1.5V4z"/>
+          </svg>
+          {{ t('gui.add.modeManualTitle') }}
+        </span>
+        <span class="mode-desc">{{ t('gui.add.modeManualDesc') }}</span>
+      </button>
+      <button type="button" class="mode-card" :class="{ on: mode === 'wizard' }" role="radio" :aria-checked="mode === 'wizard'" @click="mode = 'wizard'">
+        <span class="mode-head">
+          <svg class="mode-ic" width="18" height="18" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+            <path d="M8 1.5l1.7 4.8L14.5 8l-4.8 1.7L8 14.5 6.3 9.7 1.5 8l4.8-1.7L8 1.5z"/>
+          </svg>
+          {{ t('gui.add.modeWizardTitle') }}
+        </span>
+        <span class="mode-desc">{{ t('gui.add.modeWizardDesc') }}</span>
+      </button>
+    </div>
+
+    <!-- 手动添加：接入已有项目仓 -->
+    <div v-if="mode === 'manual'" class="detail-section add-pane" id="add-manual">
+      <form class="add-form" @submit.prevent="addProject">
+        <label class="wiz-field"><span class="fld-label">项目文件夹路径</span>
+          <span class="root-input-wrap">
+            <input v-model="addRoot" type="text" placeholder="D:\Path\To\MyProject" autocomplete="off">
+            <button type="button" class="icon-btn" :title="isTauri ? '系统对话框选择目录' : '浏览器模式：粘贴路径提示'" aria-label="选择目录" @click="pickDir">
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+                <path d="M1.5 4A1.5 1.5 0 0 1 3 2.5h3.2l1.5 2H13A1.5 1.5 0 0 1 14.5 6v6.5A1.5 1.5 0 0 1 13 14H3a1.5 1.5 0 0 1-1.5-1.5V4z"/>
+              </svg>
+            </button>
+          </span>
+        </label>
+        <label class="wiz-field"><span class="fld-label">备注 <span class="muted">（可选）</span></span>
+          <input v-model="addNote" type="text" placeholder="工作台卡片备注" autocomplete="off">
+        </label>
+        <div class="add-actions">
+          <button type="submit" class="primary">添加项目</button>
+        </div>
+      </form>
+    </div>
+
+    <!-- 从想法新建：内嵌向导（原 WizardModal 弹窗流程页内化，D-AF-5） -->
+    <div v-else class="detail-section add-pane" id="add-wizard">
+      <WizardSteps @created="onWizardCreated" />
     </div>
   </section>
 </template>

@@ -1,4 +1,4 @@
-# ai-project-engine 插件市场（1.0.1）
+# ai-project-engine 插件市场（1.0.2）
 
 本仓库由引擎源码仓 CI（`engine-cli pack --target market`）自动发布，请勿手工修改。
 
@@ -26,3 +26,14 @@ node install-cursor.mjs --uninstall  # 改回市场安装前先移除，避免�
 
 Codex 从本仓库根的 `.agents/plugins/marketplace.json` 发现市场并安装；插件技能以路由形态在 `skills/`（profile / pipeline / design / feature / validate / validation）。
 Codex 不注册斜杠命令/子代理/常驻规则——路由技能会显式加载激活链与引擎状态执行相同流程（执行方式按注册表，工作流模式降级为会话内执行）。
+
+## DeepSeek Harness（DSH）
+
+两种装法任选其一（技能自包含于 `skills/<name>/`，复制安装不依赖本仓库其余布局）：
+
+```bash
+npx skills add <owner>/<本仓库名>      # 装 skills/ 到 ~/.agents/skills/，重启 DSH 生效
+# 或手动：cp -r skills/<name> ~/.agents/skills/
+```
+
+插件形态亦可：`dsh plugin --profile <p> add <本仓库 git 链接>`（走 .agents/plugins/marketplace.json，整插件安装同 Codex）。
