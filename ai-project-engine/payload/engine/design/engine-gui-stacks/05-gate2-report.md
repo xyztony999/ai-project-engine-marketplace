@@ -5,6 +5,8 @@
 **扫描路径**：engine/gui/（lib/stack-scaffold.js + server 三端点 + StacksView/StackWizardModal + 测试）；core/registry 零变更
 **执行口径**：引擎自研适用子集（同前四轮）；当前引擎仓为纯引擎态，C-09 无激活对象（天然满足）
 
+> 📎 全文级参考实现声明（react-vite-web 等栈实名）：本文为历史验证报告，正文出现的栈/项目名均为当时真实实现的实名引用（非示例），按 C-09 文件级声明约定放行。
+
 ## 引擎机制层
 
 | 编号 | 检查项 | 结果 | 证据 |

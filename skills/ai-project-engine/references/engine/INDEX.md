@@ -79,6 +79,12 @@ pipeline:
     status: complete
     note: "纯文档轮（2026-11-12，引擎 0.5.4 随发版进插件）：按使用旅程 8 章（上手/概念/命令速查/工作台/新项目接入/技术栈生命周期/ZCode 工作流/维护与排障 FAQ），使用者主线+维护者末章；落位 engine/manual/ 一处三渠道（GitHub 浏览 · GUI 文档树自动收录 · 随 payload 分发，collectMd 递归 engine/ 零接线）；通篇中性示例+📎 标注过 C-09"
 
+  - id: copy-naturalness
+    title: "文案自然性约束（ER-04 + 各栈文案规约）"
+    path: "engine/design/copy-naturalness/00-decisions.md"
+    status: complete
+    note: "短决策 CN-1~3 + 实施完成（2026-11-20，引擎 1.0.3，经 /design 进入走引擎维护轮）：engine-rules ER-04（用户可见文案三禁令判定语义：emoji/感叹号堆叠·空洞夸赞与同义反复·系统腔翻译腔）+ 四栈规则文件各落地文案节与 Gate2 自查行（前端 §文案节+selfcheck 行 / 后端错误消息节+清单行；详见 design/copy-naturalness 落地清单）+ scaffold 模板按层自动生成文案节（新栈不漏）+ d4 PageSpec 输出补 ER-04 行；范围仅用户可见文案（注释/commit/日志不受约束）；客套敬语未入选（用户未勾）；执行链 d4→栈规则→Gate2 GR-01"
+
   - id: engine-gui-wizard-import
     title: "engine-gui 孵化向导想法描述导入文件"
     path: "engine/design/engine-gui-wizard-import/00-decisions.md"
@@ -113,7 +119,7 @@ pipeline:
     title: "开源准备（脱敏 + README + MIT）"
     path: "engine/design/open-source-prep/00-decisions.md"
     status: partial
-    note: "四决策（D-O1~4）+ 脱敏实施完成（2026-11-12）：旧后端技术栈整删（硬痕迹随目录清除）+ 迁移史设计集退役（承重规格迁 engine/06、07）+ vue3-engine/引擎技能/规格全面中性化（组件族/字典前缀/业务示例域换中性名）+ doc-center 复活目录保留并补 NOTICE（vendored 三方库许可声明）+ README 开源版重写 + LICENSE（MIT, Xinyi Zhang）+ cli/gui package.json license 字段；余：等 cli i18n 轮测试全绿 → orphan 重建 + bundle 备份 + 删本地备份分支 + 强推"
+    note: "四决策（D-O1~4）+ 脱敏实施完成（2026-11-12）：旧后端技术栈整删（硬痕迹随目录清除）+ 迁移史设计集退役（承重规格迁 engine/06、07）+ 前端随发栈/引擎技能/规格全面中性化（组件族/字典前缀/业务示例域换中性名）+ doc-center 复活目录保留并补 NOTICE（vendored 三方库许可声明）+ README 开源版重写 + LICENSE（MIT, Xinyi Zhang）+ cli/gui package.json license 字段；余：等 cli i18n 轮测试全绿 → orphan 重建 + bundle 备份 + 删本地备份分支 + 强推"
 
 reference:
   - title: "Profile 契约"

@@ -1,6 +1,6 @@
 [package]
 name = "engine-gui"
-version = "1.0.2"
+version = "1.0.3"
 description = "engine 工作台桌面壳（Vue 3 前端 + 本机 node server，Tauri/WebView2）"
 edition = "2021"
 

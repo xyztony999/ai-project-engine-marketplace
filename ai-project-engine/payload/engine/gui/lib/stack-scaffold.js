@@ -39,6 +39,17 @@ function normalizeRequest(body) {
 
 function rulesTemplate(layer) {
   // 槽位化：正文不出现栈专名（"本栈"措辞）
+  const copySection = layer === 'backend'
+    ? `## 面向用户的错误消息（去 AI 味，机制源 engine-rules ER-04）
+
+- 待补充：本栈错误消息结构（用户可见 message 字段与日志分离；消息直白说清原因与出路）
+- 禁 emoji/感叹号堆叠、空洞夸赞、系统腔/翻译腔；日志不受此约束
+`
+    : `## 用户可见文案（去 AI 味，机制源 engine-rules ER-04）
+
+- 待补充：本栈组件词表（消息/确认框/校验提示/placeholder/空状态）与文案规约
+- 禁 emoji/感叹号堆叠、空洞夸赞与同义反复、系统腔/翻译腔；文案说清结果/原因/下一步
+`;
   return `# ${layer === 'backend' ? '后端' : '前端'}编码规则（本栈）
 
 > **层级**：L2 技术栈 profile 规则，随栈激活挂载生效。
@@ -51,6 +62,7 @@ function rulesTemplate(layer) {
 
 - 待补充：本栈约定的工程目录与命名
 
+${copySection}
 ## 构建与门禁
 
 - 待补充：构建命令、类型检查、测试门禁

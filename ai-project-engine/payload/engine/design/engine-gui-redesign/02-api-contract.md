@@ -7,6 +7,8 @@
 | 输入 | [01-architecture-design.md](01-architecture-design.md) |
 | 契约纪律 | 遵循 engine-cli JSON 报告契约（字段只增不删）；本机 REST 无鉴权边界（127.0.0.1）不变 |
 
+> 📎 全文级参考实现声明（vue3-engine 等栈实名）：本文为历史设计文档，正文 JSON 示例与报错样例中的栈/项目名均为当时真实实现的实名引用（非示例），按 C-09 文件级声明约定放行。
+
 ## 1. 领域模型（D2 细化）
 
 ### 1.1 引擎设置 settings（GUI 侧持久化，~/.ai-project-engine/settings.json）

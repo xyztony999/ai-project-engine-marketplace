@@ -103,6 +103,20 @@
 - 代码/配置编辑：monaco-editor 按需注册语言；保存走 `Ctrl+S` + 显式按钮双通道
 - 实时数据（监控）：轮询间隔常量集中管理；页面不可见时暂停（`document.visibilityState`）
 
+### 4.6 用户可见文案（去 AI 味）
+
+> 机制源：engine-rules.md **ER-04**。范围 = `useMessage()` / `useDialog()` / 校验提示 / placeholder / `n-empty` 空状态 / 按钮文字，及后端透传展示的错误消息。代码注释不在范围。
+
+三类禁令（出现即 Gate 2 不通过）：
+
+| 禁令 | 反例 | 正例 |
+|------|------|------|
+| emoji/装饰符与感叹号堆叠 | `message.success('保存成功！🎉')` | `message.success('已保存')` |
+| 空洞夸赞 / 同义反复 | `'操作成功，太棒了！'`；`'请确认您是否确定要删除'` | `'已保存'`；`'确认删除？'` |
+| 系统腔 / 翻译腔 | `'请求失败，发生错误'`；`'数据加载完成'` | `'保存失败：网络超时，请重试'`；`'已加载 12 条'` |
+
+自查：grep 文案字段中 emoji 与 `！`/`!` → 0 命中；逐条读——说清**结果/原因/下一步**了吗？
+
 ---
 
 ## 5. 构建与门禁
@@ -129,3 +143,4 @@
 | F-04 | 无混入其他组件库 | `grep -rnE "from '(antd\|element\|ant-design-vue)'" src/` | 0 命中 |
 | F-05 | 无原生弹窗 | `grep -rnE "(^|\W)(alert\|confirm)\(" --include="*.vue" src/` | 0 命中 |
 | F-06 | typecheck + build 全绿 | `vue-tsc --noEmit && vite build` | 全绿 |
+| F-07 | 用户可见文案无 AI 味（无 emoji/感叹号堆叠，见 §4.6） | `grep -rnE "success\(|error\(|warning\(|placeholder[^,]*[！!]|🎉|✨|太棒|恭喜" --include="*.vue" src/ | grep -v 注明` + 逐条人工读 | 0 命中 |

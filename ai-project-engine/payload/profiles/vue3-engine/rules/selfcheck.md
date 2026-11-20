@@ -49,6 +49,7 @@
 | F-29 | Card>=3 时 layout:'anchor' | 检查 CardPage 的 layout 值 | 3个Card还用 vertical |
 | F-30 | 查询条件 dict 字段用 `dict:'dict.xxx'`，禁止 `options:[]` | grep `options:\[` | 硬编码下拉选项 |
 | F-31 | 表单 dict 字段用 `dict:'dict.xxx'`，禁止 `options:[]` | grep `options:\[` | 硬编码下拉选项 |
+| F-32 | 文案去 AI 味：无 emoji/感叹号堆叠、无空洞夸赞、无系统腔/翻译腔 | grep 文案字段中 emoji 与 `！`；逐条人工读（frontend-rules 1.6，ER-04） | "保存成功！🎉" 、'请确认您是否确定要…'、'操作成功完成' |
 
 ## 四、特殊字段检查（上传/时间/外部数据源）
 

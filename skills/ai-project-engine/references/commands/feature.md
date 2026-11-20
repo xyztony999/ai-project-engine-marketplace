@@ -43,5 +43,5 @@ tasks.md 记录每个任务状态，随时可以：从 T{n} 继续 / 重新执�
 
 ## 相关
 
-- 栈编排 agent：{stack.codegen.orchestrator_agent}（node-nestjs-mongo 栈为 orchestrator）
-- 栈规格：{stack.codegen.specs}（node-nestjs-mongo 栈为 node-specs）
+- 栈编排 agent：{stack.codegen.orchestrator_agent}（解析自激活栈 manifest；现行栈以 `engine-cli stack list` 为准）
+- 栈规格：{stack.codegen.specs}（解析自激活栈 manifest）

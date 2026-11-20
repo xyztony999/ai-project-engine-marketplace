@@ -297,4 +297,4 @@ assets:
 | v2.1 | 2026-08-18 | §6 新增 C-11（WARN）：kb 生成知识的未复核假设复核门禁（design/kb-bootstrap 配套） |
 | v2.2 | 2026-09-25 | §6 C-03 口径修正：depends 可空（空=无栈依赖，纯 CLI 业务先例），环检测含纯栈间环；C-01~C-11 已由 engine-cli check 代码化（engine/cli/README.md） |
 | v2.3 | 2026-09-26 | P1-2 路径解耦：§3.2 新增 {engine.root}/{engine.doc.\*}/{engine.cli} 槽位族（解析规则=engine-rules.md「引擎根解析」；清单=仓根 engine-manifest.json）；执行路径手册引用槽位化 |
-| v2.4 | 2026-09-27 | L2 随插件分发落地：依赖解析含引擎随发栈——项目仓 profiles/ 缺失的 **techstack** 回退引擎根（CLI 所在 engine/cli/lib 上溯三级=引擎根，仓/payload 布局同构）合并（bundled 标记；business 不回退）；栈资产挂载/校验双根解析（项目仓优先）；list 只列项目自有 profile；dogfood 首例=tinypost/debate-timer → react-vite-web |
+| v2.4 | 2026-09-27 | L2 随插件分发落地：依赖解析含引擎随发栈——项目仓 profiles/ 缺失的 **techstack** 回退引擎根（CLI 所在 engine/cli/lib 上溯三级=引擎根，仓/payload 布局同构）合并（bundled 标记；business 不回退）；栈资产挂载/校验双根解析（项目仓优先）；list 只列项目自有 profile；dogfood 首例（📎 参考示例，历史项目实名）=tinypost/debate-timer → react-vite-web |

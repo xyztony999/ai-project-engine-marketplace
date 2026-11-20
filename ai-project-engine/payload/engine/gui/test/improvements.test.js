@@ -1,6 +1,7 @@
 'use strict';
 // engine-gui-improvements 测试（02 §7）：scaffold/pipeline/fixes/history 单测 + wizard/doc/fix/pipeline e2e。
 // e2e 沿用 gui.test.js 手法：fakeHome 重定向（注册表与历史均落临时目录），引擎走真仓自动探测。
+// 📎 全文级参考实现声明（react-vite-web 栈实名）：断言中的栈名为引擎仓现存随发栈的实名依赖（测试对象本身），按 C-09 文件级声明约定放行。
 
 const test = require('node:test');
 const assert = require('node:assert');
