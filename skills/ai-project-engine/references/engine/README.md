@@ -16,7 +16,7 @@ AI 工程化引擎：从需求到代码的端到端流水线。**纯引擎仓**�
 | [01-pipeline-definition.md](01-pipeline-definition.md) | 流水线阶段定义 / 门控语义 / 启动模式判定算法 / INDEX schema / 状态更新协议 |
 | [02-profile-spec.md](02-profile-spec.md) | Profile 契约（manifest schema / 槽位绑定 / 激活机制 / 规则分层 / check 门禁） |
 | [03-extension-guide.md](03-extension-guide.md) | 接入指南（新项目七步 / 知识库编写规范 / slots 指引 / 新栈契约 / 历史恢复） |
-| [05-workflow-adapter.md](05-workflow-adapter.md) | 工作流适配（ZCode 动态工作流双轨） |
+| [05-workflow-adapter.md](05-workflow-adapter.md) | 执行方式适配（工作流与多代理：能力探测、选择协议、ZCode / DSH 工作流轨、多代理轨） |
 | [06-engine-docset-design.md](06-engine-docset-design.md) | engine/ 文档集内容设计（INDEX schema 形式化 / 接入指南规格） |
 | [07-profile-command-spec.md](07-profile-command-spec.md) | /profile 命令完整规格（命令全文 / 骨架清单 / 激活序列 / mounts schema） |
 | [INDEX.md](INDEX.md) | 引擎自身模块状态索引 |

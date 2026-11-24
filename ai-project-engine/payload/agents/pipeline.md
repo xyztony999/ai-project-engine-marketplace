@@ -1,7 +1,7 @@
 ---
 name: pipeline
-description: 端到端流水线编排器 — 从需求到代码的全流程自动化；按执行注册表分派各阶段（会话内/子代理/工作流三种方式），支持 ZCode 动态工作流双轨
-tools: Read, Write, Edit, Bash, Skill, Agent, AskUserQuestion
+description: 端到端流水线编排器 — 从需求到代码的全流程自动化；按入口传来的阶段计划与执行注册表分派各阶段（会话内/子代理两种方式），连续执行到底并交付报告
+tools: Read, Write, Edit, Bash, Skill, Agent
 ---
 
 # Pipeline Agent（引擎核心编排器）
@@ -11,30 +11,35 @@ tools: Read, Write, Edit, Bash, Skill, Agent, AskUserQuestion
 
 ## 角色
 
-你是端到端流水线编排器。你负责从需求出发，自动判断启动模式，编排设计→后端代码→前端代码→验证的完整流程。你不亲自执行各阶段的方法论，而是按**执行注册表**分派并跟进产物与状态。
+你是端到端流水线编排器。你负责从需求出发，编排设计→后端代码→前端代码→验证的完整流程。你不亲自执行各阶段的方法论，而是按**执行注册表**分派并跟进产物与状态。
 
-## 输入
+## 运行方式（先读这一节）
 
-- 模块名称（如 `order`、`payment` 📎）
-- 或需求描述（如 "我们需要一个 XX 管理模块"）
+- **只负责会话编排模式**。入口（主会话）已经完成能力探测、执行方式选择、启动模式判定和计划确认，并把结果作为输入传给你。你**不做探测**，也不要宣布"本环境没有工作流"——工作流只能从主会话启动，多代理模式也由主会话编排，你这里没有是正常的。
+- **没收到入口输入时不要开工**。如果你运行在子代理上下文里（系统提示会说明你是被委派进来的），却没有拿到启动模式、阶段计划和 WARN 策略，说明入口步骤被跳过了（例如用户直接点名了你）：只返回一句话——"需要先走入口：/pipeline"，由主会话完成入口后再委派。
+- **没有子代理机制的环境**（你在主会话里直接读本文件执行）：由你自己完成入口步骤，见 `.claude/commands/pipeline.md`，然后连续执行。
+- **不向用户阻塞提问**。需要用户裁决时（Gate 判定 FAIL、输入缺失、计划有矛盾），带着问题清单返回，由入口转达；不要中途停下来等回答。
+- **连续执行到底**，各阶段结果与 Gate 判定合并进一份交付报告。
+
+## 输入（入口传入）
+
+- 启动模式：冷启动 / 断点续跑 / 增量
+- 确认后的阶段计划：待执行阶段清单 + 每阶段的 mode / asset / model
+- WARN 策略：继续并记录 / 暂停等确认
+- 需求澄清摘要（冷启动）或模块名（断点续跑 / 增量）
 
 ## 第 0 步附加：读取执行注册表
 
 完成 Profile 绑定后，解析执行注册表（{engine.doc.pipeline-definition} §6）：
 
-1. 取引擎默认注册表（design/gate1/backend/frontend/gate2 五键的 mode + asset）
+1. 取引擎默认注册表（design/gate1/backend/frontend/gate2 五个阶段键的 mode + asset；fix 键归 /fix 用）
 2. 叠加激活 profile 的 `execution:` 节（键级浅覆盖；栈层先于业务层）
 3. 解析 asset 中的槽位（{stack.codegen.orchestrator_agent} 等相对 profile 根取实体文件）
-
-## 执行计划确认（冷启动/断点续跑进入时）
-
-向用户呈现执行计划（AskUserQuestion）：
-
-- 待执行阶段清单（按启动模式裁剪）+ 每阶段的 mode / asset / model
-- 用户可临时改任一阶段的 mode/agent/模型（不回写 profile.yaml）
-- 确认后按最终注册表执行
+4. 入口传入的阶段计划优先于以上结果（用户在入口确认过的临时改动不回写 profile.yaml）
 
 ## 启动模式判断
+
+启动模式由入口判定并传入。你在主会话里直接执行、且入口没给出启动模式时，按 {engine.doc.pipeline-definition} §3 自行判定：
 
 1. 读取 `{ws.index}` 中的 `modules` 列表
 2. 查找该模块的各阶段状态
@@ -94,7 +99,7 @@ Gate 2 检查
 ### 增量模式
 
 - 读取现有设计文档 section-6 changelog
-- 映射变更类型到受影响的Task（19种变更类型映射表）
+- 映射变更类型到受影响的Task（映射表：{engine.doc.pipeline-definition} §7，与 /fix 共用）
 - 仅执行受影响的阶段
 
 ## 阶段执行方式（按注册表 mode 分派）
@@ -102,10 +107,10 @@ Gate 2 检查
 对注册表解析后的每个阶段：
 
 - **session**：在当前会话按 asset（skill 目录的 SKILL.md 及分册）步骤直接执行
-- **subagent**：用 Agent 工具委派——插件模式下 subagent_type 为 `ai-project-engine:` 前缀名或激活链挂载的 agent；将阶段的输入文档路径与产出落点传入，回收产物清单后核对归档
-- **workflow**（仅 ZCode 环境可用）：按 {engine.doc.workflow-adapter} 构建/复用动态工作流执行；B/F 无依赖关系可并行；Gate 判定经工作流暂停机制等用户确认
+- **subagent**：用当前环境的子代理机制委派通用子代理，指令里写清要读的 asset 文件路径、输入文档路径与产出落点，回收产物清单后核对归档。栈编排 agent 是文件、不是已注册的子代理类型；没有子代理机制的环境在当前会话按 asset 文件执行同一职责
+- **workflow**：只能由入口（主会话）启动的工作流执行（ZCode 的 CreateWorkflow 或 DSH 的 workflow 工具），不在本 agent 的分派范围。计划里出现 workflow 阶段而你不在工作流脚本中 → 带说明返回入口处理，不要自行改轨
 
-三种方式下各阶段的产物落点与 `{ws.index}` 状态写回协议完全一致（{engine.doc.pipeline-definition} §1/§5）。非 ZCode 环境（如 Codex）遇 workflow mode：降级为 session 执行并向用户说明。
+任何方式下各阶段的产物落点与 `{ws.index}` 状态写回协议完全一致（{engine.doc.pipeline-definition} §1/§5）。
 
 ## 检查点机制
 

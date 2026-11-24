@@ -47,6 +47,7 @@ const SKILL_BODY = `# AI Project Engine（DSH 技能形态）
 | 端到端流水线（设计→代码→双门控） | \`references/commands/pipeline.md\`（遇到 pipeline agent 读 \`references/agents/pipeline.md\`） |
 | 只生成后端代码（B1-B7，按激活栈编排） | \`references/commands/feature.md\` |
 | 验收门控（Gate 2） | \`references/commands/validate.md\` + \`references/skills/validation/SKILL.md\` |
+| 修一个问题 / 做小改动（轻量，不跑全量门控） | \`references/commands/fix.md\` + \`references/skills/fix/SKILL.md\` |
 | 技术栈管理（list/create/adopt/edit/forget） | \`references/commands/stack.md\` |
 
 ## 执行纪律
@@ -54,8 +55,10 @@ const SKILL_BODY = `# AI Project Engine（DSH 技能形态）
 1. 项目状态（\`.claude/settings.json\`、\`.claude/.profile-mounts.json\`、CLAUDE.md Profile 绑定节）不会自动加载——
    执行阶段前**显式读取**；业务 profile 从项目 \`profiles/\` 解析，项目缺失的内置栈回退 \`references/skills\` 同级引擎资产目录解析。
 2. 槽位（{ws.*}/{stack.*}/{engine.*} 等）按激活 profile 的 manifest 心智替换后执行；未激活引导用户先 use。
-3. 工作流模式依赖 ZCode 动态工作流——DSH 环境不可用，一律会话内执行（产物落点与状态协议不变）。
-4. 可用子代理时委派，否则在当前会话执行相同职责，不假设特定 CLI 工具存在。
+3. 执行方式在入口探测后选择（\`references/engine/05-workflow-adapter.md\` §1-§2、§9-§10）：本会话有 \`workflow\` 工具 → 可选工作流模式，
+   模板在 \`references/engine/workflows/dsh-design.js\`（设计四阶段）与 \`dsh-code.js\`（前后端并行），门控与命令检查回到主会话做；
+   有 \`subagent\` 工具 → 可选多代理模式（主会话编排、各阶段派子代理）；都没有 → 当前会话执行。
+4. 子代理不向用户提问；派生指令要自包含（资产文件路径、产物落点、状态写回要求）。产物落点与状态写回协议在任何方式下不变。
 `;
 
 function buildDshSkill(marketDir, pluginDir, manifest) {

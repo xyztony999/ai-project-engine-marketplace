@@ -85,6 +85,18 @@ pipeline:
     status: complete
     note: "短决策 CN-1~3 + 实施完成（2026-11-20，引擎 1.0.3，经 /design 进入走引擎维护轮）：engine-rules ER-04（用户可见文案三禁令判定语义：emoji/感叹号堆叠·空洞夸赞与同义反复·系统腔翻译腔）+ 四栈规则文件各落地文案节与 Gate2 自查行（前端 §文案节+selfcheck 行 / 后端错误消息节+清单行；详见 design/copy-naturalness 落地清单）+ scaffold 模板按层自动生成文案节（新栈不漏）+ d4 PageSpec 输出补 ER-04 行；范围仅用户可见文案（注释/commit/日志不受约束）；客套敬语未入选（用户未勾）；执行链 d4→栈规则→Gate2 GR-01"
 
+  - id: pipeline-entry-fix
+    title: "流水线入口归位 + /fix 修复模式"
+    path: "engine/design/pipeline-entry-fix/00-decisions.md"
+    status: complete
+    note: "短决策 PE-1~5 + FX-1~3（2026-11-24，引擎 1.0.4，经 /design 进入走引擎维护轮）。问题 1 根因：0.5.0 起 pipeline agent 是真子代理，/pipeline 把环境探测与模式选择题带进了子代理（不能启动工作流、不能提问），工作流模式永远选不到——回归由 0.5.0 引入。修正：/pipeline 重排为入口（主会话：绑定/注册表/启动模式/探测三项/模式选择题/计划确认）→ 执行 → 收尾；05 适配手册探测改三项逐项命名（主会话/dynamic-workflows 技能/ToolSearch 查 CreateWorkflow）并如实表述；pipeline agent 去掉阻塞提问工具、不做探测、连续执行到底。问题 2：新增 /fix 与 fix skill（定位→判定受影响面→计划确认→只做受影响项→轻量验证四项→写回），事实源 01-pipeline-definition §7（适用边界/变更类型映射表/轻量验证口径/状态写回，与增量模式共用映射表），执行注册表加 fix 键，GR-01 补扫描范围条款"
+
+  - id: multi-tool-tracks
+    title: "多工具执行方式（工作流与多代理：Codex / Cursor / DSH 接入）"
+    path: "engine/design/multi-tool-tracks/00-decisions.md"
+    status: complete
+    note: "短决策 MT-1~8 + 实施（2026-11-24，引擎 1.0.4）。调研（官方来源）：ZCode 与 DSH 有工作流，Codex 与 Cursor 只有子代理；DSH 的 workflow 工具默认启用、脚本为纯 JS（agent/parallel/pipeline/phase/log），不能跑命令、不能暂停等用户、不支持续跑；Codex 只在明确要求时才派生子代理且插件不能带代理定义；Cursor 子代理可并行且插件清单支持 agents。落地：05 适配手册改题为执行方式适配（能力探测按能力分客户端、按探测结果给选项；新增 §9 DSH 工作流轨、§10 多代理轨，原章节编号不变）；DSH 模板 dsh-design.js 与 dsh-code.js 分两段、门控回主会话（控制流测试 6 例）；入口三命令按能力给选项；pipeline agent 被直接点名时不开工；Codex 路由技能、DSH 技能、市场 README、手册同步。未实测：DSH 引擎真实表现、Codex 是否照做派生、Cursor 里 /pipeline 触发命令还是同名子代理"
+
   - id: engine-gui-wizard-import
     title: "engine-gui 孵化向导想法描述导入文件"
     path: "engine/design/engine-gui-wizard-import/00-decisions.md"
@@ -124,7 +136,7 @@ pipeline:
 reference:
   - title: "Profile 契约"
     path: "engine/02-profile-spec.md"
-  - title: "工作流适配手册"
+  - title: "执行方式适配手册（工作流与多代理）"
     path: "engine/05-workflow-adapter.md"
 
 modules:

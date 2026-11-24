@@ -41,6 +41,8 @@
 4. 每阶段完成后立即写回 {ws.index}（断电安全）
 ```
 
+> 本算法输入的是模块名。**修复模式**（/fix 入口）不走本判定——它的输入是一个问题描述，处理已跑过流水线的模块里的单个问题，边界、流程与验证见 §7。
+
 ## 4. INDEX.md Schema
 
 各业务 profile 的 `{ws.index}` 实例化本 schema（引擎自身用 engine/INDEX.md）：
@@ -85,27 +87,83 @@ note: 自由文本，记录版本号/差异说明，长度建议 ≤120 字
 
 ## 6. 执行注册表（阶段 → 执行方式映射）
 
-引擎默认注册表（本节）定义各阶段**由什么资产、以什么方式执行**；pipeline agent / /pipeline 命令据此分派：
+引擎默认注册表（本节）定义各阶段**由什么资产、以什么方式执行**；/pipeline 入口与 pipeline agent 据此分派：
 
 ```yaml
 execution:
-  default: session            # session=会话内执行 | subagent=Agent 工具委派 | workflow=ZCode 动态工作流
+  default: session            # session=会话内执行 | subagent=子代理委派 | workflow=工作流脚本编排
   stages:
     design:    { mode: session,  asset: skills/design }        # D0-D4，design skill（SKILL.md + d1~d4 分册）
     gate1:     { mode: session,  asset: skills/validation }    # Gate 1，validation skill
     backend:   { mode: subagent, asset: "{stack.codegen.orchestrator_agent}" }
     frontend:  { mode: subagent, asset: "{stack.frontend_orchestrator_agent}" }
     gate2:     { mode: session,  asset: skills/validation }    # Gate 2
+    fix:       { mode: session,  asset: skills/fix }           # /fix 修复模式：定位 + 判定受影响面 + 轻量验证（§7）；两端代码修复复用 backend / frontend 键
 ```
 
 **字段语义**：
-- `mode`：`session`（当前会话按 skill 步骤执行）/ `subagent`（Agent 工具委派给 asset 指向的 agent，插件模式下 subagent_type 带 `ai-project-engine:` 前缀）/ `workflow`（ZCode CreateWorkflow 工作流执行，见 {engine.doc.workflow-adapter}）
+- `mode`：`session`（当前会话按 skill 步骤执行）/ `subagent`（用当前环境的子代理机制委派通用子代理，指令指向 asset；见 {engine.doc.workflow-adapter} §10）/ `workflow`（工作流脚本编排：ZCode 的 CreateWorkflow 或 DSH 的 workflow 工具，见 {engine.doc.workflow-adapter}；**只能由入口在主会话启动**，子代理里不可用）
 - `asset`：skill 目录（相对引擎根，如 `skills/design`）或 agent 文件（相对 profile 根，槽位先解析，如 `{stack.codegen.orchestrator_agent}`）
 - `model`（可选）：显式指定模型 id；省略 = 会话/运行默认。**仅用户明示时设置**
 
 **三层覆盖**（后者胜）：
 1. 引擎默认注册表（本节）
 2. 激活 profile 的 `execution:` 节（键级浅覆盖：只覆盖出现的键；契约见 {engine.doc.profile-spec} §2.3）
-3. /pipeline 冷启动执行计划确认（向用户呈现解析后的注册表，可临时改 mode/asset/model，不回写文件）
+3. /pipeline 入口的计划确认（主会话向用户呈现解析后的注册表，可临时改 mode/asset/model，不回写文件）
 
 **约束**：注册表只决定"谁来执行、以什么方式"；各阶段的输入/产物/落点/状态写回协议（§1/§5）在任何 mode 下完全一致。
+
+## 7. 修复模式与轻量验证（/fix）
+
+/pipeline 处理"从需求到交付"，/fix 处理"已交付模块里的一个问题"：用最少的读取和验证解决单个问题，不重跑 D0-D4，不跑全量门控。操作细则见 fix skill；本节是边界、映射表与验证口径的事实源。
+
+### 7.1 适用边界
+
+| 情形 | 走哪条路 |
+|------|---------|
+| 已跑过流水线的模块内：功能不符、报错、文案或交互小调整、字段/枚举/接口/规则/状态/事件的小改动 | /fix |
+| 新模块、新页面、新增业务域或聚合根 | /design（+ /feature）或 /pipeline |
+| 需求本身说不清，要重新澄清 | /design（D0） |
+| 改动跨多个模块 | /pipeline 增量模式 |
+| 模块从未通过 Gate 2 | 先 /validate |
+
+### 7.2 流程
+
+定位 → 判定受影响面 → 修复计划确认（入口的一道选择题）→ 只做受影响项 → 轻量验证 → 写回与交付。默认会话轨，不做模式选择题，也不用多代理（子代理各自消耗 token，与省 token 的目的相悖）；用户点名工作流时才走工作流轨（两端代码修复可并行）。
+
+### 7.3 变更类型 → 受影响面映射表
+
+/pipeline 增量模式与 /fix 共用本表。变更类型词汇表（`table_*` / `field_*` / `enum_*` / `interface_*` / `state_*` / `flow_*` / `rule_*` / `event_*` 等）定义在 design skill 的 d3 分册。
+
+| 变更类型 | 设计文档（只改这些节） | 后端 | 前端 | 领域视图同步 |
+|---------|----------------------|------|------|------------|
+| 纯代码缺陷（文档描述的是期望行为，代码不符） | 不改 | 出错处 + 回归测试 | 出错处 + 测试（涉及页面时） | 否 |
+| `table_*` / `field_*` | API 文档的数据模型节与 DDL | 表结构 / 实体 / 读写该字段的接口 | 展示或编辑该字段的页面 | 库表映射变了要同步 |
+| `enum_*` | API 文档的枚举定义节 | 枚举与校验 | 字典与展示 | 否 |
+| `interface_*` | API 文档的对应接口节；影响页面操作时改 PageSpec 的 Action | 对应 Controller / Service + 测试 | 调用该接口的页面 | 否 |
+| `state_*` / `flow_*` | 领域模型的状态流转节 + API 文档对应接口 | 状态流转逻辑 + 测试 | 状态展示与操作按钮 | 聚合根变了要同步 |
+| `rule_*` | PRD 的业务规则节 + API 文档受影响接口 | 校验逻辑 + 测试 | 校验提示 | 否 |
+| `event_*` | API 文档的领域事件节 | 发布方与订阅方 | 通常无 | 否 |
+| `structural`（章节重组，语义不变） | 文档自身 | 无 | 无 | 否 |
+| 纯文案 / 纯样式 | PageSpec 对应文案（文档里有该文案时） | 无 | 出错处 | 否 |
+
+文档与代码不一致时，以文档为期望行为；文档本身有错就先改文档再改代码，两件事都在本次修复内完成。
+
+### 7.4 轻量验证
+
+/fix 不调用 validation skill 的全量 Gate 2，只做四项：
+
+1. **编译**：{stack.build.command}
+2. **受影响的测试**：改动涉及的测试文件与模块（不跑全量）
+3. **范围内规则扫描**：激活链规则的 CRITICAL 项只扫本次改动的文件；范围外的代码沿用上次 Gate 2 的结论（engine-rules GR-01）
+4. **契约核对**：仅在接口有变更时，核对改动接口的前后端对齐
+
+不过就修、修完重验，最多 3 轮；仍不过则停下报告。报告落 `{ws.reports}/fix-{module}-{date}.md`，写明做了哪四项、没做哪些全量检查（全量规则扫描、全量测试、覆盖率），以及要升级时用 /validate。
+
+### 7.5 状态写回
+
+| 时机 | 写入 |
+|------|------|
+| 修复完成且轻量验证通过 | 受影响 stage 的 note 追加修复记录（status 不回退）；validation 与 gates 不改 |
+| 修复改了领域划分或库表映射 | `engine-cli doccenter` 再生成 profiles/<激活>/doc-center.json |
+| 轻量验证未通过 | note 记录未通过项，列入待跟进 |

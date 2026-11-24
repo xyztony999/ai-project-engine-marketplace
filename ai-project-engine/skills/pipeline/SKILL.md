@@ -1,6 +1,6 @@
 ---
 name: pipeline
-description: 启动端到端流水线（双轨：ZCode 工作流 / 会话编排），从需求到代码的全流程自动化。
+description: 启动端到端流水线，从需求到代码的全流程自动化（工作流 / 多代理 / 会话编排三种执行方式）。
 ---
 
 # AI Project Engine: pipeline
@@ -17,6 +17,7 @@ Codex 不会自动加载这些文件。执行阶段前读取项目 CLAUDE.md 的
 其中 $ARGUMENTS 表示本次技能调用的用户参数；/profile、/design 等表示相应工作流，使用对应技能或直接读取其文件。
 遇到调用 pipeline agent，读取 ../../payload/agents/pipeline.md 并执行编排流程。
 其他 agent/skill 按激活链挂载路径读取；可用子代理时委派，否则在当前会话执行相同职责，不假设 Claude 工具存在。
-执行方式按执行注册表（payload/engine/01-pipeline-definition.md §6）分派；其中 workflow 模式依赖 ZCode 动态工作流，
-Codex 环境不可用——一律降级为当前会话执行（session）并向用户说明，产物落点与状态协议不变。
+执行方式在入口探测后选择（payload/engine/05-workflow-adapter.md §1-§2、§10）：Codex 没有工作流工具，不提供工作流模式；
+有 spawn_agent 工具时可提供多代理模式（主会话编排、各阶段派子代理）——用户在入口选了多代理模式即是明确要求派生子代理，派生指令里要写明；
+两种都没有就在当前会话执行。任何方式下产物落点与状态写回协议不变。
 use/off/sync 后重新读取项目状态和绑定文件；Gate 判定与确认要求按引擎规范执行。

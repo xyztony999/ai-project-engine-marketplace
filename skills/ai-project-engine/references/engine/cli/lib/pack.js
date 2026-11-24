@@ -237,7 +237,7 @@ function buildMarket(root, outDir) {
     '## Codex（OpenAI CLI）',
     '',
     'Codex 从本仓库根的 `.agents/plugins/marketplace.json` 发现市场并安装；插件技能以路由形态在 `skills/`（profile / pipeline / design / feature / validate / validation）。',
-    'Codex 不注册斜杠命令/子代理/常驻规则——路由技能会显式加载激活链与引擎状态执行相同流程（执行方式按注册表，工作流模式降级为会话内执行）。',
+    'Codex 不注册斜杠命令/子代理/常驻规则——路由技能会显式加载激活链与引擎状态执行相同流程（Codex 没有工作流；有 spawn_agent 工具时入口可提供多代理模式）。',
     '',
     '## DeepSeek Harness（DSH）',
     '',
@@ -249,6 +249,8 @@ function buildMarket(root, outDir) {
     '```',
     '',
     '插件形态亦可：`dsh plugin --profile <p> add <本仓库 git 链接>`（走 .agents/plugins/marketplace.json，整插件安装同 Codex）。',
+    '',
+    'DSH 自带工作流工具与子代理，入口会探测当前会话有哪些能力，再给出可用的执行方式。',
     '',
   ].join('\n'));
   return { files, version, dir: outDir, market: marketName };
