@@ -20,10 +20,10 @@ public partial class App : Microsoft.UI.Xaml.Application
             var ex = e.Exception;
             var frames = (ex?.StackTrace ?? "").Split('\n', StringSplitOptions.RemoveEmptyEntries).Take(6);
             var extra = "";
-            if (ex != null && ex.Message != e.Message) extra += $"\n  事件消息: {e.Message}";
+            if (ex != null && ex.Message != e.Message) extra += $"\n  事件消息: {e.Message}"; // i18n-ignore: 诊断日志（不上屏）
             if (ex?.Data is { Count: > 0 } data)
                 foreach (System.Collections.DictionaryEntry d in data)
-                    extra += $"\n  异常数据 {d.Key}: {d.Value}";
+                    extra += $"\n  异常数据 {d.Key}: {d.Value}"; // i18n-ignore: 诊断日志（不上屏）
             ServerHost.Log($"未处理异常（继续运行）: [{ex?.GetType().FullName ?? "?"}] 0x{ex?.HResult:X8} {ex?.Message}{extra}\n  栈首帧: {string.Join("\n  ", frames)}");
         };
     }
