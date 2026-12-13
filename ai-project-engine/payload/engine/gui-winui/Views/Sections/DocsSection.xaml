@@ -1,0 +1,245 @@
+<UserControl
+    x:Class="EngineGuiWinUI.DocsSection"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:EngineGuiWinUI"
+    xmlns:vm="using:EngineGuiWinUI"
+    IsTabStop="False">
+    <!-- 文档分区（第三期，12-design-p3.md D-P3-2 / D-P3-7 / D-P3-8；DocsSection.vue 对应物）：
+         详情页最后一个分区——文档树、阅读、全文搜索、引用反链、就地编辑保存。
+         树 / 正文 / 编辑保存由 FileViewPane 承担（D-P3-6，P5 复用件）；本分区持有
+         工具条插槽内容（搜索框 / 搜索钮 / 引用钮）、引用面板与搜索结果两个 ExtraPanels。
+         分区只吃总览行（SetRow），自己取数；不可读项目不发任何请求、工具条不渲染（对 Vue「永远加载中」缺口的纠错）。
+         搜索失败显示服务端短句（Vue 把任何错误显示成「无命中」的误导，纠错）。
+         两个列表模板各自内联一份（DataTemplate 实例不能跨 ItemsRepeater 共用——回收池坑，README 布局约定）。 -->
+    <UserControl.Resources>
+        <!-- 引用钮展开时的选中态（安静钮 + 次级底 + 强调色文字；系统 ToggleButton 的选中观感不合适，见实施记录） -->
+        <Style x:Key="QuietButtonSelectedStyle" TargetType="Button" BasedOn="{StaticResource QuietButtonStyle}">
+            <Setter Property="Background" Value="{ThemeResource SubtleFillColorSecondaryBrush}" />
+            <Setter Property="Foreground" Value="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+        </Style>
+    </UserControl.Resources>
+
+    <local:SectionBox x:Name="Box" Prefix="Docs">
+        <StackPanel Spacing="10">
+            <!-- 项目不可读：只这一行，工具条与两栏都不渲染（不发任何请求） -->
+            <TextBlock
+                x:Name="UnreadableText"
+                AutomationProperties.AutomationId="DocsUnreadableText"
+                Style="{StaticResource HintTextBlockStyle}"
+                Visibility="Collapsed" />
+
+            <!-- 文件面（树 + 正文 + 编辑）；工具条插槽与 ExtraPanels 插槽由本分区填 -->
+            <local:FileViewPane x:Name="Pane">
+                <local:FileViewPane.ToolLeading>
+                    <local:AutomationStackPanel Orientation="Horizontal" Spacing="8">
+                        <TextBox
+                            x:Name="SearchBox"
+                            Width="240"
+                            KeyDown="OnSearchBoxKeyDown"
+                            AutomationProperties.AutomationId="DocsSearchBox" />
+                        <Button
+                            x:Name="SearchBtn"
+                            Click="OnSearchClick"
+                            AutomationProperties.AutomationId="DocsSearchBtn" />
+                        <Button
+                            x:Name="RefsBtn"
+                            Style="{StaticResource QuietButtonStyle}"
+                            Click="OnRefsClick"
+                            Visibility="Collapsed"
+                            AutomationProperties.AutomationId="DocsRefsBtn" />
+                    </local:AutomationStackPanel>
+                </local:FileViewPane.ToolLeading>
+
+                <local:FileViewPane.ExtraPanels>
+                    <StackPanel Spacing="10">
+                        <!-- 引用面板：限高 220 内滚，左右等宽两列（refedBy / refs）；加载与失败换 StatePanel -->
+                        <local:AutomationContentControl
+                            x:Name="RefsPanel"
+                            AutomationProperties.AutomationId="DocsRefsPanel"
+                            Visibility="Collapsed">
+                            <Border
+                                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                                BorderThickness="1"
+                                CornerRadius="8"
+                                Padding="8,10">
+                                <Grid>
+                                    <local:StatePanel x:Name="RefsState" Visibility="Collapsed" />
+                                    <ScrollView
+                                        x:Name="RefsScroll"
+                                        ContentOrientation="Vertical"
+                                        HorizontalScrollBarVisibility="Hidden"
+                                        MaxHeight="220"
+                                        Visibility="Collapsed">
+                                        <Grid ColumnSpacing="14">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel Grid.Column="0" Spacing="4">
+                                                <TextBlock
+                                                    x:Name="RefByHead"
+                                                    AutomationProperties.AutomationId="DocsRefsByHead"
+                                                    Style="{StaticResource BodyStrongTextBlockStyle}"
+                                                    TextWrapping="Wrap" />
+                                                <!-- 列容器 = DocsRefsByList：条目 Repeater + 空列的「无」都在它里面。
+                                                     必须 AutomationStackPanel——普通 Panel 没有自动化对等项，光设 Id 查不到（README 布局约定；
+                                                     元素级冒烟 P3-14 抓到：容器不在 UIA 树，空列「无」读不出来，22-impl-p3.md §11） -->
+                                                <local:AutomationStackPanel
+                                                    x:Name="RefByList"
+                                                    AutomationProperties.AutomationId="DocsRefsByList">
+                                                    <ItemsRepeater
+                                                        x:Name="RefByItems"
+                                                        AutomationProperties.AccessibilityView="Control">
+                                                        <ItemsRepeater.Layout>
+                                                            <StackLayout />
+                                                        </ItemsRepeater.Layout>
+                                                        <ItemsRepeater.ItemTemplate>
+                                                            <DataTemplate>
+                                                                <!-- 条目是按钮：显示完整路径、可换行、名称=完整路径；点击打开该文档 -->
+                                                                <Button
+                                                                    Style="{StaticResource QuietButtonStyle}"
+                                                                    HorizontalAlignment="Stretch"
+                                                                    HorizontalContentAlignment="Left"
+                                                                    Padding="6,3"
+                                                                    Tag="{Binding}"
+                                                                    Click="OnRefItemClick"
+                                                                    AutomationProperties.AutomationId="DocsRefsItem"
+                                                                    AutomationProperties.Name="{Binding}">
+                                                                    <TextBlock
+                                                                        Text="{Binding}"
+                                                                        TextWrapping="Wrap"
+                                                                        TextAlignment="Left"
+                                                                        FontSize="12" />
+                                                                </Button>
+                                                            </DataTemplate>
+                                                        </ItemsRepeater.ItemTemplate>
+                                                    </ItemsRepeater>
+                                                    <TextBlock
+                                                        x:Name="RefByNone"
+                                                        Style="{StaticResource HintTextBlockStyle}"
+                                                        Visibility="Collapsed" />
+                                                </local:AutomationStackPanel>
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="1" Spacing="4">
+                                                <TextBlock
+                                                    x:Name="RefToHead"
+                                                    AutomationProperties.AutomationId="DocsRefsToHead"
+                                                    Style="{StaticResource BodyStrongTextBlockStyle}"
+                                                    TextWrapping="Wrap" />
+                                                <local:AutomationStackPanel
+                                                    x:Name="RefToList"
+                                                    AutomationProperties.AutomationId="DocsRefsToList">
+                                                    <ItemsRepeater
+                                                        x:Name="RefToItems"
+                                                        AutomationProperties.AccessibilityView="Control">
+                                                        <ItemsRepeater.Layout>
+                                                            <StackLayout />
+                                                        </ItemsRepeater.Layout>
+                                                        <ItemsRepeater.ItemTemplate>
+                                                            <!-- 与 RefByItems 同形但模板独立（不能跨 Repeater 共用实例） -->
+                                                            <DataTemplate>
+                                                                <Button
+                                                                    Style="{StaticResource QuietButtonStyle}"
+                                                                    HorizontalAlignment="Stretch"
+                                                                    HorizontalContentAlignment="Left"
+                                                                    Padding="6,3"
+                                                                    Tag="{Binding}"
+                                                                    Click="OnRefItemClick"
+                                                                    AutomationProperties.AutomationId="DocsRefsItem"
+                                                                    AutomationProperties.Name="{Binding}">
+                                                                    <TextBlock
+                                                                        Text="{Binding}"
+                                                                        TextWrapping="Wrap"
+                                                                        TextAlignment="Left"
+                                                                        FontSize="12" />
+                                                                </Button>
+                                                            </DataTemplate>
+                                                        </ItemsRepeater.ItemTemplate>
+                                                    </ItemsRepeater>
+                                                    <TextBlock
+                                                        x:Name="RefToNone"
+                                                        Style="{StaticResource HintTextBlockStyle}"
+                                                        Visibility="Collapsed" />
+                                                </local:AutomationStackPanel>
+                                            </StackPanel>
+                                        </Grid>
+                                    </ScrollView>
+                                </Grid>
+                            </Border>
+                        </local:AutomationContentControl>
+
+                        <!-- 搜索结果：限高 200 内滚；计数行 + 命中条目；失败换 StatePanel（Vue 的「无命中」误导，纠错） -->
+                        <local:AutomationContentControl
+                            x:Name="SearchPanel"
+                            AutomationProperties.AutomationId="DocsSearchList"
+                            Visibility="Collapsed">
+                            <Border
+                                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                                BorderThickness="1"
+                                CornerRadius="8"
+                                Padding="8,10">
+                                <Grid>
+                                    <local:StatePanel x:Name="SearchState" Visibility="Collapsed" />
+                                    <StackPanel
+                                        x:Name="SearchBody"
+                                        Spacing="6"
+                                        Visibility="Collapsed">
+                                        <TextBlock
+                                            x:Name="SearchCount"
+                                            AutomationProperties.AutomationId="DocsSearchCount"
+                                            Style="{StaticResource HintTextBlockStyle}" />
+                                        <ScrollView
+                                            x:Name="HitsScroll"
+                                            ContentOrientation="Vertical"
+                                        HorizontalScrollBarVisibility="Hidden"
+                                            MaxHeight="200">
+                                            <ItemsRepeater
+                                                x:Name="HitsList"
+                                                AutomationProperties.AccessibilityView="Control">
+                                                <ItemsRepeater.Layout>
+                                                    <StackLayout />
+                                                </ItemsRepeater.Layout>
+                                                <ItemsRepeater.ItemTemplate>
+                                                    <DataTemplate x:DataType="vm:SearchHitVm">
+                                                        <!-- 命中条目：路径:行号（强调色等宽）+ 片段（等宽单行省略）；名称=路径:行号 -->
+                                                        <Button
+                                                            Style="{StaticResource QuietButtonStyle}"
+                                                            HorizontalAlignment="Stretch"
+                                                            HorizontalContentAlignment="Left"
+                                                            Padding="6,4"
+                                                            Tag="{x:Bind Index}"
+                                                            Click="OnHitClick"
+                                                            AutomationProperties.AutomationId="DocsSearchHit"
+                                                            AutomationProperties.Name="{x:Bind Display}">
+                                                            <StackPanel Spacing="1">
+                                                                <TextBlock
+                                                                    Text="{x:Bind Display}"
+                                                                    FontFamily="Cascadia Mono, Consolas"
+                                                                    FontSize="12"
+                                                                    Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
+                                                                    TextTrimming="CharacterEllipsis"
+                                                                    TextAlignment="Left" />
+                                                                <TextBlock
+                                                                    Text="{x:Bind Snippet}"
+                                                                    FontFamily="Cascadia Mono, Consolas"
+                                                                    FontSize="12"
+                                                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                                                    TextTrimming="CharacterEllipsis"
+                                                                    TextAlignment="Left" />
+                                                            </StackPanel>
+                                                        </Button>
+                                                    </DataTemplate>
+                                                </ItemsRepeater.ItemTemplate>
+                                            </ItemsRepeater>
+                                        </ScrollView>
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
+                        </local:AutomationContentControl>
+                    </StackPanel>
+                </local:FileViewPane.ExtraPanels>
+            </local:FileViewPane>
+        </StackPanel>
+    </local:SectionBox>
+</UserControl>

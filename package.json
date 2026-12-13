@@ -1,6 +1,6 @@
 {
   "name": "ai-project-engine-marketplace",
-  "version": "1.0.4",
+  "version": "1.1.2",
   "description": "AI 工程化流水线引擎：需求→设计(D0-D4)→代码生成→双门控交付；profile 管理 /design /pipeline /feature /validate /stack 全流程",
   "private": true,
   "type": "module",

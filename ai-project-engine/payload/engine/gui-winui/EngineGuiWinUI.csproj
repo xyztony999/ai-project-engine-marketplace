@@ -1,0 +1,88 @@
+<!-- engine-gui Windows 原生客户端第一期骨架（engine-gui-winui-native D-WN-1/D-WN-4）：
+     全原生 XAML 应用（WebView2 承载页已移除），单项目 .NET 8 WinUI3 桌面应用（unpackaged 自包含）。
+     分层：Program/App（入口）+ Infrastructure（服务托管/单实例/Job/HTTP 客户端/本地化/系统选择器）
+     + ViewModels（CommunityToolkit.Mvvm）+ Views（MainWindow/页面）+ Strings（双语 JSON 串表；resw→JSON 的
+     实施期替换见 Infrastructure/LocalizationService.cs 头注与 02-impl-pages.md §5，P6 起由 tools/check-res-keys.mjs v2 护航）。
+     发布闭包=引擎闭包（D-WN-4）：exe + engine-manifest.json + engine/cli/** + profiles/** + gui/ 服务
+     + cli/lib 闭包 + doc-center/——全新用户首启自动探测命中（selfRoot()=exeDir 命中 engine-manifest.json）。 -->
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows10.0.22000.0</TargetFramework>
+    <SupportedOSPlatformVersion>10.0.17763.0</SupportedOSPlatformVersion>
+    <TargetPlatformMinVersion>10.0.17763.0</TargetPlatformMinVersion>
+    <RootNamespace>EngineGuiWinUI</RootNamespace>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- 应用图标（exe 资源：标题栏/任务栏/资源管理器）——复用品牌图标（源=gui/src-tauri/icons/icon.ico 的副本，
+         16~256 六尺寸；Tauri 退役后本副本即唯一图标源）。缺它时窗口左上角是系统默认白方块。 -->
+    <ApplicationIcon>Assets\engine-gui.ico</ApplicationIcon>
+    <!-- 直接 csproj 构建（不经 solution）时 MSBuild 缺省 Platform=AnyCPU，WinUI3 仅支持具体平台——就地归一为 x64 -->
+    <Platforms>x64</Platforms>
+    <Platform Condition="'$(Platform)' == '' or '$(Platform)' == 'AnyCPU'">x64</Platform>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <UseWinUI>true</UseWinUI>
+    <EnableMsixTooling>true</EnableMsixTooling>
+    <!-- unpackaged：免 MSIX 签名/商店依赖（D-WN-1 沿用）；自包含：免装 .NET Desktop Runtime -->
+    <WindowsPackageType>None</WindowsPackageType>
+    <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>false</PublishSingleFile>
+    <!-- 客户端版本（关于页「客户端版本」行；与 Vue 过渡客户端 package.json 1.0.4 同值） -->
+    <Version>1.1.2</Version>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <!-- 单实例 Mutex 需在窗口创建前执行——禁用生成的 Main，改用 Program.cs 自定义入口（D-WN-1 沿用） -->
+    <DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- WinUI3 控件与自包含运行时。注：WebView2 托管投影 dll 仍经此包传递落入发布目录（D-WN-1.2：
+         无官方裁剪口，原生代码零引用、运行时不加载，不做剥离微优化，如实记录）。 -->
+    <PackageReference Include="Microsoft.WindowsAppSDK" Version="1.8.260921001" />
+    <!-- D-WN-1.4：CommunityToolkit.Mvvm（ObservableObject/[ObservableProperty]/RelayCommand 源生成）
+         ——纯 MVVM 库无 UI 控件，不违背「不引第三方 UI 库」约束（Microsoft 官方维护）。 -->
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <!-- P3（12-design-p3.md D-P3-4 / R-13）：Markdown 解析（纯解析库，非界面库；net8.0 零传递依赖）。
+         版本写死 = nuget.org 最新稳定版 1.6.0（2026-12-11 实查 flat container index；BSD-2-Clause）。 -->
+    <PackageReference Include="Markdig" Version="1.6.0" />
+  </ItemGroup>
+
+  <!-- tools/ = dev-only 工具（smoke.ps1 / check-res-keys.mjs / smoke-ui FlaUI 驱动工程），
+       不进应用编译面（D-WN-9.3：FlaUI 为 dev-only 依赖，不进发布闭包）。 -->
+  <ItemGroup>
+    <Compile Remove="tools\**" />
+  </ItemGroup>
+
+  <!-- D-WN-5 双语串表（实施期机制替换：本机 makepri RESW indexer 失效，MRT resw 不可达——见
+       Infrastructure/LocalizationService.cs 头注与 02-impl-pages.md §5）。进程内 JSON 串表随程序集内嵌，
+       键集/取值语义与 resw 一致；语言切换经显式 SetLanguage（绕开 #1687 的语义不变）。 -->
+  <ItemGroup>
+    <EmbeddedResource Include="Strings\**\Resources.json" />
+  </ItemGroup>
+
+  <!-- D-WN-4 发布闭包=引擎闭包（仅 publish 期拷入发布目录，build 产物不携带、不拖慢构建）。
+       布局（exe 相对）=engine-root/ 忠实镜像仓库「引擎根」目录结构——实施期实证修正（冒烟断言 5 抓获）：
+       engine.js selfRoot() 与 core.js engineSelfRoot() 均=resolve(__dirname,'../../..')（三级上溯），
+       平铺布局 <exeDir>/gui/lib 三级上溯=exeDir 的【父目录】，清单永不命中；仓库内 gui/lib 本就
+       根下三级（root/engine/gui/lib）——engine-root/（充当引擎根）+ engine/（模块目录）两级齐全后
+       三级上溯=engine-root，且 gui→cli 相对 require 与 DC_DIR（gui/lib 二级上溯+doc-center）全部
+       与仓库同构，无需任何「重复拷贝」：
+         engine-root/engine-manifest.json          # selfRoot()/engineSelfRoot() 的引擎根标记（校验三闸之一）
+         engine-root/engine/cli/package.json + lib/**   # 引擎 core 闭包（零 npm 依赖，196K 实测）
+         engine-root/engine/gui/server.js + lib/**      # 本机服务（'../cli/lib/i18n' → engine/cli/lib，同仓库）
+         engine-root/engine/doc-center/**          # doccenter.js DC_DIR（仓库源=engine/doc-center，非仓库根）
+         engine-root/profiles/**                   # 随发栈资产（237K 实测）
+       （移除）www-dist/**、mermaid/dist、highlight.js——原生客户端不消费（D-WN-4.1）。 -->
+  <ItemGroup>
+    <None Include="..\..\engine-manifest.json" Link="engine-root\engine-manifest.json" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="..\cli\package.json" Link="engine-root\engine\cli\package.json" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="..\cli\lib\**\*" Link="engine-root\engine\cli\lib\%(RecursiveDir)%(Filename)%(Extension)" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="..\gui\server.js" Link="engine-root\engine\gui\server.js" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="..\gui\lib\**\*" Link="engine-root\engine\gui\lib\%(RecursiveDir)%(Filename)%(Extension)" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="..\doc-center\**\*" Link="engine-root\engine\doc-center\%(RecursiveDir)%(Filename)%(Extension)" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="..\..\profiles\**\*" Link="engine-root\profiles\%(RecursiveDir)%(Filename)%(Extension)" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

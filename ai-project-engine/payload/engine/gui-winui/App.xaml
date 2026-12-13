@@ -1,0 +1,337 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Application
+    x:Class="EngineGuiWinUI.App"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:vm="using:EngineGuiWinUI">
+    <!-- 全原生应用资源（D-WN-2/D-WN-7）：主题缺省跟随系统（明暗双主题；外壳 RootGrid 承担即时切换）；
+         资源字典仅 XamlControlsResources——控件与字阶全系统默认模板（Segoe UI Variable 主题字体栈）。
+         卡片/芯片/文本层级直接引用 WinUI 主题画刷键（零硬编码色，D-WN-7.2）。
+         2026-12-11 界面整改（用户验收反馈）：主页照 Vue 过渡客户端的观感重做——全宽自适应卡片网格、
+         胶囊芯片、右下圆形加号；按钮模板自绘三层（底/悬停覆盖/内容），下列按钮样式共用同一手法。 -->
+    <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
+            </ResourceDictionary.MergedDictionaries>
+
+            <!-- 卡片层（D-WN-7.2）：Card 底 + Card 描边 -->
+            <Style x:Key="CardBorderStyle" TargetType="Border">
+                <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}" />
+                <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="CornerRadius" Value="{ThemeResource OverlayCornerRadius}" />
+                <Setter Property="Padding" Value="16,12" />
+            </Style>
+
+            <!-- 区块卡（设置/添加/关于的 detail-section 对应物） -->
+            <Style x:Key="SectionBorderStyle" TargetType="Border" BasedOn="{StaticResource CardBorderStyle}">
+                <Setter Property="Padding" Value="20,16" />
+            </Style>
+
+            <!-- 芯片层（doctor/激活/栈 chips）：胶囊形（ListView.vue .chip 同观感：12px 字、圆角 999）。
+                 判定芯片=同色弱底（.chip.ok/.warn/.fail 的 color-mix 13% 对应系统语义底色画刷）。 -->
+            <Style x:Key="ChipBorderStyle" TargetType="Border">
+                <Setter Property="Background" Value="{ThemeResource SubtleFillColorSecondaryBrush}" />
+                <Setter Property="CornerRadius" Value="10" />
+                <Setter Property="Padding" Value="9,2" />
+            </Style>
+            <Style x:Key="ChipOkBorderStyle" TargetType="Border" BasedOn="{StaticResource ChipBorderStyle}">
+                <Setter Property="Background" Value="{ThemeResource SystemFillColorSuccessBackgroundBrush}" />
+            </Style>
+            <Style x:Key="ChipWarnBorderStyle" TargetType="Border" BasedOn="{StaticResource ChipBorderStyle}">
+                <Setter Property="Background" Value="{ThemeResource SystemFillColorCautionBackgroundBrush}" />
+            </Style>
+            <Style x:Key="ChipFailBorderStyle" TargetType="Border" BasedOn="{StaticResource ChipBorderStyle}">
+                <Setter Property="Background" Value="{ThemeResource SystemFillColorCriticalBackgroundBrush}" />
+            </Style>
+
+            <Style x:Key="ChipOkStyle" TargetType="TextBlock" BasedOn="{StaticResource CaptionTextBlockStyle}">
+                <Setter Property="Foreground" Value="{ThemeResource SystemFillColorSuccessBrush}" />
+            </Style>
+            <Style x:Key="ChipWarnStyle" TargetType="TextBlock" BasedOn="{StaticResource CaptionTextBlockStyle}">
+                <Setter Property="Foreground" Value="{ThemeResource SystemFillColorCautionBrush}" />
+            </Style>
+            <Style x:Key="ChipFailStyle" TargetType="TextBlock" BasedOn="{StaticResource CaptionTextBlockStyle}">
+                <Setter Property="Foreground" Value="{ThemeResource SystemFillColorCriticalBrush}" />
+            </Style>
+            <Style x:Key="ChipPlainStyle" TargetType="TextBlock" BasedOn="{StaticResource CaptionTextBlockStyle}">
+                <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+            </Style>
+            <!-- 激活名/活跃态（.active-name：正文色加粗） -->
+            <Style x:Key="ChipStrongStyle" TargetType="TextBlock" BasedOn="{StaticResource CaptionTextBlockStyle}">
+                <Setter Property="Foreground" Value="{ThemeResource TextFillColorPrimaryBrush}" />
+                <Setter Property="FontWeight" Value="SemiBold" />
+            </Style>
+
+            <!-- 芯片模板：2026-12-11 第二期自项目列表页上提到应用级（D-WN-16 等价重构）——
+                 列表卡与项目详情页头共用同一模板、同一 ChipVm、同一套芯片组装函数
+                 （ViewModels/ProjectListViewModel.cs 的 ProjectRowProjection），所以两处芯片文本逐字相同。
+                 底色/字色样式由 ChipVm 按判定解析。
+                 注：带 x:Bind / x:DataType 的 DataTemplate 不能放在 App.xaml 里（XAML 编译器报 WMC0612「Property Not Found」，
+                 实施期实证），所以这里用 {Binding}：使用点（ContentPresenter 的内容）的 DataContext 就是 ChipVm。
+                 ChipVm 的属性只读，不需要通知。
+                 用法限定：只能当 ContentPresenter 的 ContentTemplate 用，不能直接拿它当 ItemsRepeater 的 ItemTemplate。
+                 WinAppSDK 1.8 给每个 DataTemplate 实例挂一个回收池（ItemTemplateWrapper → RecyclePool::GetPoolInstance(模板)）：
+                 应用级的这一个实例会被所有芯片行共用一个池，元素在各个 ItemsRepeater 之间互相转用——某张卡的芯片数
+                 变少后池里会留下一条「旧属主里已经没有它」的条目，下一个来取元素的行（如刚进详情页的芯片行）就抛
+                 「ItemsRepeater's child not found in its Children collection」（E_FAIL，整页首趟布局中断；隔离实例必现：
+                 卡片 3 枚芯片 → 摘除后刷新成 2 枚 → 点任意卡片进详情）。所以各芯片行的 ItemTemplate 是各自内联的一层
+                 包装模板（一个 ContentPresenter，ContentTemplate 指回这里）：包装模板随所在模板 / 页面实例各建各的，
+                 池不跨行共用；芯片的样子仍然只有这一份定义。 -->
+            <DataTemplate x:Key="ChipTemplate">
+                <Border
+                    Style="{Binding BorderStyle}"
+                    Margin="0,0,6,3"
+                    ToolTipService.ToolTip="{Binding TipOrNull}">
+                    <TextBlock Style="{Binding TextStyle}" Text="{Binding Text}" />
+                </Border>
+            </DataTemplate>
+
+            <!-- 区块标题/说明文字（设置页 h3 + muted 对应物） -->
+            <Style x:Key="SectionHeadStyle" TargetType="TextBlock" BasedOn="{StaticResource BodyStrongTextBlockStyle}" />
+            <Style x:Key="HintTextBlockStyle" TargetType="TextBlock" BasedOn="{StaticResource CaptionTextBlockStyle}">
+                <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+                <Setter Property="TextWrapping" Value="Wrap" />
+            </Style>
+            <!-- 语义色文字（第二期）：不可读提示 / 就地错误 / 告警值。
+                 约定：代码侧生成的元素只切 Style、不直接给 Foreground 赋资源画刷——ThemeResource 写在 Style 里，
+                 明暗切换时 XAML 侧自动重估；直接赋的画刷会停在取它时的那一套主题上。 -->
+            <Style x:Key="CriticalTextBlockStyle" TargetType="TextBlock" BasedOn="{StaticResource CaptionTextBlockStyle}">
+                <Setter Property="Foreground" Value="{ThemeResource SystemFillColorCriticalBrush}" />
+            </Style>
+            <Style x:Key="CautionTextBlockStyle" TargetType="TextBlock" BasedOn="{StaticResource CaptionTextBlockStyle}">
+                <Setter Property="Foreground" Value="{ThemeResource SystemFillColorCautionBrush}" />
+            </Style>
+            <!-- 路径/标识行：等宽（styles.css 等宽字体栈的系统回退：Cascadia Mono → Consolas） -->
+            <Style x:Key="MonoCaptionStyle" TargetType="TextBlock" BasedOn="{StaticResource CaptionTextBlockStyle}">
+                <Setter Property="FontFamily" Value="Cascadia Mono, Consolas" />
+                <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+            </Style>
+
+            <!-- 注：下面的 SectionBox 样式引用 SectionHeadStyle / CardBorderStyle——同一 ResourceDictionary 里
+                 StaticResource 不允许前向引用，所以它必须排在这两个样式之后。 -->
+            <!-- 分区容器 SectionBox（第二期跨期复用件，D-WN-16）：项目详情页各分区的外壳，Vue .detail-section 对应物
+                 （卡片底 + 描边、圆角 10、内距 14×16）= 可选标题行（标题 + 右侧可选工具区）+ 内容。
+                 类型样式（无 x:Key）：所有 SectionBox 实例自动套用。标题为空则不出标题行（Views/Controls/SectionBox.cs）。
+                 模板部件名以 PART_ 开头，SectionBox.OnApplyTemplate 取它们设标题行可见性与 AutomationId。 -->
+            <Style TargetType="vm:SectionBox">
+                <Setter Property="IsTabStop" Value="False" />
+                <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="vm:SectionBox">
+                            <Border
+                                x:Name="PART_Root"
+                                Style="{StaticResource CardBorderStyle}"
+                                Padding="14,16">
+                                <StackPanel Spacing="10">
+                                    <Grid
+                                        x:Name="PART_HeadRow"
+                                        ColumnSpacing="10"
+                                        Visibility="Collapsed">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock
+                                            x:Name="PART_Title"
+                                            Grid.Column="0"
+                                            Style="{StaticResource SectionHeadStyle}"
+                                            Text="{TemplateBinding Title}"
+                                            VerticalAlignment="Center"
+                                            TextWrapping="Wrap" />
+                                        <!-- 工具区用嵌套 ContentControl 而不是裸 ContentPresenter：ContentControl 模板里的
+                                             ContentPresenter 在 Content 为 null 时会退回显示「模板父级 ContentControl 的 Content」
+                                             （WinUI 的隐式内容回退），Tools 为空时它会把分区正文再挂一遍——同一个元素两个父级，
+                                             进入详情页首趟布局即抛「Value does not fall within the expected range」（隔离实例实证，
+                                             首个带标题的分区「状态与操作」必现）。嵌套 ContentControl 的 Content 是 null 就显示空。 -->
+                                        <ContentControl
+                                            Grid.Column="1"
+                                            Content="{TemplateBinding Tools}"
+                                            IsTabStop="False"
+                                            VerticalAlignment="Center" />
+                                    </Grid>
+                                    <ContentPresenter Content="{TemplateBinding Content}" />
+                                </StackPanel>
+                            </Border>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+
+            <!-- ===== 按钮：分层模板 =====
+                 「底」层取按钮自身的 Background/BorderBrush/BorderThickness（样式决定静息观感），
+                 「悬停覆盖」层默认全透明、PointerOver 淡入——各样式共用一套结构，只换画刷与状态目标。 -->
+            <ControlTemplate x:Key="LayeredButtonTemplate" TargetType="Button">
+                <Grid x:Name="Root" Background="Transparent" CornerRadius="{TemplateBinding CornerRadius}">
+                    <Border
+                        x:Name="BaseLayer"
+                        Background="{TemplateBinding Background}"
+                        BorderBrush="{TemplateBinding BorderBrush}"
+                        BorderThickness="{TemplateBinding BorderThickness}"
+                        CornerRadius="{TemplateBinding CornerRadius}"
+                        IsHitTestVisible="False" />
+                    <Border
+                        x:Name="HoverLayer"
+                        Background="{ThemeResource SubtleFillColorSecondaryBrush}"
+                        CornerRadius="{TemplateBinding CornerRadius}"
+                        Opacity="0"
+                        IsHitTestVisible="False" />
+                    <ContentPresenter
+                        x:Name="ContentPresenter"
+                        Padding="{TemplateBinding Padding}"
+                        HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                        VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
+                        Content="{TemplateBinding Content}"
+                        Foreground="{TemplateBinding Foreground}"
+                        FontFamily="{TemplateBinding FontFamily}"
+                        FontSize="{TemplateBinding FontSize}"
+                        FontWeight="{TemplateBinding FontWeight}"
+                        AutomationProperties.AccessibilityView="Content" />
+                    <VisualStateManager.VisualStateGroups>
+                        <VisualStateGroup x:Name="CommonStates">
+                            <VisualState x:Name="Normal" />
+                            <VisualState x:Name="PointerOver">
+                                <Storyboard>
+                                    <DoubleAnimation Storyboard.TargetName="HoverLayer" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.12" />
+                                </Storyboard>
+                            </VisualState>
+                            <VisualState x:Name="Pressed">
+                                <Storyboard>
+                                    <DoubleAnimation Storyboard.TargetName="HoverLayer" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.03" />
+                                    <DoubleAnimation Storyboard.TargetName="Root" Storyboard.TargetProperty="Opacity" To="0.75" Duration="0:0:0.03" />
+                                </Storyboard>
+                            </VisualState>
+                            <VisualState x:Name="Disabled">
+                                <Storyboard>
+                                    <DoubleAnimation Storyboard.TargetName="Root" Storyboard.TargetProperty="Opacity" To="0.55" Duration="0" />
+                                </Storyboard>
+                            </VisualState>
+                        </VisualStateGroup>
+                    </VisualStateManager.VisualStateGroups>
+                </Grid>
+            </ControlTemplate>
+
+            <Style x:Key="LayeredButtonBaseStyle" TargetType="Button">
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+                <Setter Property="BorderBrush" Value="Transparent" />
+                <Setter Property="BorderThickness" Value="0" />
+                <Setter Property="CornerRadius" Value="{ThemeResource ControlCornerRadius}" />
+                <Setter Property="Padding" Value="8,4" />
+                <Setter Property="MinWidth" Value="0" />
+                <Setter Property="MinHeight" Value="0" />
+                <Setter Property="UseSystemFocusVisuals" Value="True" />
+                <Setter Property="FontFamily" Value="{ThemeResource ContentControlThemeFontFamily}" />
+                <Setter Property="FontSize" Value="14" />
+                <Setter Property="FontWeight" Value="Normal" />
+                <Setter Property="Template" Value="{StaticResource LayeredButtonTemplate}" />
+            </Style>
+
+            <!-- 安静钮（styles.css button.ghost：无框透明底，悬停才见底）——汇总带「刷新总览」、顶栏引擎信息与主题钮 -->
+            <Style x:Key="QuietButtonStyle" TargetType="Button" BasedOn="{StaticResource LayeredButtonBaseStyle}">
+                <Setter Property="Padding" Value="10,5" />
+            </Style>
+
+            <!-- 选项卡钮（SettingsView.vue .theme-card：说明底 + 描边；选中=强调色描边、正文色）——
+                 主题/语言选择共用；选中态由代码按当前值切到 ChoiceCardSelectedStyle -->
+            <Style x:Key="ChoiceCardButtonStyle" TargetType="Button" BasedOn="{StaticResource LayeredButtonBaseStyle}">
+                <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}" />
+                <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="Padding" Value="12,8" />
+            </Style>
+            <Style x:Key="ChoiceCardSelectedStyle" TargetType="Button" BasedOn="{StaticResource ChoiceCardButtonStyle}">
+                <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorSecondaryBrush}" />
+                <Setter Property="BorderBrush" Value="{ThemeResource AccentFillColorDefaultBrush}" />
+                <Setter Property="Foreground" Value="{ThemeResource TextFillColorPrimaryBrush}" />
+                <Setter Property="FontWeight" Value="SemiBold" />
+            </Style>
+
+            <!-- 项目卡（ListView.vue .card.clickable：卡片底 + 描边；悬停=强调色描边 + 轻微提亮）。
+                 整卡是一个按钮：键盘可达（Tab + Enter 进详情）。 -->
+            <Style x:Key="ProjectCardButtonStyle" TargetType="Button">
+                <!-- Stretch 必须显式：布局给 482 槽位、按钮却按期望宽 452 左对齐收缩（2026-12-12 命中错位排查的
+                     直接根因——运行时该按钮 HorizontalAlignment 读出 Left，来路未明，显式声明兜死） -->
+                <Setter Property="HorizontalAlignment" Value="Stretch" />
+                <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}" />
+                <Setter Property="Foreground" Value="{ThemeResource TextFillColorPrimaryBrush}" />
+                <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="CornerRadius" Value="8" />
+                <Setter Property="Padding" Value="14,14,16,14" />
+                <Setter Property="MinWidth" Value="0" />
+                <Setter Property="MinHeight" Value="0" />
+                <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                <Setter Property="VerticalContentAlignment" Value="Stretch" />
+                <Setter Property="UseSystemFocusVisuals" Value="True" />
+                <Setter Property="FontFamily" Value="{ThemeResource ContentControlThemeFontFamily}" />
+                <Setter Property="FontSize" Value="14" />
+                <Setter Property="FontWeight" Value="Normal" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="Button">
+                            <Grid x:Name="Root" Background="Transparent" CornerRadius="{TemplateBinding CornerRadius}">
+                                <Border
+                                    x:Name="BaseLayer"
+                                    Background="{TemplateBinding Background}"
+                                    BorderBrush="{TemplateBinding BorderBrush}"
+                                    BorderThickness="{TemplateBinding BorderThickness}"
+                                    CornerRadius="{TemplateBinding CornerRadius}"
+                                    IsHitTestVisible="False" />
+                                <Border
+                                    x:Name="HoverLayer"
+                                    Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}"
+                                    BorderBrush="{ThemeResource AccentFillColorDefaultBrush}"
+                                    BorderThickness="{TemplateBinding BorderThickness}"
+                                    CornerRadius="{TemplateBinding CornerRadius}"
+                                    Opacity="0"
+                                    IsHitTestVisible="False" />
+                                <ContentPresenter
+                                    x:Name="ContentPresenter"
+                                    Padding="{TemplateBinding Padding}"
+                                    HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                    VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
+                                    Content="{TemplateBinding Content}"
+                                    Foreground="{TemplateBinding Foreground}"
+                                    FontFamily="{TemplateBinding FontFamily}"
+                                    FontSize="{TemplateBinding FontSize}"
+                                    FontWeight="{TemplateBinding FontWeight}"
+                                    AutomationProperties.AccessibilityView="Content" />
+                                <VisualStateManager.VisualStateGroups>
+                                    <VisualStateGroup x:Name="CommonStates">
+                                        <VisualState x:Name="Normal" />
+                                        <VisualState x:Name="PointerOver">
+                                            <Storyboard>
+                                                <DoubleAnimation Storyboard.TargetName="HoverLayer" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.12" />
+                                            </Storyboard>
+                                        </VisualState>
+                                        <VisualState x:Name="Pressed">
+                                            <Storyboard>
+                                                <DoubleAnimation Storyboard.TargetName="HoverLayer" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.03" />
+                                                <DoubleAnimation Storyboard.TargetName="Root" Storyboard.TargetProperty="Opacity" To="0.85" Duration="0:0:0.03" />
+                                            </Storyboard>
+                                        </VisualState>
+                                        <VisualState x:Name="Disabled">
+                                            <Storyboard>
+                                                <DoubleAnimation Storyboard.TargetName="Root" Storyboard.TargetProperty="Opacity" To="0.55" Duration="0" />
+                                            </Storyboard>
+                                        </VisualState>
+                                    </VisualStateGroup>
+                                </VisualStateManager.VisualStateGroups>
+                            </Grid>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+
+            <!-- 卡内移除钮：安静、小号；悬停卡片或键盘聚焦时才显现（透明度由 VM 的 RemoveOpacity 驱动） -->
+            <Style x:Key="CardRemoveButtonStyle" TargetType="Button" BasedOn="{StaticResource QuietButtonStyle}">
+                <Setter Property="Padding" Value="8,2" />
+                <Setter Property="FontSize" Value="12" />
+            </Style>
+
+        </ResourceDictionary>
+    </Application.Resources>
+</Application>

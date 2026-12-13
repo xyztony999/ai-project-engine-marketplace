@@ -1,6 +1,7 @@
 :root {
-  /* 开源字体栈（D-P1：OFL 打包内置，系统字体仅回退） */
-  --font-sans: 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  /* 字体栈（D-WS-7）：拉丁/数字落 Segoe UI Variable（Win11 22H2+；Win10 自动落 Segoe UI），
+     中文落打包的 Noto Sans SC（D-P1 OFL 结论不变——Segoe 为系统字体引用不随包分发，无许可问题） */
+  --font-sans: 'Segoe UI Variable Text', 'Segoe UI Variable', 'Segoe UI', 'Noto Sans SC', 'Microsoft YaHei', sans-serif;
   --font-mono: 'JetBrains Mono', Consolas, 'Cascadia Mono', monospace;
   --bg: #0f1419;
   --panel: #1a2129;
@@ -45,6 +46,8 @@
 * { box-sizing: border-box; }
 /* 全局等宽兜底：裸 code/pre/kbd（不在 #docs-content 等具名规则内的）不再落回浏览器默认 Consolas */
 code, pre, kbd, samp { font-family: var(--font-mono); }
+/* chrome 区文字行为收敛（D-WS-7）：按钮带不参与文本选择（双击选中按钮文案的噪音）；正文/文档/输入区不受影响 */
+button { user-select: none; }
 /* 滚动条随主题（深色 UI 里的原生浅色粗滚动条很突兀；WebView2/Chromium 121+ 支持标准属性） */
 * { scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
 /* 裸链接不再落回浏览器 UA 默认蓝（#0000EE 在深色底对比度不达标）；类名链接各有更高优先级规则 */
@@ -98,6 +101,7 @@ body {
 .app-nav {
   display: flex; align-items: center; gap: 4px;
   height: 40px; padding: 0 16px; flex-shrink: 0;
+  user-select: none; /* chrome 区（D-WS-7）：主导航带不参与文本选择 */
   background: var(--bg);
   border-bottom: 1px solid var(--border);
 }

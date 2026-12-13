@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="EngineGuiWinUI.KvPanel"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    IsTabStop="False">
+    <!-- 键/值 预览表（第五期 P5 内部件，14-design-p5.md §0.2 / §4.3 / §4.5）：两个向导（新建技术栈对话框、
+         孵化向导第 3 步）的预览共用。自身不设 AutomationId——预览表里的键值文本按文本找（设计 §4.11 约定）。
+         行样式对照 Vue .rp-kv / .rp-kv-row：键在左（muted 小字）、值在右（可换行；mono 行等宽）。 -->
+    <StackPanel x:Name="Host" Spacing="6" />
+</UserControl>

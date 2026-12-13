@@ -24,23 +24,28 @@ import { applyTheme, currentTheme } from './store';
 const onboarding = computed(() => store.engine !== null && store.engine.onboarded !== true);
 
 // 窗口标题随路由/项目联动（任务栏/Alt-Tab 显示当前上下文；浏览器模式无窗口概念，跳过）
+// （真缺陷修复保留：currentTitle() 独立取标题——上轮 syncTitle 局部变量遮蔽 t() 函数的修复，D-WN-8 永久保留项）
 const APP_TITLE = t('gui.app.title');
-function syncTitle() {
-  if (!isTauri) return;
-  let t = APP_TITLE;
+function currentTitle() {
+  let title = APP_TITLE;
   if (route.view === 'project') {
     const p = projectById(route.projectId);
-    if (p) t = `${p.note || p.root} — ${APP_TITLE}`;
-  } else if (route.view === 'settings') t = t('gui.app.titleSettings', { n1: APP_TITLE });
-  else if (route.view === 'stacks') t = t('gui.app.titleStacks', { n1: APP_TITLE });
-  else if (route.view === 'stack-detail') t = t('gui.app.titleStackDetail', { n1: route.stackName, n2: APP_TITLE });
-  else if (route.view === 'add') t = t('gui.app.titleAdd', { n1: APP_TITLE });
-  else if (route.view === 'about') t = t('gui.app.titleAbout', { n1: APP_TITLE });
-  import('@tauri-apps/api/window').then(({ getCurrentWindow }) => getCurrentWindow().setTitle(t)).catch(() => {});
+    if (p) title = `${p.note || p.root} — ${APP_TITLE}`;
+  } else if (route.view === 'settings') title = t('gui.app.titleSettings', { n1: APP_TITLE });
+  else if (route.view === 'stacks') title = t('gui.app.titleStacks', { n1: APP_TITLE });
+  else if (route.view === 'stack-detail') title = t('gui.app.titleStackDetail', { n1: route.stackName, n2: APP_TITLE });
+  else if (route.view === 'add') title = t('gui.app.titleAdd', { n1: APP_TITLE });
+  else if (route.view === 'about') title = t('gui.app.titleAbout', { n1: APP_TITLE });
+  return title;
+}
+// Tauri 回滚形态走 setTitle；浏览器模式无窗口概念跳过（WinUI3 网页壳桥接已随全原生客户端移除，D-WN-8）
+function syncTitle() {
+  if (!isTauri) return;
+  import('@tauri-apps/api/window').then(({ getCurrentWindow }) => getCurrentWindow().setTitle(currentTitle())).catch(() => {});
 }
 watch([() => route.view, () => route.projectId, () => route.stackName, () => store.projects.length], syncTitle);
 
-// ── 去浏览器痕迹（仅桌面壳拦刷新/右键；外链两种形态都拦——WebView 内就地导航会顶掉整个应用） ──
+// ── 去浏览器痕迹（桌面壳拦刷新/右键，门控=isTauri；外链两种形态都拦——WebView 内就地导航会顶掉整个应用） ──
 function onGlobalClick(e) {
   const a = e.target.closest && e.target.closest('a');
   if (!a) return;
@@ -88,9 +93,11 @@ function goAdd() {
   location.hash = '#/add';
 }
 
+// 壳菜单命令分发已随 WinUI3 网页壳桥接移除（D-WN-8）——原生壳的菜单在壳侧 XAML 直连，不再经页面分发。
+
 onMounted(() => {
   document.addEventListener('click', onGlobalClick, true);
-  if (isTauri) {
+  if (isTauri) { // 桌面壳拦刷新/右键；浏览器模式保持原生网页行为
     document.addEventListener('keydown', onKeydown, true);
     document.addEventListener('contextmenu', onContextmenu);
   }

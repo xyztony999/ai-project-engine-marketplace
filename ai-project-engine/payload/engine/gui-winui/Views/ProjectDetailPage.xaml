@@ -1,0 +1,262 @@
+<?xml version="1.0" encoding="utf-8"?>
+<views:PageBase
+    x:Class="EngineGuiWinUI.ProjectDetailPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:views="using:EngineGuiWinUI"
+    xmlns:vm="using:EngineGuiWinUI">
+    <!-- 项目详情页（第二期，11-design-p2.md §1.6 / §4.2；DetailView.vue:103-159 对应物）：一条可滚的长页 + 锚点导航。
+         结构：消息条（滚动区之外常驻顶部）｜滚动区里同一个格子的两块，按页级状态切 Visibility——
+         · DetailNormal：页头导航行 + 项目头 + 分区列（SectionsHost，按 DetailSectionRegistry 生成）；
+         · DetailFailed：页头导航行 + 页级状态面板（加载 / 失败）。
+         页头导航行（返回链接 ｜ 锚点胶囊）两种状态共用同一枚元素：失败时仍能点「← 项目列表」回去，
+         返回链接的位置与正常态相同。页头随页滚动、不吸顶；整页只有这一个滚动容器，分区内不嵌套滚动。
+         布局规则沿 README「布局约定」：根 ScrollViewer 关横向滚动；窄表单用列定义限宽。 -->
+    <Grid x:Name="PageRoot" Padding="24,10,24,0">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- 消息条（沿列表页做法）：成功类 4s 自动收，错误类手动关 -->
+        <InfoBar
+            x:Name="DetailMsgBar"
+            AutomationProperties.AutomationId="DetailMsgBar"
+            Grid.Row="0"
+            IsOpen="False"
+            IsClosable="True"
+            Severity="Success" />
+
+        <ScrollViewer
+            x:Name="DetailScroll"
+            AutomationProperties.AutomationId="DetailScroll"
+            Grid.Row="1"
+            HorizontalScrollMode="Disabled"
+            HorizontalScrollBarVisibility="Disabled">
+            <!-- 容器 Id（§4.13）要能在 UIA 树里查到，带 Id 的 Grid / StackPanel / Border 用 Automation* 容器
+                 （Views/Controls/AutomationContainer.cs）；ItemsRepeater 设 AccessibilityView 即可。 -->
+            <views:AutomationGrid
+                x:Name="DetailContent"
+                AutomationProperties.AutomationId="DetailContent">
+                <StackPanel Spacing="16" Padding="0,6,0,24">
+
+                    <!-- 页头导航行：返回链接（左）｜ 锚点胶囊（右，登记表生成；ItemsRepeater + WrapLayout） -->
+                    <Grid x:Name="DetailTop" ColumnSpacing="12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <HyperlinkButton
+                            x:Name="DetailBackLink"
+                            AutomationProperties.AutomationId="DetailBackLink"
+                            Grid.Column="0"
+                            MinWidth="0"
+                            Padding="0"
+                            VerticalAlignment="Center"
+                            Click="OnBackClick" />
+                        <ItemsRepeater
+                            x:Name="DetailNavPills"
+                            AutomationProperties.AutomationId="DetailNavPills"
+                            AutomationProperties.AccessibilityView="Control"
+                            Grid.Column="1"
+                            HorizontalAlignment="Right"
+                            VerticalAlignment="Center">
+                            <ItemsRepeater.Layout>
+                                <views:WrapLayout />
+                            </ItemsRepeater.Layout>
+                            <ItemsRepeater.ItemTemplate>
+                                <!-- 每枚胶囊 = 套芯片外观的按钮；可读名 = 胶囊文字 -->
+                                <DataTemplate x:DataType="views:NavPillVm">
+                                    <Border Style="{StaticResource ChipBorderStyle}" Margin="6,0,0,0">
+                                        <Button
+                                            Style="{StaticResource QuietButtonStyle}"
+                                            Padding="4,1"
+                                            FontSize="13"
+                                            Content="{x:Bind Text}"
+                                            Tag="{x:Bind SectionId}"
+                                            AutomationProperties.Name="{x:Bind Text}"
+                                            Click="OnPillClick" />
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsRepeater.ItemTemplate>
+                        </ItemsRepeater>
+                    </Grid>
+
+                    <!-- 正常态：项目头 + 分区列 -->
+                    <views:AutomationStackPanel
+                        x:Name="DetailNormal"
+                        AutomationProperties.AutomationId="DetailNormal"
+                        Spacing="16"
+                        Visibility="{x:Bind Vm.NormalVis, Mode=OneWay}">
+
+                        <!-- 项目头（.project-head） -->
+                        <!-- 外壳 AutomationContentControl 带容器 Id（Border 是密封类，给不了自动化对等项；AutomationContainer.cs） -->
+                        <views:AutomationContentControl
+                            x:Name="DetailHead"
+                            AutomationProperties.AutomationId="DetailHead"
+                            HorizontalContentAlignment="Stretch">
+                            <Border Style="{StaticResource CardBorderStyle}" Padding="14,16">
+                                <StackPanel Spacing="8">
+                                    <!-- 1 标题：备注为空用路径；单行省略；悬停提示 = 路径 -->
+                                    <TextBlock
+                                        x:Name="DetailTitle"
+                                        AutomationProperties.AutomationId="DetailTitle"
+                                        Style="{StaticResource BodyStrongTextBlockStyle}"
+                                        FontSize="16"
+                                        TextWrapping="NoWrap"
+                                        TextTrimming="CharacterEllipsis"
+                                        Text="{x:Bind Vm.Title, Mode=OneWay}"
+                                        ToolTipService.ToolTip="{x:Bind Vm.Path, Mode=OneWay}" />
+                                    <!-- 2 副行：路径 · 版本尾注（两个 Run，UIA 读出来是同一段文字）。
+                                         两个 Run 必须写在同一行紧挨着：Run 标签之间的缩进换行会进文本流（副行变「路径␣␣·␣engine-cli x」，
+                                         不可读行多尾随空格——冒烟 I-1/M-6/M-7/M-8/N-1 抓获，21-impl-p2.md §11.5-A）；
+                                         拆成两行写时 XBF 生成器对「零空白」形式报 0xc00cee23/0xc00cee2f，只有同行相邻可编译。 -->
+                                    <TextBlock
+                                        x:Name="DetailSub"
+                                        AutomationProperties.AutomationId="DetailSub"
+                                        Style="{StaticResource MonoCaptionStyle}"
+                                        TextWrapping="NoWrap"
+                                        TextTrimming="CharacterEllipsis"
+                                        IsTextSelectionEnabled="True"
+                                        ToolTipService.ToolTip="{x:Bind Vm.SubTipOrNull, Mode=OneWay}">
+                                        <Run Text="{x:Bind Vm.Path, Mode=OneWay}" /><Run x:Name="TailRun" Text="{x:Bind Vm.TailRun, Mode=OneWay}" />
+                                    </TextBlock>
+
+                                    <!-- 3 芯片行：与列表卡同一个模板、同一组组装函数（不可读行 = 一枚「不可读」） -->
+                                    <ItemsRepeater
+                                        x:Name="DetailChips"
+                                        AutomationProperties.AutomationId="DetailChips"
+                                        AutomationProperties.AccessibilityView="Control"
+                                        ItemsSource="{x:Bind Vm.Chips, Mode=OneWay}">
+                                        <ItemsRepeater.Layout>
+                                            <views:WrapLayout />
+                                        </ItemsRepeater.Layout>
+                                        <!-- 包装模板内联（不直接拿共享的 ChipTemplate 当 ItemTemplate）：随页面实例各建各的，
+                                             回收池不与列表卡的芯片行共用——原因见 App.xaml 的 ChipTemplate 注释 -->
+                                        <ItemsRepeater.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:ChipVm">
+                                                <ContentPresenter Content="{x:Bind}" ContentTemplate="{StaticResource ChipTemplate}" />
+                                            </DataTemplate>
+                                        </ItemsRepeater.ItemTemplate>
+                                    </ItemsRepeater>
+                                    <!-- 不可读行：芯片后一行红色错误消息（服务端短句原样） -->
+                                    <TextBlock
+                                        x:Name="DetailErrorText"
+                                        AutomationProperties.AutomationId="DetailErrorText"
+                                        Style="{StaticResource CriticalTextBlockStyle}"
+                                        TextWrapping="Wrap"
+                                        Text="{x:Bind Vm.ErrorText, Mode=OneWay}"
+                                        Visibility="{x:Bind Vm.ErrorVis, Mode=OneWay}" />
+
+                                    <!-- 4 工具钮：备注 / 修改路径（系统默认 Button）；重新激活（Quiet，对应 Vue 的 ghost，
+                                         仅版本落后时出现） -->
+                                    <views:AutomationStackPanel
+                                        x:Name="DetailTools"
+                                        AutomationProperties.AutomationId="DetailTools"
+                                        Orientation="Horizontal"
+                                        Spacing="8"
+                                        Margin="0,2,0,0">
+                                        <Button
+                                            x:Name="DetailNoteBtn"
+                                            AutomationProperties.AutomationId="DetailNoteBtn"
+                                            Content="{x:Bind Vm.NoteBtnText, Mode=OneWay}"
+                                            IsEnabled="{x:Bind Vm.ToolsEnabled, Mode=OneWay}"
+                                            Click="OnNoteToggleClick" />
+                                        <Button
+                                            x:Name="DetailRebindBtn"
+                                            AutomationProperties.AutomationId="DetailRebindBtn"
+                                            IsEnabled="{x:Bind Vm.ToolsEnabled, Mode=OneWay}"
+                                            Click="OnRebindToggleClick" />
+                                        <Button
+                                            x:Name="DetailReactivateBtn"
+                                            AutomationProperties.AutomationId="DetailReactivateBtn"
+                                            Style="{StaticResource QuietButtonStyle}"
+                                            Content="{x:Bind Vm.ReactivateLabel, Mode=OneWay}"
+                                            IsEnabled="{x:Bind Vm.ToolsEnabled, Mode=OneWay}"
+                                            Visibility="{x:Bind Vm.ReactivateVis, Mode=OneWay}"
+                                            ToolTipService.ToolTip="{x:Bind Vm.StaleTip, Mode=OneWay}"
+                                            Click="OnReactivateClick" />
+                                    </views:AutomationStackPanel>
+
+                                    <!-- 5 备注内联编辑（默认折叠）：输入列限宽 760 + 保存 + 取消 -->
+                                    <views:AutomationGrid
+                                        x:Name="DetailNoteEdit"
+                                        AutomationProperties.AutomationId="DetailNoteEdit"
+                                        ColumnSpacing="8"
+                                        Margin="0,2,0,0"
+                                        Visibility="{x:Bind Vm.NoteEditVis, Mode=OneWay}">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" MaxWidth="760" />
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBox
+                                            x:Name="DetailNoteBox"
+                                            AutomationProperties.AutomationId="DetailNoteBox"
+                                            Grid.Column="0"
+                                            KeyDown="OnNoteBoxKeyDown" />
+                                        <Button
+                                            x:Name="DetailNoteSaveBtn"
+                                            AutomationProperties.AutomationId="DetailNoteSaveBtn"
+                                            Grid.Column="1"
+                                            Click="OnNoteSaveClick" />
+                                        <Button
+                                            x:Name="DetailNoteCancelBtn"
+                                            AutomationProperties.AutomationId="DetailNoteCancelBtn"
+                                            Grid.Column="2"
+                                            Style="{StaticResource QuietButtonStyle}"
+                                            Click="OnNoteCancelClick" />
+                                    </views:AutomationGrid>
+
+                                    <!-- 6 改绑面板（默认折叠）：与备注面板互相独立 -->
+                                    <views:AutomationGrid
+                                        x:Name="DetailRebindEdit"
+                                        AutomationProperties.AutomationId="DetailRebindEdit"
+                                        ColumnSpacing="8"
+                                        Margin="0,2,0,0"
+                                        Visibility="{x:Bind Vm.RebindEditVis, Mode=OneWay}">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" MaxWidth="760" />
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBox
+                                            x:Name="DetailRebindBox"
+                                            AutomationProperties.AutomationId="DetailRebindBox"
+                                            Grid.Column="0"
+                                            KeyDown="OnRebindBoxKeyDown" />
+                                        <Button
+                                            x:Name="DetailRebindApplyBtn"
+                                            AutomationProperties.AutomationId="DetailRebindApplyBtn"
+                                            Grid.Column="1"
+                                            Click="OnRebindApplyClick" />
+                                        <Button
+                                            x:Name="DetailRebindCancelBtn"
+                                            AutomationProperties.AutomationId="DetailRebindCancelBtn"
+                                            Grid.Column="2"
+                                            Style="{StaticResource QuietButtonStyle}"
+                                            Click="OnRebindCancelClick" />
+                                    </views:AutomationGrid>
+                                </StackPanel>
+                            </Border>
+                        </views:AutomationContentControl>
+
+                        <!-- 分区列：页面按 DetailSectionRegistry 逐条实例化分区控件并追加（代码侧生成，无占位） -->
+                        <views:AutomationStackPanel
+                            x:Name="SectionsHost"
+                            AutomationProperties.AutomationId="SectionsHost"
+                            Spacing="16" />
+                    </views:AutomationStackPanel>
+
+                    <!-- 加载态 / 失败态：页级状态面板（返回链接与锚点行共用上面的 DetailTop） -->
+                    <views:AutomationStackPanel
+                        x:Name="DetailFailed"
+                        AutomationProperties.AutomationId="DetailFailed"
+                        Visibility="{x:Bind Vm.FailedVis, Mode=OneWay}">
+                        <views:StatePanel x:Name="DetailState" />
+                    </views:AutomationStackPanel>
+                </StackPanel>
+            </views:AutomationGrid>
+        </ScrollViewer>
+    </Grid>
+</views:PageBase>

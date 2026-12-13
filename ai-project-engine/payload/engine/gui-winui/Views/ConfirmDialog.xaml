@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ContentDialog
+    x:Class="EngineGuiWinUI.ConfirmDialog"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:EngineGuiWinUI">
+    <!-- 确认对话框（第二期跨期复用件，D-WN-16 / 11-design-p2.md §4.9；ConfirmDialog.vue + store.js:18-48 对应物）。
+         两种形态一起交付：二选（Task<bool>：取消钮 = 取消；Esc = 取消；回车 = 确认）与多选（Task<string?>：
+         各选项钮；Esc = 取消；不绑回车，防误触）。两种都不做「点对话框外的遮罩关闭」——WinAppSDK 1.8 的
+         ContentDialog 没有轻消失，全应用的对话框一个口径（D-WN-17.8；Vue 是点遮罩即关，登记差异 V-20）。
+         页脚自绘：不用 ContentDialog 的内置按钮（内置固定「主钮在左、次钮在右」，02-impl-pages.md §11.3）。
+         二选页脚：左「取消」、右确认钮（红色前景，对齐 Vue 的红色确认钮 .confirm-ok）。
+         多选页脚：只有各选项钮的横排，没有独立的「取消」钮（取消是调用方给出的选项之一，store.js:34）。
+         XamlRoot 由调用方显式传入；本对话框不拦 Closing——Esc 是 ContentDialog 自带的关闭途径（关掉即取消）。 -->
+    <StackPanel
+        x:Name="Body"
+        Spacing="16"
+        MinWidth="360"
+        MaxWidth="420">
+        <!-- 正文（.confirm-body：13px，保留换行） -->
+        <TextBlock
+            x:Name="MessageText"
+            AutomationProperties.AutomationId="ConfirmMessage"
+            FontSize="13"
+            TextWrapping="Wrap"
+            IsTextSelectionEnabled="True" />
+
+        <!-- 二选页脚 -->
+        <Grid
+            x:Name="ConfirmFoot"
+            ColumnSpacing="8">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <Button
+                x:Name="CancelBtn"
+                AutomationProperties.AutomationId="ConfirmCancelBtn"
+                Grid.Column="0"
+                Click="OnCancelClick" />
+            <Button
+                x:Name="OkBtn"
+                AutomationProperties.AutomationId="ConfirmOkBtn"
+                Grid.Column="2"
+                Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                Click="OnOkClick" />
+        </Grid>
+
+        <!-- 多选页脚：各选项钮横排 -->
+        <local:AutomationStackPanel
+            x:Name="ChoicesPanel"
+            AutomationProperties.AutomationId="ConfirmChoices"
+            Orientation="Horizontal"
+            Spacing="8"
+            Visibility="Collapsed" />
+    </StackPanel>
+</ContentDialog>

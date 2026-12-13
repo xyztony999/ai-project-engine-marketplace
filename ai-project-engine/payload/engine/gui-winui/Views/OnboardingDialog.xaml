@@ -1,0 +1,122 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ContentDialog
+    x:Class="EngineGuiWinUI.OnboardingDialog"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Closing="OnClosing">
+    <!-- 首启向导（D-WN-6.6，OnboardingModal.vue 三步同构）：settings.onboarded !== true 时外壳弹出——
+         ① 引擎位置（自动探测推荐[显示探测结果]/手动指定+FolderPicker）；② 项目创建位置（预填
+         defaultParentDirEffective）；③ 样式风格（深浅即时预览）。完成 PUT {onboarded:true, theme,
+         engineRoot?, defaultParentDir?}。不可 ESC 绕过（Vue modal 无关闭口同语义）。
+         2026-12-11 整改（用户反馈「第二和第三步的按钮顺序是反的」）：底部按钮改为对话框内容里的自绘页脚——
+         ContentDialog 的内置按钮固定「主按钮在左、次按钮在右」，把「下一步」设为主按钮就成了
+         「下一步在左、上一步在右」。现在与 Vue .modal-foot 同序：左「← 上一步」（第 2 步起），右「下一步 →」/「完成」。 -->
+    <StackPanel Spacing="12" MinWidth="440" MaxWidth="520">
+        <!-- 步骤指示（gui.onboard.step* 文案；当前步 accent） -->
+        <StackPanel Orientation="Horizontal" Spacing="10">
+            <TextBlock
+                x:Name="Step1Label"
+                AutomationProperties.AutomationId="OnboardStep1"
+                Style="{StaticResource CaptionTextBlockStyle}" />
+            <TextBlock
+                x:Name="Step2Label"
+                AutomationProperties.AutomationId="OnboardStep2"
+                Style="{StaticResource CaptionTextBlockStyle}" />
+            <TextBlock
+                x:Name="Step3Label"
+                AutomationProperties.AutomationId="OnboardStep3"
+                Style="{StaticResource CaptionTextBlockStyle}" />
+        </StackPanel>
+
+        <!-- ① 引擎位置 -->
+        <StackPanel x:Name="Panel1" Spacing="8">
+            <TextBlock x:Name="IntroText" Style="{StaticResource HintTextBlockStyle}" TextWrapping="Wrap" />
+            <RadioButton
+                x:Name="AutoRadio"
+                AutomationProperties.AutomationId="OnboardAutoRadio"
+                GroupName="OnboardEngine"
+                IsChecked="True" />
+            <RadioButton
+                x:Name="ManualRadio"
+                AutomationProperties.AutomationId="OnboardManualRadio"
+                GroupName="OnboardEngine" />
+            <Grid x:Name="ManualPathRow" ColumnSpacing="8" Visibility="Collapsed">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBox
+                    x:Name="EngineRootBox"
+                    AutomationProperties.AutomationId="OnboardEngineBox"
+                    MinWidth="300"
+                    KeyDown="OnEnterKey" />
+                <Button
+                    x:Name="PickBtn"
+                    AutomationProperties.AutomationId="OnboardPickBtn"
+                    Grid.Column="1"
+                    Click="OnPickFolder"
+                    VerticalAlignment="Stretch">
+                    <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" Glyph="&#xE8B7;" FontSize="16" />
+                </Button>
+            </Grid>
+        </StackPanel>
+
+        <!-- ② 项目创建位置 -->
+        <StackPanel x:Name="Panel2" Spacing="8" Visibility="Collapsed">
+            <TextBlock
+                x:Name="Step2Text"
+                AutomationProperties.AutomationId="OnboardStep2Body"
+                Style="{StaticResource HintTextBlockStyle}"
+                TextWrapping="Wrap" />
+            <TextBlock x:Name="ParentLabel" Style="{StaticResource BodyTextBlockStyle}" />
+            <TextBox
+                x:Name="ParentBox"
+                AutomationProperties.AutomationId="OnboardParentBox"
+                KeyDown="OnEnterKey" />
+        </StackPanel>
+
+        <!-- ③ 样式风格（即时预览：Shell.ApplyThemeLocal） -->
+        <StackPanel x:Name="Panel3" Spacing="8" Visibility="Collapsed">
+            <TextBlock x:Name="Step3Text" Style="{StaticResource HintTextBlockStyle}" TextWrapping="Wrap" />
+            <StackPanel Orientation="Horizontal" Spacing="10">
+                <Button
+                    x:Name="ThemeDarkBtn"
+                    AutomationProperties.AutomationId="OnboardThemeDarkBtn"
+                    Click="OnThemeDark" />
+                <Button
+                    x:Name="ThemeLightBtn"
+                    AutomationProperties.AutomationId="OnboardThemeLightBtn"
+                    Click="OnThemeLight" />
+            </StackPanel>
+        </StackPanel>
+
+        <!-- 出错条：默认折叠（关闭态 InfoBar 高度为零但会被 Spacing 计入缝隙） -->
+        <InfoBar
+            x:Name="ErrBar"
+            IsOpen="False"
+            IsClosable="False"
+            Severity="Error"
+            Visibility="Collapsed" />
+
+        <!-- 页脚（OnboardingModal.vue .modal-foot 同序）：左「← 上一步」，右「下一步 →」/「完成」 -->
+        <Grid ColumnSpacing="8" Margin="0,4,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <Button
+                x:Name="PrevBtn"
+                AutomationProperties.AutomationId="OnboardPrevBtn"
+                Grid.Column="0"
+                Click="OnPrevClick"
+                Visibility="Collapsed" />
+            <Button
+                x:Name="NextBtn"
+                AutomationProperties.AutomationId="OnboardNextBtn"
+                Grid.Column="2"
+                Click="OnNextClick"
+                Style="{ThemeResource AccentButtonStyle}" />
+        </Grid>
+    </StackPanel>
+</ContentDialog>

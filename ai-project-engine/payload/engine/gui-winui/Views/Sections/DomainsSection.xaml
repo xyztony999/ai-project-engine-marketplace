@@ -1,0 +1,443 @@
+<UserControl
+    x:Class="EngineGuiWinUI.DomainsSection"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:EngineGuiWinUI"
+    IsTabStop="False">
+    <!-- 领域视图分区（第四期，13-design-p4.md §3.1 / §6；DomainsSection.vue 对应物）：项目详情页内分区，
+         流水线条之后、状态与操作之前（DetailSectionRegistry 的 domains 行）。
+         分区内两级：L1 领域全景（层框堆叠 + 域间依赖图 + 图例）↔ L2 域详情（对象清单 / 鱼骨 / 聚合根实体卡）。
+         声明式骨架在此；层框、两张图（Canvas）、鱼骨带、实体卡、芯片等动态内容由 DomainsSection.xaml.cs 按
+         布局输出铺元素（条目即 UIElement、不设 ItemTemplate——回收池换数据不重绑会留残影，P3 §5.6 实证）。
+         分区私有样式：三层按钮模板的分区版（悬停覆盖层白色 14%——彩色卡上共享模板的 Subtle 悬停不够亮）、
+         域卡 / 切域钮 / 主干卡 / 实体卡名样式。 -->
+    <UserControl.Resources>
+        <ResourceDictionary>
+        <!-- 代码侧取用的主题画刷（独立验收修复 4）：Application 级资源索引解析的是应用级主题，不跟随 MainWindow
+             RootGrid 的元素级 RequestedTheme 覆盖——索引取回的永远是取它那一刻应用级主题的画刷（独立验收实测
+             浅色覆盖下切域条白字白底不可见；DictProbe 复证：覆盖前后索引同值）。本字典的 ThemeResource 色引用
+             则按「读取时的当前生效主题」求值（DictProbe v4 实证：ThemeDictionaries 条目随生效主题重估、可重复）。
+             所以代码侧按本元素 ActualTheme 显式取对应主题字典（DomainsSection.xaml.cs ThemeBrush）。
+             键名 Dom 前缀避免遮蔽系统键；色键用无 Color 后缀形（XxxColor 形在 WinAppSDK 1.8 不存在，DictProbe 实证）。 -->
+        <ResourceDictionary.ThemeDictionaries>
+            <ResourceDictionary x:Key="Default">
+                <SolidColorBrush x:Key="DomTextSecondaryBrush" Color="{ThemeResource TextFillColorSecondary}" />
+                <SolidColorBrush x:Key="DomTextPrimaryBrush" Color="{ThemeResource TextFillColorPrimary}" />
+                <SolidColorBrush x:Key="DomCardBgBrush" Color="{ThemeResource CardBackgroundFillColorDefault}" />
+                <SolidColorBrush x:Key="DomCardStrokeBrush" Color="{ThemeResource CardStrokeColorDefault}" />
+                <SolidColorBrush x:Key="DomCardBgAltBrush" Color="{ThemeResource CardBackgroundFillColorSecondary}" />
+                <SolidColorBrush x:Key="DomControlStrokeBrush" Color="{ThemeResource ControlStrokeColorDefault}" />
+            </ResourceDictionary>
+            <ResourceDictionary x:Key="Light">
+                <SolidColorBrush x:Key="DomTextSecondaryBrush" Color="{ThemeResource TextFillColorSecondary}" />
+                <SolidColorBrush x:Key="DomTextPrimaryBrush" Color="{ThemeResource TextFillColorPrimary}" />
+                <SolidColorBrush x:Key="DomCardBgBrush" Color="{ThemeResource CardBackgroundFillColorDefault}" />
+                <SolidColorBrush x:Key="DomCardStrokeBrush" Color="{ThemeResource CardStrokeColorDefault}" />
+                <SolidColorBrush x:Key="DomCardBgAltBrush" Color="{ThemeResource CardBackgroundFillColorSecondary}" />
+                <SolidColorBrush x:Key="DomControlStrokeBrush" Color="{ThemeResource ControlStrokeColorDefault}" />
+            </ResourceDictionary>
+        </ResourceDictionary.ThemeDictionaries>
+
+        <!-- 三层按钮模板（分区私有版）：结构与 App.xaml 的 LayeredButtonTemplate 相同，悬停覆盖层为白色 14%。
+             「底」层取按钮自身的 Background/BorderBrush/BorderThickness（域卡底色 / 选中描边 / 主干渐变按实例赋）。 -->
+        <ControlTemplate x:Key="DomColoredButtonTemplate" TargetType="Button">
+            <Grid
+                x:Name="Root"
+                Background="Transparent"
+                CornerRadius="{TemplateBinding CornerRadius}">
+                <Border
+                    x:Name="BaseLayer"
+                    Background="{TemplateBinding Background}"
+                    BorderBrush="{TemplateBinding BorderBrush}"
+                    BorderThickness="{TemplateBinding BorderThickness}"
+                    CornerRadius="{TemplateBinding CornerRadius}"
+                    IsHitTestVisible="False" />
+                <Border
+                    x:Name="HoverLayer"
+                    Background="#FFFFFF"
+                    CornerRadius="{TemplateBinding CornerRadius}"
+                    Opacity="0"
+                    IsHitTestVisible="False" />
+                <ContentPresenter
+                    x:Name="ContentPresenter"
+                    Padding="{TemplateBinding Padding}"
+                    HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                    VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
+                    Content="{TemplateBinding Content}"
+                    Foreground="{TemplateBinding Foreground}"
+                    FontFamily="{TemplateBinding FontFamily}"
+                    FontSize="{TemplateBinding FontSize}"
+                    FontWeight="{TemplateBinding FontWeight}"
+                    AutomationProperties.AccessibilityView="Content" />
+                <VisualStateManager.VisualStateGroups>
+                    <VisualStateGroup x:Name="CommonStates">
+                        <VisualState x:Name="Normal" />
+                        <VisualState x:Name="PointerOver">
+                            <Storyboard>
+                                <DoubleAnimation Storyboard.TargetName="HoverLayer" Storyboard.TargetProperty="Opacity" To="0.14" Duration="0:0:0.12" />
+                            </Storyboard>
+                        </VisualState>
+                        <VisualState x:Name="Pressed">
+                            <Storyboard>
+                                <DoubleAnimation Storyboard.TargetName="HoverLayer" Storyboard.TargetProperty="Opacity" To="0.2" Duration="0:0:0.03" />
+                                <DoubleAnimation Storyboard.TargetName="Root" Storyboard.TargetProperty="Opacity" To="0.85" Duration="0:0:0.03" />
+                            </Storyboard>
+                        </VisualState>
+                        <VisualState x:Name="Disabled">
+                            <Storyboard>
+                                <DoubleAnimation Storyboard.TargetName="Root" Storyboard.TargetProperty="Opacity" To="0.55" Duration="0" />
+                            </Storyboard>
+                        </VisualState>
+                    </VisualStateGroup>
+                </VisualStateManager.VisualStateGroups>
+            </Grid>
+        </ControlTemplate>
+
+        <!-- L1 域卡（styles.css .dom-node 对应物）：MinWidth 112 / MaxWidth 220 / MinHeight 62、内边距 16,10、圆角 8；
+             底色与选中描边按实例赋（§6.9 调色板）。 -->
+        <Style x:Key="DomDomainBtnStyle" TargetType="Button" BasedOn="{StaticResource LayeredButtonBaseStyle}">
+            <Setter Property="Template" Value="{StaticResource DomColoredButtonTemplate}" />
+            <Setter Property="Foreground" Value="#FFFFFF" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Padding" Value="16,10" />
+            <Setter Property="MinWidth" Value="112" />
+            <Setter Property="MaxWidth" Value="220" />
+            <Setter Property="MinHeight" Value="62" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
+
+        <!-- L2 切域钮（styles.css .dom-switch-btn）：左 3 宽竖条在内容里（域色 / 当前转白），内边距 10,3、圆角 4。 -->
+        <Style x:Key="DomSwitchBtnStyle" TargetType="Button" BasedOn="{StaticResource LayeredButtonBaseStyle}">
+            <Setter Property="Template" Value="{StaticResource DomColoredButtonTemplate}" />
+            <Setter Property="CornerRadius" Value="4" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="MinWidth" Value="0" />
+            <Setter Property="MinHeight" Value="0" />
+        </Style>
+
+        <!-- 鱼骨主干卡（styles.css .fb-stage）：蓝色渐变底按实例赋、圆角 8、内边距 14,10、最小高 56。 -->
+        <Style x:Key="DomStageBtnStyle" TargetType="Button" BasedOn="{StaticResource LayeredButtonBaseStyle}">
+            <Setter Property="Template" Value="{StaticResource DomColoredButtonTemplate}" />
+            <Setter Property="Foreground" Value="#FFFFFF" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Padding" Value="14,10" />
+            <Setter Property="MinHeight" Value="56" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
+
+        <!-- 实体卡对象名（§6.8：MonoCaptionStyle + SemiBold、正文色） -->
+        <Style x:Key="DomEntNameStyle" TargetType="TextBlock" BasedOn="{StaticResource MonoCaptionStyle}">
+            <Setter Property="Foreground" Value="{ThemeResource TextFillColorPrimaryBrush}" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+
+        <!-- 图例文字（三处图例共用）。图例条目在构造器装配一次、不随主题重画——文字色必须走 Style 里的
+             ThemeResource（明暗切换 XAML 侧自动重估，App.xaml 语义色文字的同款约定），不能在代码侧直接赋
+             资源画刷：直接赋的画刷停在装配时的那一套主题上（独立验收修复 4 的衍生发现：浅色主题下图例
+             文字仍是装配时的深色白字、不可见——视觉探针实抓）。 -->
+        <Style x:Key="DomLegendTextStyle" TargetType="TextBlock" BasedOn="{StaticResource CaptionTextBlockStyle}">
+            <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+        </Style>
+        </ResourceDictionary>
+    </UserControl.Resources>
+
+    <local:SectionBox x:Name="Box" Prefix="Dom">
+        <local:AutomationStackPanel Spacing="10">
+            <!-- 四态面板（加载 / 空 / 失败 / 不可读；Overview、Domain 时整块收起） -->
+            <local:StatePanel x:Name="StatePanel" Visibility="Collapsed" />
+
+            <!-- ===== L1 领域全景 ===== -->
+            <local:AutomationStackPanel
+                x:Name="L1Root"
+                Spacing="10"
+                Visibility="Collapsed">
+                <!-- 面包屑（L1 当前项就是全景，无链接）；可访问名 = Domains.CrumbLabel -->
+                <local:AutomationStackPanel
+                    x:Name="CrumbBarL1"
+                    Orientation="Horizontal"
+                    Spacing="6">
+                    <TextBlock
+                        x:Name="CrumbCurrentL1"
+                        AutomationProperties.AutomationId="DomCrumbCurrentText"
+                        Style="{StaticResource BodyStrongTextBlockStyle}" />
+                </local:AutomationStackPanel>
+
+                <!-- 说明条（左 3 宽强调色 + 弱底，Vue .dom-info 同构：无其它边框） -->
+                <Border
+                    Background="{ThemeResource SubtleFillColorSecondaryBrush}"
+                    BorderBrush="{ThemeResource AccentFillColorDefaultBrush}"
+                    BorderThickness="3,0,0,0"
+                    CornerRadius="8"
+                    Padding="18,10">
+                    <TextBlock
+                        x:Name="OverviewInfoText"
+                        AutomationProperties.AutomationId="DomOverviewInfoText"
+                        Style="{StaticResource HintTextBlockStyle}" />
+                </Border>
+
+                <!-- 架构卡：标题 + 层框堆叠 + 域间依赖图（有边才显示）+ 图例 -->
+                <Border
+                    x:Name="ArchBox"
+                    Style="{StaticResource SectionBorderStyle}"
+                    AutomationProperties.AutomationId="DomArchBox">
+                    <StackPanel Spacing="14">
+                        <TextBlock
+                            x:Name="OverviewTitleText"
+                            AutomationProperties.AutomationId="DomOverviewTitle"
+                            HorizontalAlignment="Center"
+                            Style="{StaticResource SubtitleTextBlockStyle}" />
+                        <!-- 层列表：条目 = 代码侧装配的（连接符 +）层框（DomLayerSection / DomLayerBox / DomLayerHead /
+                             DomLayerCountText / DomDomainList / DomDomainBtn 均在条目元素上） -->
+                        <!-- 层条目容器：ItemsRepeater 由代码按「每实例一次赋值」重建（宿主面板模式，
+                             DomainsSection.xaml.cs FillRepeater——UIElement 条目 + NonVirtualizing 布局的 Repeater
+                             重赋 ItemsSource 会 AccessViolation，隔离实例实证；Id DomLayerList 随新实例走） -->
+                        <local:AutomationStackPanel x:Name="LayerHost" />
+
+                        <!-- 域间依赖图块：分隔线 → 标题 → 图框（Canvas）→ 提示 -->
+                        <StackPanel x:Name="DepBlock" Spacing="8" Visibility="Collapsed">
+                            <Rectangle Height="1" Fill="{ThemeResource DividerStrokeColorDefaultBrush}" />
+                            <TextBlock
+                                x:Name="DepGraphTitleText"
+                                AutomationProperties.AutomationId="DomDepGraphTitle"
+                                HorizontalAlignment="Center"
+                                Style="{StaticResource CaptionTextBlockStyle}"
+                                FontWeight="SemiBold"
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                            <Border
+                                x:Name="DepGraphFrame"
+                                AutomationProperties.AutomationId="DomDepGraphBox"
+                                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                                BorderThickness="1"
+                                CornerRadius="8"
+                                Padding="12">
+                                <Canvas x:Name="DepCanvas" HorizontalAlignment="Center" />
+                            </Border>
+                            <TextBlock
+                                x:Name="DepHintText"
+                                AutomationProperties.AutomationId="DomDepHintText"
+                                Style="{StaticResource HintTextBlockStyle}" />
+                        </StackPanel>
+
+                        <!-- 图例：首项「层间依赖」示意 + 每层一个色点与层名（条目代码侧建） -->
+                        <local:AutomationStackPanel x:Name="DepLegendHost" HorizontalAlignment="Center" />
+                    </StackPanel>
+                </Border>
+            </local:AutomationStackPanel>
+
+            <!-- ===== L2 域详情 ===== -->
+            <local:AutomationStackPanel
+                x:Name="L2Root"
+                Spacing="10"
+                Visibility="Collapsed">
+                <!-- 头行：面包屑（全景链接 › 当前域名）+ 返回钮 -->
+                <Grid ColumnSpacing="10">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <local:AutomationStackPanel
+                        x:Name="CrumbBarL2"
+                        Orientation="Horizontal"
+                        Spacing="6"
+                        VerticalAlignment="Center">
+                        <HyperlinkButton
+                            x:Name="CrumbOverviewLink"
+                            AutomationProperties.AutomationId="DomCrumbOverviewLink"
+                            Padding="0"
+                            MinWidth="0"
+                            MinHeight="0"
+                            Click="OnBackClick" />
+                        <FontIcon
+                            Glyph="&#xE76C;"
+                            FontSize="12"
+                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                            VerticalAlignment="Center" />
+                        <TextBlock
+                            x:Name="CrumbCurrentL2"
+                            AutomationProperties.AutomationId="DomCrumbCurrentText"
+                            VerticalAlignment="Center"
+                            Style="{StaticResource BodyStrongTextBlockStyle}" />
+                    </local:AutomationStackPanel>
+                    <Button
+                        x:Name="BackBtn"
+                        Grid.Column="1"
+                        Style="{StaticResource QuietButtonStyle}"
+                        AutomationProperties.AutomationId="DomBackBtn"
+                        VerticalAlignment="Center"
+                        Click="OnBackClick" />
+                </Grid>
+
+                <!-- 切域条：每域一枚（当前域高亮），条目代码侧建 -->
+                <local:AutomationStackPanel x:Name="SwitchHost" HorizontalAlignment="Stretch" />
+
+                <!-- 页面导航条（三个面板都没有时整条隐藏） -->
+                <local:AutomationStackPanel
+                    x:Name="PageNavBar"
+                    Orientation="Horizontal"
+                    Spacing="8"
+                    Visibility="Collapsed"
+                    AutomationProperties.AutomationId="DomPageNavBar">
+                    <TextBlock
+                        x:Name="PageNavLabel"
+                        Style="{StaticResource CaptionTextBlockStyle}"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        VerticalAlignment="Center" />
+                    <Button
+                        x:Name="NavObjectsBtn"
+                        Style="{StaticResource QuietButtonStyle}"
+                        AutomationProperties.AutomationId="DomPageNavObjectsBtn"
+                        Visibility="Collapsed"
+                        Click="OnPageNavClick" />
+                    <Button
+                        x:Name="NavFishboneBtn"
+                        Style="{StaticResource QuietButtonStyle}"
+                        AutomationProperties.AutomationId="DomPageNavFishboneBtn"
+                        Visibility="Collapsed"
+                        Click="OnPageNavClick" />
+                    <Button
+                        x:Name="NavEntsBtn"
+                        Style="{StaticResource QuietButtonStyle}"
+                        AutomationProperties.AutomationId="DomPageNavEntsBtn"
+                        Visibility="Collapsed"
+                        Click="OnPageNavClick" />
+                </local:AutomationStackPanel>
+
+                <!-- 域区块：域名 / 层名 / 职责 / 面板 A / 面板 B / 聚合根实体卡 / 关联行。
+                     左 3 宽用域色（BorderBrush 代码侧按域赋值；其余三边 1 宽同色，与 Vue 的灰描边的细微出入见实施记录）。 -->
+                <Border
+                    x:Name="CtxRegion"
+                    Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                    BorderThickness="3,1,1,1"
+                    CornerRadius="10"
+                    Padding="14,12"
+                    Visibility="Collapsed">
+                    <StackPanel Spacing="10">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <TextBlock
+                                x:Name="CtxNameText"
+                                AutomationProperties.AutomationId="DomCtxNameText"
+                                Style="{StaticResource BodyStrongTextBlockStyle}" />
+                            <TextBlock
+                                x:Name="CtxLayerText"
+                                AutomationProperties.AutomationId="DomCtxLayerText"
+                                VerticalAlignment="Center"
+                                Style="{StaticResource CaptionTextBlockStyle}"
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        </StackPanel>
+                        <TextBlock
+                            x:Name="CtxDutyText"
+                            AutomationProperties.AutomationId="DomCtxDutyText"
+                            Style="{StaticResource HintTextBlockStyle}"
+                            Visibility="Collapsed" />
+
+                        <!-- 面板 A：领域对象清单（对象关系图 + 图例 / 无边说明） -->
+                        <Border
+                            x:Name="ObjectsBox"
+                            Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}"
+                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                            BorderThickness="1"
+                            CornerRadius="8"
+                            Padding="14,12"
+                            Margin="0,10,0,0"
+                            Visibility="Collapsed"
+                            AutomationProperties.AutomationId="DomObjectsBox">
+                            <StackPanel Spacing="8">
+                                <TextBlock
+                                    x:Name="ObjectsTitleText"
+                                    AutomationProperties.AutomationId="DomObjectsTitle"
+                                    Style="{StaticResource BodyStrongTextBlockStyle}" />
+                                <TextBlock
+                                    x:Name="ObjectsSubText"
+                                    AutomationProperties.AutomationId="DomObjectsSubText"
+                                    Style="{StaticResource CaptionTextBlockStyle}"
+                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                    TextWrapping="Wrap" />
+                                <Border
+                                    x:Name="ObjGraphFrame"
+                                    AutomationProperties.AutomationId="DomObjectGraphBox"
+                                    Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="8"
+                                    Padding="12">
+                                    <Canvas x:Name="ObjCanvas" HorizontalAlignment="Center" />
+                                </Border>
+                                <local:AutomationStackPanel
+                                    x:Name="ObjLegendHost"
+                                    HorizontalAlignment="Center"
+                                    Visibility="Collapsed" />
+                                <TextBlock
+                                    x:Name="ObjectNoteText"
+                                    AutomationProperties.AutomationId="DomObjectNoteText"
+                                    Style="{StaticResource HintTextBlockStyle}"
+                                    Visibility="Collapsed" />
+                            </StackPanel>
+                        </Border>
+
+                        <!-- 面板 B：流程与模块引用（鱼骨，分带不内滚；每带一个 DomFishboneGrid） -->
+                        <Border
+                            x:Name="FishboneBox"
+                            Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}"
+                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                            BorderThickness="1"
+                            CornerRadius="8"
+                            Padding="14,12"
+                            Margin="0,10,0,0"
+                            Visibility="Collapsed"
+                            AutomationProperties.AutomationId="DomFishboneBox">
+                            <StackPanel Spacing="8">
+                                <TextBlock
+                                    x:Name="FishboneTitleText"
+                                    AutomationProperties.AutomationId="DomFishboneTitle"
+                                    Style="{StaticResource BodyStrongTextBlockStyle}" />
+                                <TextBlock
+                                    x:Name="FishboneSubText"
+                                    AutomationProperties.AutomationId="DomFishboneSubText"
+                                    Style="{StaticResource CaptionTextBlockStyle}"
+                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                    TextWrapping="Wrap" />
+                                <local:AutomationStackPanel x:Name="FishboneBandsHost" Spacing="10" />
+                                <local:AutomationStackPanel x:Name="FishLegendHost" HorizontalAlignment="Center" />
+                            </StackPanel>
+                        </Border>
+
+                        <!-- 聚合根实体卡（就地展开） -->
+                        <StackPanel
+                            x:Name="EntsRoot"
+                            Spacing="8"
+                            Margin="0,10,0,0"
+                            Visibility="Collapsed">
+                            <TextBlock
+                                x:Name="EntCountText"
+                                AutomationProperties.AutomationId="DomEntCountText"
+                                Style="{StaticResource CaptionTextBlockStyle}"
+                                FontWeight="SemiBold"
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                            <local:AutomationStackPanel x:Name="EntHost" />
+                        </StackPanel>
+
+                        <!-- 关联行：标签 + related 拆段芯片（空则整行不显示） -->
+                        <local:AutomationStackPanel
+                            x:Name="RelRow"
+                            Orientation="Horizontal"
+                            Visibility="Collapsed"
+                            AutomationProperties.AutomationId="DomRelRow">
+                            <TextBlock
+                                x:Name="RelLabelText"
+                                AutomationProperties.AutomationId="DomRelLabelText"
+                                VerticalAlignment="Top"
+                                Margin="0,2,6,0"
+                                Style="{StaticResource CaptionTextBlockStyle}"
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                            <local:AutomationStackPanel x:Name="RelHost" />
+                        </local:AutomationStackPanel>
+                    </StackPanel>
+                </Border>
+            </local:AutomationStackPanel>
+        </local:AutomationStackPanel>
+    </local:SectionBox>
+</UserControl>

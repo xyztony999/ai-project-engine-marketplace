@@ -1,0 +1,21 @@
+<!-- FlaUI（UIA3）元素级冒烟驱动（D-WN-9.3）：dev-only 工具工程，不进应用编译面（主 csproj Compile Remove tools\**）
+     也不进发布闭包。由 tools/smoke-ui.ps1 构建并驱动：隔离启动壳 → 断言窗口标题/MenuBar/页签/列表空态文案
+     （=resw 值）/设置与关于关键控件/首启向导三步走通（全新用户路径）→ 强杀壳收尾。 -->
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0-windows10.0.22000.0</TargetFramework>
+    <SupportedOSPlatformVersion>10.0.17763.0</SupportedOSPlatformVersion>
+    <Platforms>x64</Platforms>
+    <Platform Condition="'$(Platform)' == '' or '$(Platform)' == 'AnyCPU'">x64</Platform>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="FlaUI.UIA3" Version="5.0.0" />
+  </ItemGroup>
+
+</Project>

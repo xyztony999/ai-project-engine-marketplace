@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>engine 工作台 — 启动中</title>
+<!-- 启动页：仅 Tauri 回滚形态（D-WS-8）作壳入口；WinUI3 壳（engine/gui-winui）的启动等待/错误态由壳侧原生承担，本页不作壳入口（D-WS-4） -->
 <style>
   :root { color-scheme: dark; }
   * { box-sizing: border-box; }
@@ -11,7 +12,7 @@
     display: flex; flex-direction: column;
     align-items: center; justify-content: center; gap: 18px;
     background: #0f1419; color: #d7e0e8;
-    font: 14px/1.6 "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    font: 14px/1.6 "Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI", "Noto Sans SC", "Microsoft YaHei", sans-serif;
   }
   /* 扁平标题条（真客户端化 v2，与主界面 Win11 风格一致）：面板底色+细分隔线+品牌砖；内联窗口控制经 window.__TAURI__（需 withGlobalTauri）。
      无边框窗口从启动第一帧起就有可拖拽、可最小化/关闭的标题栏，错误态也能正常关窗 */

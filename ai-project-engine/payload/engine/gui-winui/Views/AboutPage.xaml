@@ -1,0 +1,183 @@
+<?xml version="1.0" encoding="utf-8"?>
+<views:PageBase
+    x:Class="EngineGuiWinUI.AboutPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:views="using:EngineGuiWinUI">
+    <!-- 关于页（D-WN-6.5，AboutView.vue IA）：品牌头（渐变 logo SVG→XAML Path 重绘）+ 信息四行
+         （客户端版本[程序集版本]/引擎 CLI/引擎位置/运行方式）+ 开源五行（仓库/发布/问题反馈外链——
+         Launcher.LaunchUriAsync 壳内直开，缺陷3 根治面；MIT/操作手册两行）。
+         路径/版本值区 IsTextSelectionEnabled=true（D-WN-7.4）。 -->
+    <!-- 2026-12-11 整改：布局规则同其它页——根 ScrollViewer 关横向滚动；内容列限宽 760、水平居中。
+         AboutHost 的 MinHeight 在代码里设成视口高：内容不高时整块垂直居中，超出一屏时正常从头滚动
+         （AboutView.vue justify-content: safe center 的对应做法）；品牌头改为居中版式（同 Vue 版）。 -->
+    <ScrollViewer
+        x:Name="AboutScroll"
+        HorizontalScrollMode="Disabled"
+        HorizontalScrollBarVisibility="Disabled"
+        SizeChanged="OnAboutScrollSizeChanged">
+        <Grid x:Name="AboutHost">
+        <StackPanel Spacing="14" Padding="10,10,10,20" MaxWidth="760" HorizontalAlignment="Center" VerticalAlignment="Center">
+
+            <!-- 品牌头 -->
+            <StackPanel HorizontalAlignment="Center" Spacing="10">
+                <Border Width="56" Height="56" CornerRadius="14" HorizontalAlignment="Center">
+                    <Border.Background>
+                        <!-- 品牌渐变（AboutView.vue nav-logo 同色；品牌识别色按 D-WN-6.5 重绘口径保留，
+                             非界面色板——观感规范零硬编码色的豁免面，登记实施记录） -->
+                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                            <GradientStop Color="#3b6fd4" Offset="0" />
+                            <GradientStop Color="#7c5cd6" Offset="1" />
+                        </LinearGradientBrush>
+                    </Border.Background>
+                    <Viewbox Stretch="Uniform" MaxWidth="48" MaxHeight="48">
+                        <Canvas Width="64" Height="64">
+                            <Polygon Points="32,12 51,22 32,32 13,22" Fill="#ffffff" Stroke="#ffffff" StrokeThickness="3" StrokeLineJoin="Round" />
+                            <Polyline Points="13,32 32,42 51,32" Stroke="#ffffff" StrokeThickness="5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Opacity="0.8" />
+                            <Polyline Points="13,42 32,52 51,42" Stroke="#ffffff" StrokeThickness="5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Opacity="0.55" />
+                        </Canvas>
+                    </Viewbox>
+                </Border>
+                <TextBlock
+                    Style="{ThemeResource TitleTextBlockStyle}"
+                    HorizontalAlignment="Center"
+                    TextAlignment="Center">
+                    <Run x:Name="HeadTitleRun" />
+                    <Run x:Name="HeadVerRun" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                </TextBlock>
+                <TextBlock
+                    x:Name="TaglineText"
+                    Style="{StaticResource HintTextBlockStyle}"
+                    MaxWidth="520"
+                    TextAlignment="Center"
+                    HorizontalAlignment="Center" />
+            </StackPanel>
+
+            <!-- 信息四行（gui.about.info* 文案） -->
+            <Border Style="{StaticResource SectionBorderStyle}">
+                <StackPanel Spacing="8">
+                    <TextBlock
+                        x:Name="InfoHead"
+                        AutomationProperties.AutomationId="AboutInfoHead"
+                        Style="{StaticResource SectionHeadStyle}" />
+                    <Grid ColumnSpacing="16">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock x:Name="ClientVerKey" VerticalAlignment="Top" MinWidth="140" />
+                        <TextBlock
+                            x:Name="ClientVerValue"
+                            AutomationProperties.AutomationId="AboutClientVer"
+                            Grid.Column="1"
+                            IsTextSelectionEnabled="True"
+                            TextWrapping="Wrap" />
+                    </Grid>
+                    <Grid ColumnSpacing="16">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock x:Name="EngineCliKey" VerticalAlignment="Top" MinWidth="140" />
+                        <TextBlock
+                            x:Name="EngineCliValue"
+                            AutomationProperties.AutomationId="AboutEngineCli"
+                            Grid.Column="1"
+                            IsTextSelectionEnabled="True"
+                            TextWrapping="Wrap" />
+                    </Grid>
+                    <Grid ColumnSpacing="16">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock x:Name="EngineRootKey" VerticalAlignment="Top" MinWidth="140" />
+                        <TextBlock
+                            x:Name="EngineRootValue"
+                            AutomationProperties.AutomationId="AboutEngineRoot"
+                            Grid.Column="1"
+                            IsTextSelectionEnabled="True"
+                            TextWrapping="Wrap" />
+                    </Grid>
+                    <Grid ColumnSpacing="16">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock x:Name="RuntimeKey" VerticalAlignment="Top" MinWidth="140" />
+                        <TextBlock
+                            x:Name="RuntimeValue"
+                            AutomationProperties.AutomationId="AboutRuntime"
+                            Grid.Column="1"
+                            IsTextSelectionEnabled="True"
+                            TextWrapping="Wrap" />
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <!-- 开源五行（仓库/发布/问题反馈外链 + MIT/操作手册） -->
+            <Border Style="{StaticResource SectionBorderStyle}">
+                <StackPanel Spacing="8">
+                    <TextBlock x:Name="OpenHead" Style="{StaticResource SectionHeadStyle}" />
+                    <Grid ColumnSpacing="16">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock x:Name="RepoKey" VerticalAlignment="Center" MinWidth="140" />
+                        <HyperlinkButton
+                            x:Name="RepoLink"
+                            AutomationProperties.AutomationId="AboutRepoLink"
+                            Grid.Column="1"
+                            Click="OnRepoClick" />
+                    </Grid>
+                    <Grid ColumnSpacing="16">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock x:Name="ReleasesKey" VerticalAlignment="Center" MinWidth="140" />
+                        <HyperlinkButton
+                            x:Name="ReleasesLink"
+                            AutomationProperties.AutomationId="AboutReleasesLink"
+                            Grid.Column="1"
+                            Click="OnReleasesClick" />
+                    </Grid>
+                    <Grid ColumnSpacing="16">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock x:Name="IssuesKey" VerticalAlignment="Center" MinWidth="140" />
+                        <HyperlinkButton
+                            x:Name="IssuesLink"
+                            AutomationProperties.AutomationId="AboutIssuesLink"
+                            Grid.Column="1"
+                            Click="OnIssuesClick" />
+                    </Grid>
+                    <Grid ColumnSpacing="16">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock x:Name="LicenseKey" VerticalAlignment="Center" MinWidth="140" />
+                        <TextBlock x:Name="LicenseValue" Grid.Column="1" />
+                    </Grid>
+                    <Grid ColumnSpacing="16">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock x:Name="ManualKey" VerticalAlignment="Top" MinWidth="140" />
+                        <TextBlock
+                            x:Name="ManualValue"
+                            Grid.Column="1"
+                            TextWrapping="Wrap"
+                            IsTextSelectionEnabled="True" />
+                    </Grid>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+        </Grid>
+    </ScrollViewer>
+</views:PageBase>

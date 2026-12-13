@@ -1,5 +1,7 @@
-// 原生能力桥：Tauri 壳内走系统目录选择对话框；浏览器版退回路径粘贴提示
-// 检测依据 __TAURI_INTERNALS__（Tauri 2 对所有加载页面注入，含 http 远程页）
+// 原生能力桥：Tauri 壳内走系统目录选择对话框；浏览器版退回路径粘贴提示。
+// 检测依据 __TAURI_INTERNALS__（Tauri 2 对所有加载页面注入，含 http 远程页）。
+// （历史注：WinUI3 网页壳的三态桥接（__ENGINE_SHELL__ 探测/bridgeCall/onShellCommand/setTitle）已随
+//   全原生客户端（engine/gui-winui D-WN-1/D-WN-8）移除——原生壳内不再承载本页面，桥无消费者。）
 export const isTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
 
 // 返回 { native: false } —— 非桌面壳或对话框调用失败（调用方给粘贴提示）

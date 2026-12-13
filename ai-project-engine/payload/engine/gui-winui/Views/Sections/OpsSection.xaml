@@ -1,0 +1,78 @@
+<UserControl
+    x:Class="EngineGuiWinUI.OpsSection"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:EngineGuiWinUI"
+    IsTabStop="False">
+    <!-- 状态与操作（第二期，11-design-p2.md §4.5；OpsSection.vue:40-54 对应物）：doctor / check / off / sync 四钮，
+         报告就地展开。不可读时只有一行提示、没有按钮。请求在途时四个按钮一起禁用并显示转圈（Vue 没有进行中态，
+         D-WN-15.5 要求补上，V-6）。就地错误 = 按钮行下的红字（check 无激活项被拒等），与顶部消息条同文。 -->
+    <local:SectionBox x:Name="Box" Prefix="Ops">
+        <StackPanel Spacing="8">
+            <!-- 不可读：只显示这一行 -->
+            <TextBlock
+                x:Name="UnreadableText"
+                AutomationProperties.AutomationId="OpsUnreadableText"
+                Style="{StaticResource CriticalTextBlockStyle}"
+                TextWrapping="Wrap"
+                Margin="0,4,0,0"
+                Visibility="Collapsed" />
+
+            <!-- 正常：按钮行 + 进行中指示 -->
+            <StackPanel
+                x:Name="ActionsPanel"
+                Spacing="8"
+                Visibility="Collapsed">
+                <local:AutomationStackPanel
+                    x:Name="Actions"
+                    AutomationProperties.AutomationId="OpsActions"
+                    Orientation="Horizontal"
+                    Spacing="8"
+                    Margin="0,4,0,0">
+                    <Button
+                        x:Name="DoctorBtn"
+                        AutomationProperties.AutomationId="OpsDoctorBtn"
+                        Tag="doctor"
+                        Click="OnRunClick" />
+                    <Button
+                        x:Name="CheckBtn"
+                        AutomationProperties.AutomationId="OpsCheckBtn"
+                        Tag="check"
+                        Click="OnRunClick" />
+                    <!-- off：默认 Button + 危险色前景（对应 Vue 的 button.danger） -->
+                    <Button
+                        x:Name="OffBtn"
+                        AutomationProperties.AutomationId="OpsOffBtn"
+                        Tag="off"
+                        Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                        Click="OnRunClick" />
+                    <Button
+                        x:Name="SyncBtn"
+                        AutomationProperties.AutomationId="OpsSyncBtn"
+                        Tag="sync"
+                        Click="OnRunClick" />
+                    <ProgressRing
+                        x:Name="Busy"
+                        AutomationProperties.AutomationId="OpsBusy"
+                        Width="18"
+                        Height="18"
+                        MinWidth="0"
+                        MinHeight="0"
+                        IsActive="True"
+                        VerticalAlignment="Center"
+                        Visibility="Collapsed" />
+                </local:AutomationStackPanel>
+                <!-- 就地错误 -->
+                <TextBlock
+                    x:Name="ErrText"
+                    AutomationProperties.AutomationId="OpsErrText"
+                    Style="{StaticResource CriticalTextBlockStyle}"
+                    TextWrapping="Wrap"
+                    Visibility="Collapsed" />
+            </StackPanel>
+
+            <!-- 报告面板（IdPrefix 在代码侧赋 OpsReport）；没有报告时不在树上 -->
+            <local:ReportPanel x:Name="Report" />
+        </StackPanel>
+    </local:SectionBox>
+</UserControl>

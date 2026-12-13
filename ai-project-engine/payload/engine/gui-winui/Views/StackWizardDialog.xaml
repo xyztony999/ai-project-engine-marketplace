@@ -1,0 +1,173 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ContentDialog
+    x:Class="EngineGuiWinUI.StackWizardDialog"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:EngineGuiWinUI">
+    <!-- 新建技术栈向导（第五期，14-design-p5.md §4.3 / D-P5-5；StackWizardModal.vue 两步同构）：
+         ① 信息（栈名[校验]/显示名/分层[backend 默认勾]/环境变量[校验]）→ ② 预览确认（KvPanel 五行）→ 创建。
+         页脚自绘（内置按钮固定主左次右，README 对话框约定；不拦 Closing——ESC 即关，点遮罩不关）；
+         标题行右端自绘关闭钮（WinUI 默认模板没有 ✕ 字形元素，设计 §4.3 实证）。
+         创建成功：CreatedStackName/CreatedNotice 供宿主（StacksPage）接力消息并直达详情；失败内联可改可重试。
+         与 Vue 的一处出入（设计 §4.3 已登记）：Vue 预览步的右钮还是「下一步 →」（页脚条件 step<3 抄自三步
+         向导），原生按头注「两步」的本意——第 2 步右钮就是「确认创建」。 -->
+    <ContentDialog.Title>
+        <Grid MinWidth="400" ColumnSpacing="8">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBlock
+                x:Name="WizTitle"
+                AutomationProperties.AutomationId="StackWizTitle"
+                Style="{StaticResource SubtitleTextBlockStyle}"
+                TextWrapping="Wrap"
+                VerticalAlignment="Center" />
+            <Button
+                x:Name="CloseBtn"
+                AutomationProperties.AutomationId="StackWizCloseBtn"
+                Grid.Column="1"
+                Style="{StaticResource QuietButtonStyle}"
+                Padding="6,4"
+                Click="OnCloseClick"
+                VerticalAlignment="Center">
+                <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" Glyph="&#xE8BB;" FontSize="14" />
+            </Button>
+        </Grid>
+    </ContentDialog.Title>
+
+    <StackPanel x:Name="RootPanel" Spacing="12" MinWidth="440" MaxWidth="560">
+        <StackPanel.Resources>
+            <Style x:Key="WizStepOnBorder" TargetType="Border">
+                <Setter Property="Background" Value="{ThemeResource SubtleFillColorSecondaryBrush}" />
+                <Setter Property="BorderBrush" Value="{ThemeResource AccentFillColorDefaultBrush}" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="CornerRadius" Value="10" />
+                <Setter Property="Padding" Value="10,3" />
+            </Style>
+            <Style x:Key="WizStepOffBorder" TargetType="Border" BasedOn="{StaticResource WizStepOnBorder}">
+                <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
+                <Setter Property="Background" Value="Transparent" />
+            </Style>
+            <Style x:Key="WizStepOnText" TargetType="TextBlock" BasedOn="{StaticResource CaptionTextBlockStyle}">
+                <Setter Property="FontWeight" Value="SemiBold" />
+            </Style>
+            <Style x:Key="WizStepOffText" TargetType="TextBlock" BasedOn="{StaticResource CaptionTextBlockStyle}">
+                <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+            </Style>
+        </StackPanel.Resources>
+
+        <!-- 步骤指示：两枚胶囊 -->
+        <StackPanel Orientation="Horizontal" Spacing="10">
+            <Border x:Name="StepPill1" Style="{StaticResource WizStepOnBorder}">
+                <TextBlock x:Name="StepText1" AutomationProperties.AutomationId="StackWizStep1" Style="{StaticResource WizStepOnText}" />
+            </Border>
+            <Border x:Name="StepPill2" Style="{StaticResource WizStepOffBorder}">
+                <TextBlock x:Name="StepText2" AutomationProperties.AutomationId="StackWizStep2" Style="{StaticResource WizStepOffText}" />
+            </Border>
+        </StackPanel>
+
+        <!-- ① 信息 -->
+        <StackPanel x:Name="Step1Panel" Spacing="12">
+            <StackPanel Spacing="4">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <TextBlock x:Name="NameLabel" Style="{StaticResource BodyTextBlockStyle}" />
+                    <TextBlock x:Name="NameHint" Style="{StaticResource HintTextBlockStyle}" VerticalAlignment="Bottom" />
+                </StackPanel>
+                <TextBox
+                    x:Name="NameBox"
+                    AutomationProperties.AutomationId="StackWizNameBox"
+                    KeyDown="OnEnterKey"
+                    TextChanged="OnNameChanged" />
+                <TextBlock
+                    x:Name="NameErr"
+                    AutomationProperties.AutomationId="StackWizNameErr"
+                    Style="{StaticResource CriticalTextBlockStyle}"
+                    TextWrapping="Wrap"
+                    Visibility="Collapsed" />
+            </StackPanel>
+            <StackPanel Spacing="4">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <TextBlock x:Name="DisplayNameLabel" Style="{StaticResource BodyTextBlockStyle}" />
+                    <TextBlock x:Name="DisplayNameHint" Style="{StaticResource HintTextBlockStyle}" VerticalAlignment="Bottom" />
+                </StackPanel>
+                <TextBox
+                    x:Name="TitleBox"
+                    AutomationProperties.AutomationId="StackWizTitleBox"
+                    KeyDown="OnEnterKey"
+                    TextChanged="OnTitleChanged" />
+            </StackPanel>
+            <StackPanel Spacing="6">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <TextBlock x:Name="LayersLabel" Style="{StaticResource BodyTextBlockStyle}" />
+                    <TextBlock x:Name="LayersHint" Style="{StaticResource HintTextBlockStyle}" VerticalAlignment="Bottom" />
+                </StackPanel>
+                <CheckBox
+                    x:Name="LayerBackendCheck"
+                    AutomationProperties.AutomationId="StackWizLayerBackendCheck"
+                    Checked="OnLayerChanged"
+                    Unchecked="OnLayerChanged" />
+                <CheckBox
+                    x:Name="LayerFrontendCheck"
+                    AutomationProperties.AutomationId="StackWizLayerFrontendCheck"
+                    Margin="0,-2,0,0"
+                    Checked="OnLayerChanged"
+                    Unchecked="OnLayerChanged" />
+            </StackPanel>
+            <StackPanel Spacing="4">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <TextBlock x:Name="EnvLabel" Style="{StaticResource BodyTextBlockStyle}" />
+                    <TextBlock x:Name="EnvHint" Style="{StaticResource HintTextBlockStyle}" VerticalAlignment="Bottom" />
+                </StackPanel>
+                <TextBox
+                    x:Name="EnvBox"
+                    AutomationProperties.AutomationId="StackWizEnvBox"
+                    KeyDown="OnEnterKey"
+                    TextChanged="OnEnvChanged" />
+                <TextBlock
+                    x:Name="EnvErr"
+                    AutomationProperties.AutomationId="StackWizEnvErr"
+                    Style="{StaticResource CriticalTextBlockStyle}"
+                    TextWrapping="Wrap"
+                    Visibility="Collapsed" />
+            </StackPanel>
+        </StackPanel>
+
+        <!-- ② 预览确认（KvPanel 五行；键值文本按文本找，容器 Id StackWizPreview） -->
+        <StackPanel x:Name="Step2Panel" Spacing="10" Visibility="Collapsed">
+            <local:AutomationStackPanel AutomationProperties.AutomationId="StackWizPreview">
+                <local:KvPanel x:Name="Preview" />
+            </local:AutomationStackPanel>
+        </StackPanel>
+
+        <!-- 错误条（E-STK 系服务端短句，内联可改可重试；进行下一动作时收起） -->
+        <InfoBar
+            x:Name="ErrBar"
+            AutomationProperties.AutomationId="StackWizErrBar"
+            IsOpen="False"
+            IsClosable="False"
+            Severity="Error"
+            Visibility="Collapsed" />
+
+        <!-- 页脚：第 1 步只有「下一步 →」；第 2 步左「← 上一步」右「确认创建」（两步本意，设计 §4.3） -->
+        <Grid ColumnSpacing="8" Margin="0,4,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <Button
+                x:Name="PrevBtn"
+                AutomationProperties.AutomationId="StackWizPrevBtn"
+                Grid.Column="0"
+                Click="OnPrevClick"
+                Visibility="Collapsed" />
+            <Button
+                x:Name="NextBtn"
+                AutomationProperties.AutomationId="StackWizNextBtn"
+                Grid.Column="2"
+                Style="{ThemeResource AccentButtonStyle}"
+                Click="OnNextClick" />
+        </Grid>
+    </StackPanel>
+</ContentDialog>

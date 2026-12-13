@@ -1,0 +1,227 @@
+<?xml version="1.0" encoding="utf-8"?>
+<views:PageBase
+    x:Class="EngineGuiWinUI.SettingsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:views="using:EngineGuiWinUI">
+    <!-- 设置页（D-WN-6.4，四节与 SettingsView.vue 一一对应）：引擎位置（输入框+选目录+保存+恢复自动探测
+         +当前生效/来源/版本显示）；样式风格（深/浅两张选项卡，带主题色样，即时生效+落库）；语言
+         （跟随系统/中文/English 三张选项卡，即时生效）；新建项目默认位置（输入框+保存/恢复默认+平台默认显示）。
+         全部 PUT /api/settings 逐键提交（服务端保留式写入语义一致）。
+         2026-12-11 整改：区块铺满窗口宽度（不再限宽 860 居中）；选项卡必须带文字与色样——此前两个主题钮
+         只切样式不赋内容，渲染成两个空壳。布局规则同列表页：根 ScrollViewer 关横向滚动。 -->
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- 保存结果消息条（Vue setMsg 对应物：成功 4s 收起；错误手动关闭）。放在滚动区之外的独立行：
+             已关闭的 InfoBar 高度为零，放进 StackPanel 仍会被 Spacing 计入缝隙。 -->
+        <InfoBar
+            x:Name="MsgBar"
+            Grid.Row="0"
+            Margin="24,10,24,0"
+            IsOpen="False"
+            IsClosable="True"
+            Severity="Success" />
+
+    <ScrollViewer
+        Grid.Row="1"
+        HorizontalScrollMode="Disabled"
+        HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Spacing="14" Padding="24,14,24,24">
+
+            <!-- 第一节：引擎位置 -->
+            <Border Style="{StaticResource SectionBorderStyle}">
+                <StackPanel Spacing="10">
+                    <TextBlock
+                        x:Name="EngineHead"
+                        AutomationProperties.AutomationId="SettingsEngineHead"
+                        Style="{StaticResource SectionHeadStyle}" />
+                    <TextBlock x:Name="EngineHint" Style="{StaticResource HintTextBlockStyle}" />
+                    <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" MaxWidth="760" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBox
+                            x:Name="RootBox"
+                            AutomationProperties.AutomationId="SettingsEngineBox"
+                            PlaceholderText=""
+                            TextChanged="OnEngineInputChanged" />
+                        <Button
+                            x:Name="PickBtn"
+                            AutomationProperties.AutomationId="SettingsPickBtn"
+                            Grid.Column="1"
+                            Click="OnPickFolder"
+                            VerticalAlignment="Stretch">
+                            <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}" Glyph="&#xE8B7;" FontSize="16" />
+                        </Button>
+                    </Grid>
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button
+                            x:Name="SaveEngineBtn"
+                            AutomationProperties.AutomationId="SettingsSaveEngineBtn"
+                            Click="OnSaveEngine"
+                            Style="{ThemeResource AccentButtonStyle}" />
+                        <Button
+                            x:Name="RestoreAutoBtn"
+                            AutomationProperties.AutomationId="SettingsRestoreAutoBtn"
+                            Click="OnRestoreAuto" />
+                    </StackPanel>
+                    <TextBlock
+                        x:Name="UnsavedHint"
+                        Style="{StaticResource HintTextBlockStyle}"
+                        Visibility="Collapsed" />
+                    <!-- 校验失败条：默认折叠（见 PageBase.WireInfoBar），出错时展开 -->
+                    <InfoBar
+                        x:Name="VerifyBar"
+                        IsOpen="False"
+                        IsClosable="True"
+                        Severity="Error"
+                        Visibility="Collapsed" />
+                    <StackPanel Spacing="2">
+                        <TextBlock
+                            x:Name="CurrentEffectiveText"
+                            AutomationProperties.AutomationId="SettingsCurrentEffective"
+                            IsTextSelectionEnabled="True"
+                            TextWrapping="Wrap" />
+                        <TextBlock
+                            x:Name="SourceText"
+                            AutomationProperties.AutomationId="SettingsSource"
+                            Style="{StaticResource HintTextBlockStyle}" />
+                        <TextBlock
+                            x:Name="EngineErrorText"
+                            Style="{StaticResource CaptionTextBlockStyle}"
+                            Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                            TextWrapping="Wrap"
+                            Visibility="Collapsed" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- 第二节：样式风格（深/浅选项卡：色样 + 名称；选中=强调色描边）。
+                 色样是两个主题的示意色（与 Vue .theme-swatch 同值），属品牌示意、非界面色板。 -->
+            <Border Style="{StaticResource SectionBorderStyle}">
+                <StackPanel Spacing="10">
+                    <TextBlock
+                        x:Name="StyleHead"
+                        AutomationProperties.AutomationId="SettingsStyleHead"
+                        Style="{StaticResource SectionHeadStyle}" />
+                    <TextBlock x:Name="StyleHint" Style="{StaticResource HintTextBlockStyle}" />
+                    <StackPanel x:Name="ThemeChoices" Orientation="Horizontal" Spacing="10">
+                        <Button
+                            x:Name="ThemeDarkBtn"
+                            AutomationProperties.AutomationId="SettingsThemeDarkBtn"
+                            Style="{StaticResource ChoiceCardButtonStyle}"
+                            Click="OnThemeDark">
+                            <StackPanel Orientation="Horizontal" Spacing="9">
+                                <Border
+                                    Width="28" Height="18"
+                                    CornerRadius="4"
+                                    BorderThickness="1"
+                                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}">
+                                    <Border.Background>
+                                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                            <GradientStop Color="#0f1419" Offset="0.5" />
+                                            <GradientStop Color="#1a2129" Offset="0.5" />
+                                        </LinearGradientBrush>
+                                    </Border.Background>
+                                </Border>
+                                <TextBlock x:Name="ThemeDarkLabel" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                        <Button
+                            x:Name="ThemeLightBtn"
+                            AutomationProperties.AutomationId="SettingsThemeLightBtn"
+                            Style="{StaticResource ChoiceCardButtonStyle}"
+                            Click="OnThemeLight">
+                            <StackPanel Orientation="Horizontal" Spacing="9">
+                                <Border
+                                    Width="28" Height="18"
+                                    CornerRadius="4"
+                                    BorderThickness="1"
+                                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}">
+                                    <Border.Background>
+                                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                            <GradientStop Color="#ffffff" Offset="0.5" />
+                                            <GradientStop Color="#eaeff5" Offset="0.5" />
+                                        </LinearGradientBrush>
+                                    </Border.Background>
+                                </Border>
+                                <TextBlock x:Name="ThemeLightLabel" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- 第三节：语言（三张选项卡；切换即时生效——页面重建粒度） -->
+            <Border Style="{StaticResource SectionBorderStyle}">
+                <StackPanel Spacing="10">
+                    <TextBlock
+                        x:Name="LangHead"
+                        AutomationProperties.AutomationId="SettingsLangHead"
+                        Style="{StaticResource SectionHeadStyle}" />
+                    <TextBlock x:Name="LangHint" Style="{StaticResource HintTextBlockStyle}" />
+                    <StackPanel x:Name="LangChoices" Orientation="Horizontal" Spacing="10">
+                        <Button
+                            x:Name="LangAutoBtn"
+                            AutomationProperties.AutomationId="SettingsLangAutoBtn"
+                            Style="{StaticResource ChoiceCardButtonStyle}"
+                            Click="OnLangAuto" />
+                        <Button
+                            x:Name="LangZhBtn"
+                            AutomationProperties.AutomationId="SettingsLangZhBtn"
+                            Style="{StaticResource ChoiceCardButtonStyle}"
+                            Click="OnLangZh" />
+                        <Button
+                            x:Name="LangEnBtn"
+                            AutomationProperties.AutomationId="SettingsLangEnBtn"
+                            Style="{StaticResource ChoiceCardButtonStyle}"
+                            Click="OnLangEn" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- 第四节：新建项目默认位置 -->
+            <Border Style="{StaticResource SectionBorderStyle}">
+                <StackPanel Spacing="10">
+                    <TextBlock
+                        x:Name="ParentHead"
+                        AutomationProperties.AutomationId="SettingsParentHead"
+                        Style="{StaticResource SectionHeadStyle}" />
+                    <TextBlock x:Name="ParentHint" Style="{StaticResource HintTextBlockStyle}" />
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" MaxWidth="760" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBox
+                            x:Name="ParentBox"
+                            AutomationProperties.AutomationId="SettingsParentBox"
+                            TextChanged="OnParentInputChanged" />
+                    </Grid>
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button
+                            x:Name="SaveParentBtn"
+                            AutomationProperties.AutomationId="SettingsSaveParentBtn"
+                            Click="OnSaveParent"
+                            Style="{ThemeResource AccentButtonStyle}" />
+                        <Button
+                            x:Name="ParentResetBtn"
+                            AutomationProperties.AutomationId="SettingsParentResetBtn"
+                            Click="OnResetParent" />
+                    </StackPanel>
+                    <TextBlock
+                        x:Name="ParentEffectiveText"
+                        AutomationProperties.AutomationId="SettingsParentEffective"
+                        Style="{StaticResource HintTextBlockStyle}"
+                        IsTextSelectionEnabled="True" />
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+    </Grid>
+</views:PageBase>
