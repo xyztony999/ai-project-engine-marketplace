@@ -10,7 +10,9 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { copyTree } = require('./copy-tree.js');
 
-// references 精简资产范围：命令/技能/规则/代理 + 引擎手册与 cli（不带 gui/design 维护者内容）
+// references 精简资产：命令/技能/规则/代理 + 引擎手册与 cli，外加 cli 运行时要加载的 gui/lib。
+// doccenter 相对 cli/lib 加载 domains/docs/doccenter/md/registry；stack scaffold 加载 stack-scaffold。
+// GUI 前端、server 与 design 维护文档不进这个包。
 const COPY_MAP = [
   ['commands', 'references/commands'],
   ['skills', 'references/skills'],
@@ -22,6 +24,8 @@ const ENGINE_COPY = [
   'engine/01-pipeline-definition.md', 'engine/02-profile-spec.md', 'engine/03-extension-guide.md',
   'engine/04-asset-migration.md', 'engine/05-workflow-adapter.md', 'engine/README.md', 'engine/INDEX.md',
   'engine/workflows/', 'engine/cli/',
+  'engine/gui/lib/domains.js', 'engine/gui/lib/docs.js', 'engine/gui/lib/doccenter.js',
+  'engine/gui/lib/md.js', 'engine/gui/lib/registry.js', 'engine/gui/lib/stack-scaffold.js',
 ];
 
 const SKILL_BODY = `# AI Project Engine（DSH 技能形态）

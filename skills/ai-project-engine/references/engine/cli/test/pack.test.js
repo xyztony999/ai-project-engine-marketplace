@@ -132,6 +132,12 @@ test('market（P4 统一市场）：一个插件目录挂三份清单共享 payl
   write(path.join(dir, 'engine/brand/logo.svg'), '<svg viewBox="0 0 64 64"/>');
   write(path.join(dir, 'engine/brand/logo-256.png'), Buffer.from([0x89, 0x50, 0x4e, 0x47]));
   write(path.join(dir, 'engine/cli/bin/engine-cli.js'), '#!/usr/bin/env node\n');
+  // cli 的 doccenter/stack 用相对路径加载这些文件；精简技能包必须带上，否则命令缺模块
+  const guiRuntime = [
+    'engine/gui/lib/domains.js', 'engine/gui/lib/docs.js', 'engine/gui/lib/doccenter.js',
+    'engine/gui/lib/md.js', 'engine/gui/lib/registry.js', 'engine/gui/lib/stack-scaffold.js',
+  ];
+  for (const rel of guiRuntime) write(path.join(dir, rel), "'use strict';\nmodule.exports = {};\n");
 
   const outRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'engine-mkt-'));
   const report = packAll(dir, outRoot, ['market']);
@@ -195,6 +201,9 @@ test('market（P4 统一市场）：一个插件目录挂三份清单共享 payl
   nodeAssert.ok(existsUnder(market, path.join('skills', name, 'references', 'skills', 'design', 'SKILL.md')));
   nodeAssert.ok(existsUnder(market, path.join('skills', name, 'references', 'rules', 'engine-rules.md')));
   nodeAssert.ok(existsUnder(market, path.join('skills', name, 'references', 'engine', 'cli', 'bin', 'engine-cli.js')));
+  for (const rel of guiRuntime) {
+    nodeAssert.ok(existsUnder(market, path.join('skills', name, 'references', rel)), `DSH 技能缺少 CLI 运行时依赖：${rel}`);
+  }
 
   // DSH provider 插件（dsh plugin add <git> 路径）：package.json(dsh.bundle.patch) + cordis.patch.yml + provider 入口
   const pkg = JSON.parse(fs.readFileSync(path.join(market, 'package.json'), 'utf8'));
