@@ -59,7 +59,7 @@ pipeline:
     title: "技能编排增强（agent 动态化 + 工作流双轨 + 步骤治理）"
     path: "engine/design/skill-orchestration/00-requirement-clarification.md"
     status: complete
-    note: "四决策（SO-01~04）+ 实施完成（2026-11-04，引擎 0.5.0）：design 技能拆分（SKILL.md 2432→209 行 + d1~d4 分册）+ 悬空引用清零（check.sh→内联机械自检表 M1~M5 / prd-to-api-design / api-designs 槽位化）+ G1 编号统一（engine-rules G1-01~11 唯一源，design 侧 S 系列）+ 执行注册表（01 §6 三层覆盖，profile execution: 节）+ 插件 agents 声明（pipeline agent → subagent_type）+ ZCode 工作流双轨（05 手册 + workflows/pipeline.dwf.ts 与 design.dwf.ts 双模板，/pipeline 与 /design 双轨入口，/validate 不设工作流轨，codex 降级）"
+    note: "四决策（SO-01~04）+ 实施完成（2026-11-04，引擎 0.5.0）：design 技能拆分（SKILL.md 2432→209 行 + d1~d4 分册）+ 悬空引用清零（check.sh→内联机械自检表 M1~M5 / prd-to-api-design / api-designs 槽位化）+ G1 编号统一（engine-rules G1-01~11 唯一源，design 侧 S 系列）+ 执行注册表（01 §6 三层覆盖，profile execution: 节）+ 插件 agents 声明（pipeline agent → subagent_type）+ ZCode 工作流双轨（05 手册 + workflows/pipeline.dwf.ts 与 design.dwf.ts 双模板，/pipeline 与 /design 双轨入口，/validate 不设工作流轨，codex 降级）。2026-12-15 增加可直接运行的通用脚本 workflows/pipeline-generic.dwf.ts（槽位运行时从项目仓解析，执行注册表为引擎默认时免实例化），随 1.1.4 发布"
 
   - id: doccenter-sync
     title: "doc-center 数据同步（设计变更 → 领域视图刷新）"

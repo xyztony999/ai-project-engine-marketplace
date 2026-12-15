@@ -1,7 +1,7 @@
 # 05 — 执行方式适配（工作流与多代理）
 
 > 引擎流水线有三种执行方式：会话编排、多代理、工作流。哪个能用取决于客户端的能力，本手册规定怎么探测、怎么选、每种方式怎么落地。执行注册表（{engine.doc.pipeline-definition} §6）中 `mode: workflow` / `mode: subagent` 的阶段按本手册执行。
-> 脚本模板都在 `{engine.root}/engine/workflows/`：ZCode 用 `pipeline.dwf.ts`（端到端）与 `design.dwf.ts`（设计单跑）；DSH 用 `dsh-design.js`（设计四阶段）与 `dsh-code.js`（后端与前端并行）。
+> 脚本模板都在 `{engine.root}/engine/workflows/`：ZCode 用 `pipeline-generic.dwf.ts`（端到端，通用、免实例化）、`pipeline.dwf.ts`（端到端参考模板）与 `design.dwf.ts`（设计单跑）；DSH 用 `dsh-design.js`（设计四阶段）与 `dsh-code.js`（后端与前端并行）。
 
 ## 1. 能力探测（只在主会话执行）
 
@@ -69,12 +69,21 @@ DSH 默认推荐多代理：它的工作流不能跑命令、不能暂停等用�
 
 ## 4. 脚本构建规则（ZCode）
 
-按入口选模板——/pipeline 用 `engine/workflows/pipeline.dwf.ts`，/design 用 `engine/workflows/design.dwf.ts`——并按以下顺序实例化：
+执行注册表解析为引擎默认时，直接用通用工作流 `engine/workflows/pipeline-generic.dwf.ts`（见 §4.1，不用手工实例化）；入口计划若临时改过某阶段的 mode / asset / model，或项目需要本节之外的编排，再按参考模板手工实例化——/pipeline 用 `engine/workflows/pipeline.dwf.ts`，/design 用 `engine/workflows/design.dwf.ts`——顺序如下：
 
 1. **注册表 persona 注入**：解析执行注册表后，将各阶段 asset（SKILL.md 分册 / agent 文件）正文作为子代理 system/persona；`mode: session` 的阶段不进工作流（留主会话执行）
 2. **槽位替换**：模板中的 {ws.*}/{stack.*}/{conv.*} 等槽位按激活 profile 解析为实际路径
 3. **args 声明**：`module`（必填）与 `requirement`（D0 澄清摘要）作为脚本参数
 4. **编译验证**：固定逻辑（files/world 部分）可先经 `EvalWorkflowSnippet` 验证；完整脚本提交 `CreateWorkflow`，诊断时**编辑草稿文件后以 path 重交**，不整段重贴
+
+### 4.1 通用工作流（免实例化，ZCode）
+
+`engine/workflows/pipeline-generic.dwf.ts` 是可直接运行的完整脚本：文件头带 `zcode-workflow` 元数据块与参数声明，槽位不在脚本里写死，运行时由内嵌的解析器从项目仓解析。
+
+- **参数**：`repo`（项目仓根绝对路径，必填）、`module`（必填）、`requirement`（D0 澄清摘要，冷启动必填）、`d0Report`（可选）、`scope`（`full` 默认 / `design-only` 到 Gate 1 止）、`warnPolicy`（`continue` 默认 / `pause`）、`engineRoot`（可选）
+- **槽位解析**：读项目仓 `.claude/settings.json` 的 `ACTIVE_PROFILE` / `ACTIVE_STACKS`（为空时回退业务 profile 的 `depends`），用引擎自带的 manifest 读取器读各 `profile.yaml`：`workspace.*` / `knowledge.*` / `assets.*` 相对业务 profile 根，栈资产项目仓优先、缺失回退引擎随发栈，代码根按栈的 `requires_env` 与 settings 的 env 值解析；引擎根按 manifest 的 `engine.version` 取插件缓存里版本最高的一份，或用 `APE_ENGINE_ROOT` / `engineRoot` 指定。项目仓未激活 profile 时脚本报错退出，不启动任何阶段
+- **与参考模板的差别**：persona 不注入技能全文，而是给「槽位已解析的绑定块 + 方法论文件绝对路径 + 纪律」，由子代理自行读取；栈的 `build.command` 是任意 shell 命令串，由固定的执行器先切到仓根再执行（会话工作区不必是项目仓）；没有后端栈或前端栈时跳过对应分支，两栈都没有或 `scope=design-only` 时在 Gate 1 后结束
+- **运行方式**：`CreateWorkflow` 以 `path` 直接提交，或复制到 `~/.zcode/workflows/`（全局）/ 项目 `.zcode/workflows/` 后用 `saved: { name }` 按名运行；入口的执行方式选择、计划确认与 WARN 策略仍在主会话做，结果经参数传入
 
 ## 5. Gate 语义映射（ZCode）
 

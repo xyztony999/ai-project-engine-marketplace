@@ -83,11 +83,12 @@ DSH 的工作流不能跑命令、不能暂停等你决定，所以分两段提�
 
 ## 模板
 
-工作流脚本都由参考模板实例化，放在引擎仓的 `engine/workflows/`：
+工作流脚本放在引擎仓的 `engine/workflows/`。`pipeline-generic.dwf.ts` 是可直接运行的通用脚本（槽位运行时从项目仓解析，不用实例化）；其余是参考模板，按 05-workflow-adapter §4 实例化：
 
 | 模板 | 客户端 | 用途 |
 |------|--------|------|
-| `pipeline.dwf.ts` | ZCode | 端到端 |
+| `pipeline-generic.dwf.ts` | ZCode | 端到端，通用、免实例化：参数 `repo` / `module` / `requirement` 等，复制到 `~/.zcode/workflows/` 后按名运行 |
+| `pipeline.dwf.ts` | ZCode | 端到端（参考模板） |
 | `design.dwf.ts` | ZCode | 设计单跑 |
 | `dsh-design.js` | DSH | 设计四阶段 |
 | `dsh-code.js` | DSH | 后端与前端并行 |

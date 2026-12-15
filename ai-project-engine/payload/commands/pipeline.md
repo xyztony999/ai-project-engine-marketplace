@@ -26,7 +26,7 @@ description: 启动端到端流水线，从需求到代码的全流程自动化�
 ## B. 执行
 
 - **工作流模式**：
-  - ZCode：主会话先加载 dynamic-workflows 技能，按 `engine/workflows/pipeline.dwf.ts` 模板实例化脚本并启动
+  - ZCode：主会话先加载 dynamic-workflows 技能；执行注册表为引擎默认时直接运行通用脚本 `engine/workflows/pipeline-generic.dwf.ts`（参数 `repo` / `module` / `requirement` 等，槽位运行时解析，见 {engine.doc.workflow-adapter} §4.1），入口计划改过阶段的 mode / asset / model 时再按 `engine/workflows/pipeline.dwf.ts` 模板实例化
   - DSH：按 `engine/workflows/dsh-design.js` 与 `engine/workflows/dsh-code.js` 分两段提交，Gate 1、编译与测试、Gate 2 在两段之间和之后由主会话执行
 - **多代理模式**：主会话自己编排，按 {engine.doc.workflow-adapter} §10 每个阶段组派一个子代理；门控与命令检查留在主会话
 - **会话编排模式**：把「启动模式 + 确认后的阶段计划 + WARN 策略 + 需求澄清摘要」交给 pipeline agent——插件模式下用 Agent 工具委派（subagent_type `ai-project-engine:pipeline`）；没有 Agent 工具的环境读取 `.claude/agents/pipeline.md`，在当前会话执行同一职责
