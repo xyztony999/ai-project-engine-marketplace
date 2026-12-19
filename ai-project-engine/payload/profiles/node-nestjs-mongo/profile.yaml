@@ -1,0 +1,36 @@
+# 技术栈 Profile：Node/NestJS + MongoDB 栈
+# 契约：engine/02-profile-spec.md §2.3
+apiVersion: 1
+profile:
+  name: node-nestjs-mongo
+  type: techstack
+  title: Node/TS/NestJS 单服务栈（NestJS 10 / TypeScript 5 / Mongoose 8 / MongoDB / 进程内事件）
+  depends: []
+
+stack:
+  layers: [backend]
+  requires_env: [BACKEND_ROOT]        # 激活时校验（缺失 → E-07 WARN）
+  build:
+    command: "npm run build"          # tsc -p tsconfig.build.json 编译验证（单服务，无模块切分）
+    module_pattern: "{service}"       # 单体 NestJS 应用：{service} 即工程根
+  codegen:
+    orchestrator_agent: agents/orchestrator.md
+    specs: skills/node-specs/SKILL.md
+    api_spec: skills/node-specs/20-api-conventions.md   # design skill D3 引用 {stack.api_spec}
+  scaffold:
+    agents: [agents/init.md]
+    params:                              # {profile} 占位 = 激活的业务 profile 名（DV-3）
+      app_name: "{profile}-core"
+      npm_scope: "@{profile}"
+      service_dir: "server"              # 相对业务仓根的后端工程目录
+  validation:
+    rules: [rules/node-rules.md]
+
+assets:
+  agents:
+    - agents/orchestrator.md
+    - agents/init.md
+  skills:
+    - skills/node-specs
+  rules:
+    - rules/node-rules.md

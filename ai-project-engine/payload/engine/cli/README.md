@@ -187,7 +187,7 @@ engine-manifest.json `brand.png_url`。Cursor 用随插件分发的 `logo.svg` �
 
 改版本号（三处同步：`engine-manifest.json` / `engine/cli/package.json` / `engine/gui/package.json`）→ 提交 → 推送 `v<版本>` tag。
 CI `publish-marketplace` 校验 tag 与 manifest 一致 → `node --test` → `pack --target market` → 用 deploy key（secret `MARKETPLACE_DEPLOY_KEY`）
-整体覆盖推送到市场仓并打同名 tag。也可在 Actions 页手动触发（不校验 tag）。注意 `v*` tag 同时触发 `desktop-client` 正式 Release。
+整体覆盖推送到市场仓并打同名 tag。也可在 Actions 页手动触发（不校验 tag）。注意 `v*` tag 同时触发 `build-winui` 正式 Release（WinUI 客户端 zip + 安装包）。
 
 ### 接入与更新
 

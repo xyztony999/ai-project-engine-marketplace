@@ -62,7 +62,7 @@ if (!d3) return { ok: false, stoppedAt: 'D3', note: 'API 设计未完成，D4 �
 
 const d4 = await agent(
   HEAD + after(d3) + '按 {engine.root}/skills/design/d4-interaction.md 执行 D4 交互设计：读取 API 文档推断页面结构，输出 PageSpec 到 {ws.interaction}/。' +
-    '用户可见文案遵守 ER-04。' + COMMON,
+    '文案与指引/警告按人话写（ER-04），文档与示例不写敏感信息（ER-05）。' + COMMON,
   { label: '设计-交互', schema: STAGE },
 )
 

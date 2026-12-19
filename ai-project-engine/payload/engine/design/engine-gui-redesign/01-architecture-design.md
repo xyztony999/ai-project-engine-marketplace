@@ -7,6 +7,8 @@
 | 输入 | [00-requirement-clarification.md](00-requirement-clarification.md)（FR-R1~R5、决策 D-1/D-2/D-2a~c） |
 | 形态说明 | 本模块为单机工具（单用户类型、无角色分化），按引擎自研设计惯例（kb-bootstrap 先例）以"功能结构 + 机制设计"承载 D1，不套用业务系统的 BA/AA/FL 三文档重型结构 |
 
+> 📎 全文级参考实现声明（node-cli / electron-vue3 等栈实名）：本文为历史设计文档，正文出现的项目名与栈名均为当时真实排查记录的实名引用（非示例），按 C-09 文件级声明约定放行。
+
 ## 1. 总体结构：两级导航 + 全局设置
 
 ```

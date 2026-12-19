@@ -50,6 +50,14 @@
 
 先走[第 6 章](06-stacks.md)按项目本体创建/纳管一个栈，再回来 `use --stacks`。
 
+### 5) 已有项目的文档检查
+
+- 涉及发版（Release / tag / 自动部署）的项目：补齐 `RELEASING.md`（DR-01）
+- 开源项目：核对 `LICENSE`、`CONTRIBUTING.md`、README 顶部开源 badge（DR-02）
+- 功能与用法变化：同一交付内更新 README 等文档（DR-03）；设计架构变更后刷新领域视图（DR-04）
+- 敏感信息：代码/文档/测试里不能有服务器地址端口、账号密码、token、wrangler 配置等（ER-05）
+- 文案：所有指引、提示、警告用人话写，不加 AI 味（ER-04）
+
 ## 接入后的日常
 
 - 所有设计产物自动落 `profiles/<项目>/workspace/`（架构/PRD/API/交互/报告），状态进 `INDEX.md`

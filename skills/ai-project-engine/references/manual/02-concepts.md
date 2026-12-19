@@ -53,3 +53,15 @@ D0 需求澄清 → D1 架构 → D2 PRD → D3 API → D4 交互 → [Gate 1]
 工作台的领域视图/功能视图读项目仓 `profiles/<项目>/doc-center.json`。引擎生成器只在该文件**缺失**时
 自动合成；`/design` 变更领域架构后会运行 `engine-cli doccenter` 刷新它（手工编辑过的文件会提示并等
 `--force`）。细节见 [03 命令手册](03-commands.md)的 doccenter 节。
+
+## 7. 项目文档、发布与安全铁律（DR-01~DR-04 + ER-04/ER-05）
+
+引擎规则第五节与两条项目铁律，适用于所有接入项目（含引擎仓自己）：
+
+- **RELEASING.md（DR-01）**：涉及发版的项目都要有一份发版规则（仓库根或 `docs/RELEASING.md`）——
+  哪些改动才发版、版本号规则、发版前检查、打 tag / 部署步骤、验证与回滚
+- **开源发布前检查（DR-02）**：开源项目发版前必须有 `LICENSE`、`CONTRIBUTING.md`，README 顶部有开源 badge（License；有 CI / Release 的补对应徽章）
+- **功能调整同步文档（DR-03）**：改了用户可见功能、命令、参数、页面、接口或部署方式，同一交付里把 README 和对应文档一起更新
+- **设计变更同步领域视图（DR-04）**：/design 阶段改了领域划分、DDD 归类、聚合根/领域对象或库表映射后，运行 `engine-cli doccenter` 刷新 `doc-center.json`
+- **人话文案（ER-04）**：所有指引、提示、警告与用户可见文案都用人话写，说清结果与下一步；禁 emoji/感叹号堆砌、空洞夸赞、系统腔/翻译腔
+- **敏感信息零明文、零入库（ER-05）**：服务器地址/端口、账号密码、token/密钥、Cloudflare wrangler 配置等不得写进代码/文档/测试，也不得进 git 或推送远端；只放本地 git-ignored 配置或环境变量 / Secrets

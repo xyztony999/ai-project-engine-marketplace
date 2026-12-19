@@ -19,7 +19,7 @@ description: 仅执行设计阶段（D0-D4 + Gate 1，工作流 / 多代理 / �
    - **会话编排模式**：在主会话按 design skill 逐步执行
 6. 执行 Gate 1 门控检查（validation skill；编号源 engine-rules.md G1-01~G1-11）。ZCode 工作流模式里由脚本内的门控阶段完成并暂停等你确认；其余方式在主会话执行，把判定告诉用户
 7. 输出设计文档到激活工作区（{ws.architecture}/{ws.prd}/{ws.api}/{ws.interaction}）
-8. 更新状态索引 {ws.index}
+8. 更新状态索引 {ws.index}；领域划分/领域模型有变更时运行 `node {engine.cli} doccenter` 刷新 doc-center.json（engine-rules DR-04）
 
 回退规则：工作流模式运行中用户叫停或环境失效 → 转多代理模式或会话编排，从 `{ws.index}` 断点继续，不重复已完成阶段。
 

@@ -15,9 +15,12 @@
 
 ## 2. 发版流程
 
+完整发版检查清单、失败恢复以仓库根 [RELEASING.md](../../RELEASING.md) 为准；速览：
+
 ```
 改代码 → 测试全绿（engine/cli: node --test；engine/gui: npm test）
 → 三处版本同步 bump（engine-manifest.json / engine/cli/package.json / engine/gui/package.json）
+→ 有功能/用法变化时同步 README
 → 提交推送 main
 → 打 tag：git tag v<版本> && git push origin v<版本>
 ```
@@ -27,7 +30,7 @@
 | 工作流 | 做什么 |
 |--------|--------|
 | `publish-marketplace` | 校验 tag=manifest 版本 → 测试 → `pack --target market` → deploy key 推送市场仓 + 同名 tag |
-| `desktop-client` | GUI 测试 → Tauri 构建 → `client-latest` 滚动更新 + 正式 Release |
+| `build-winui` | 构建 WinUI3 原生客户端（便携 zip + Inno Setup 安装包）→ 正式 Release；main 推送时滚动刷新 `client-latest` |
 
 注意：tag 与 manifest 版本不一致会被 CI 拒绝；发布后各端**刷新市场→更新→重启会话**才生效。
 
@@ -83,3 +86,14 @@ www-dist 为构建产物，其中 fetch 均为同源本机 API 封装（服务�
 
 - 版本号三处同步（有测试守着）；`apiVersion: 1` 为 profile 契约主版本
 - 插件模式下项目仓不携带引擎拷贝；复制模式（无插件环境）项目仓含 engine/ 树，`{engine.*}` 槽位语义一致
+
+## 7. 项目文档与发布纪律（engine-rules DR-01~DR-04）
+
+接入引擎的项目仓（含本仓）统一遵守 `.claude/rules/engine-rules.md` 第五节：
+
+- **DR-01** 涉及发版的项目要有 `RELEASING.md`（仓库根或 `docs/`），发版按它执行；发版机制变了同步改它
+- **DR-02** 开源项目发布前核对 `LICENSE`、`CONTRIBUTING.md`、README 开源 badge
+- **DR-03** 功能调整在同一交付内同步更新 README 等文档
+- **DR-04** 设计阶段架构变更后运行 `engine-cli doccenter` 刷新领域视图（doc-center.json）
+- **ER-04（人话文案，项目铁律）** 所有指引、提示、警告与用户可见文案用人话写；禁 emoji/感叹号堆砌、空洞夸赞、系统腔/翻译腔
+- **ER-05（敏感信息零明文，项目铁律）** 服务器地址端口、账号密码、token/密钥、Cloudflare wrangler 配置等不得写进代码/文档/测试，不得进 git 或推送远端；误提交要清历史并轮换凭据

@@ -79,10 +79,11 @@ note: 自由文本，记录版本号/差异说明，长度建议 ≤120 字
 | 时机 | 写入 |
 |------|------|
 | D0-D4 每阶段产物归档后 | 对应 stage → complete（+note 记版本） |
-| D1/D2 变更领域划分或领域模型后 | `engine-cli doccenter` 再生成 profiles/<激活>/doc-center.json（GUI 领域视图数据源） |
+| D1/D2 变更领域划分或领域模型后 | `engine-cli doccenter` 再生成 profiles/<激活>/doc-center.json（GUI 领域视图数据源；engine-rules DR-04） |
 | Gate 1 判定后 | gates.gate1 → pass/fail |
 | B1-B7 / F1-F4 完成后 | backend/frontend → complete/partial |
 | Gate 2 判定后 | validation + gates.gate2 |
+| 功能/用法/部署方式变更后 | 同步更新 README 等项目文档（engine-rules DR-03） |
 | 增量模式命中旧模块 | 不新建条目，note 追加增量说明 |
 
 ## 6. 执行注册表（阶段 → 执行方式映射）
@@ -149,6 +150,8 @@ execution:
 
 文档与代码不一致时，以文档为期望行为；文档本身有错就先改文档再改代码，两件事都在本次修复内完成。
 
+影响用户可见能力、命令/参数、配置项或部署方式的变更，在同一交付内同步更新 README 等项目文档（engine-rules DR-03）；改了领域划分或库表映射的按上表同步领域视图（engine-rules DR-04）。
+
 ### 7.4 轻量验证
 
 /fix 不调用 validation skill 的全量 Gate 2，只做四项：
@@ -165,5 +168,6 @@ execution:
 | 时机 | 写入 |
 |------|------|
 | 修复完成且轻量验证通过 | 受影响 stage 的 note 追加修复记录（status 不回退）；validation 与 gates 不改 |
-| 修复改了领域划分或库表映射 | `engine-cli doccenter` 再生成 profiles/<激活>/doc-center.json |
+| 修复改了领域划分或库表映射 | `engine-cli doccenter` 再生成 profiles/<激活>/doc-center.json（engine-rules DR-04） |
+| 修复影响用户可见能力/用法 | 同一交付内更新 README 等项目文档（engine-rules DR-03） |
 | 轻量验证未通过 | note 记录未通过项，列入待跟进 |

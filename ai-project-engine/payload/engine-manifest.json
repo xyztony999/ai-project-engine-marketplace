@@ -3,7 +3,7 @@
   "kind": "ai-project-engine-manifest",
   "engine": {
     "name": "ai-project-engine",
-    "version": "1.1.4"
+    "version": "1.1.5"
   },
   "docs": {
     "pipeline-definition": "engine/01-pipeline-definition.md",
@@ -34,7 +34,17 @@
       ".claude/skills/fix/",
       "profiles/vue3-engine/",
       "profiles/react-vite-web/",
-      "profiles/go-vue3/"
+      "profiles/go-vue3/",
+      "profiles/node-nestjs-mongo/",
+      "profiles/springboot-vue-web/",
+      "profiles/go-core/",
+      "profiles/windows-winui3/",
+      "profiles/node-mcp/",
+      "profiles/winui3/",
+      "profiles/node-cli/",
+      "profiles/electron-vue3/",
+      "profiles/python-fastapi/",
+      "profiles/android-java/"
     ],
     "project": [
       "profiles/",

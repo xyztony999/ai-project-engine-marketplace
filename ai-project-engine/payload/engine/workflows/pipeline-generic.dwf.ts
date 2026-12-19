@@ -466,7 +466,7 @@ const gate2Checker = agent("交付检查员", {
     binding,
 });
 let gate2 = await gate2Checker.ask<GateVerdict>(
-  `模块「${moduleName}」。对代码产物执行 Gate 2：扫描 ${codeRootText} 与 ${frontendRootText} 的代码（GR-01 激活层规则扫描）、契约对齐（GR-05：${slots.ws.api} 登记的契约 ↔ 代码两端）、文案自然性（ER-04）。\n` +
+  `模块「${moduleName}」。对代码产物执行 Gate 2：扫描 ${codeRootText} 与 ${frontendRootText} 的代码（GR-01 激活层规则扫描）、契约对齐（GR-05：${slots.ws.api} 登记的契约 ↔ 代码两端）、文案自然性（ER-04）、敏感信息零明文（ER-05）。\n` +
     `脚本已运行的确定性检查：${build.summary}。\n` +
     `产物：报告写到 ${slots.ws.reports}/gate2-${moduleName}-${dateTag}.md（用 validation skill 的 Gate 2 报告模板，按各规则文件的编号逐项列结果与违规文件）；更新 ${slots.ws.index} 的 modules[].stages.validation、gates.gate2 与 pipeline 条目。\n` +
     "返回 GateVerdict。",

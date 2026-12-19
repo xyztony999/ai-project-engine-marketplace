@@ -608,4 +608,4 @@ digraph extraction {
 
 #### 领域模型落盘与领域视图同步
 
-领域建模产物（业务域清单/领域对象清单/子流程契约等表）按激活 profile 的约定落盘为 `domain-model.md`（及数据侧 `data-model*.md`）后：**领域划分或领域对象有新增/调整时，在项目根运行 `node {engine.cli} doccenter` 再生成 `profiles/{ACTIVE_PROFILE}/doc-center.json`**——GUI 领域视图/功能视图按该文件渲染领域划分与聚合根，不同步会停在旧模型（文件被手工编辑过时命令 WARN 跳过，确认覆盖加 `--force`）。
+领域建模产物（业务域清单/领域对象清单/子流程契约等表）按激活 profile 的约定落盘为 `domain-model.md`（及数据侧 `data-model*.md`）后：**领域划分或领域对象有新增/调整时，在项目根运行 `node {engine.cli} doccenter` 再生成 `profiles/{ACTIVE_PROFILE}/doc-center.json`**（engine-rules DR-04）——GUI 领域视图/功能视图按该文件渲染领域划分与聚合根，不同步会停在旧模型（文件被手工编辑过时命令 WARN 跳过，确认覆盖加 `--force`）。

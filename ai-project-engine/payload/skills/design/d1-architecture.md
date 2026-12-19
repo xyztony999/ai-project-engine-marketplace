@@ -177,7 +177,7 @@ L4 业务活动      ──→   功能子模块            ──→  菜单 + 
 
 ##### G5: 归档保存
 
-按 [Step 5: 归档保存](#step-5-归档保存) 的目录结构和保存规则执行，首次生成时三文档分别创建并各自带初始化变更日志。首次即定义了业务域/应用域 DDD 归类 → 归档后运行 `node {engine.cli} doccenter` 同步领域视图数据（见 SKILL.md「领域视图同步」）。
+按 [Step 5: 归档保存](#step-5-归档保存) 的目录结构和保存规则执行，首次生成时三文档分别创建并各自带初始化变更日志。首次即定义了业务域/应用域 DDD 归类 → 归档后运行 `node {engine.cli} doccenter` 同步领域视图数据（engine-rules DR-04，见 SKILL.md「领域视图同步」）。
 
 ---
 
@@ -539,7 +539,7 @@ BA → AA → FL（自上而下，每层验证通过再进入下一层）
    - 在文档末尾更新日志中添加本次变更记录
    - 在对应 `CHANGELOG.md` 中追加变更摘要
 3. **版本管理**：每次变更在更新日志中记录版本号和日期
-4. **领域视图同步**：本次变更影响业务域清单或应用域 DDD 归类时，归档后在项目根运行 `node {engine.cli} doccenter` 再生成 `profiles/{ACTIVE_PROFILE}/doc-center.json`（GUI 领域视图数据源；手工编辑过的文件会 WARN 跳过，确认覆盖加 `--force`）
+4. **领域视图同步（engine-rules DR-04）**：本次变更影响业务域清单或应用域 DDD 归类时，归档后在项目根运行 `node {engine.cli} doccenter` 再生成 `profiles/{ACTIVE_PROFILE}/doc-center.json`（GUI 领域视图数据源；手工编辑过的文件会 WARN 跳过，确认覆盖加 `--force`）
 
 ---
 

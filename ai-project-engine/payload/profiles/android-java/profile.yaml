@@ -1,0 +1,33 @@
+# 技术栈 Profile：Android（Java）应用栈
+# 契约：engine/02-profile-spec.md §2.3
+apiVersion: 1
+profile:
+  name: android-java
+  type: techstack
+  title: Android 应用栈（Java 17 / XML Views / Material 3 / Jetpack / Gradle + AGP）
+  depends: []
+
+stack:
+  layers: [frontend]
+  requires_env: [ANDROID_ROOT]         # 应用仓根（gradlew 所在目录）；{stack.frontend_root} 取自此变量
+  build:
+    # 编译验证（Gate 2 必过）：统一走项目自带 wrapper，不依赖全局 Gradle；{module} = Gradle 模块名
+    command: "./gradlew :{module}:assembleDebug"
+    module_pattern: "app"
+  codegen:
+    orchestrator_agent: agents/android-orchestrator.md
+    frontend_agent: agents/android-orchestrator.md   # pipeline agent 的 {stack.frontend_orchestrator_agent}（客户端应用归前端层）
+    specs: skills/android-specs/SKILL.md             # 架构 / 契约规约 / 代码模板 / UI 规范；D4 组件推断表以此为准
+    api_spec: skills/android-specs/02-api-conventions.md   # design skill D3 引用 {stack.api_spec}
+  scaffold:
+    params: { module: app }
+  validation:
+    rules: [rules/android-rules.md]
+
+assets:
+  agents:
+    - agents/android-orchestrator.md
+  skills:
+    - skills/android-specs
+  rules:
+    - rules/android-rules.md

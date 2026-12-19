@@ -1,11 +1,11 @@
-# engine-gui WinUI3 原生客户端（engine-gui-winui-native：P1–P6 全部交付，未发布主产物）
+# engine-gui WinUI3 原生客户端（当前正式发布的主产物）
 
 Windows 客户端：全原生 XAML 应用（WebView2 承载页已随第一期骨架改造移除），本机 Node 服务只经 HTTP 接口消费。
 设计：`engine/design/engine-gui-winui-native/00-decisions.md`（D-WN-1~11）+ `00-roadmap.md`（P1~P6 分期）+
 `10-design-overview.md`（P2–P6 共用总体设计，D-WN-12~22）；分期设计 11~15 号、逐期实施记录 01/02/21/22/23/24/26 号。
-**P2–P6 交付总览与逐期真机验收清单：同目录 `29-summary-p2-p6.md`**（Gate 2 四轮终态 PASS；发布主产物切换与
-Tauri/Vue 退役清理候用户真机验收后另开「发布切换轮」）。
-Tauri 壳（`engine/gui/src-tauri/`）与 Vue 界面保留作过渡期客户端（D-WN-8）。
+**P2–P6 交付总览与逐期真机验收清单：同目录 `29-summary-p2-p6.md`**（Gate 2 四轮终态 PASS）。
+发布主产物已于 v1.1.0 切换到本客户端（`v*` tag 生成正式 Release，`main` 推送滚动刷新 `client-latest`，见 `RELEASING.md`）；
+Tauri 壳（`engine/gui/src-tauri/`）与 Vue 界面源码保留，已退出发布线，待退役清理轮删除。
 
 ## 工程结构（D-WN-1）
 
@@ -218,20 +218,19 @@ CommunityToolkit.Mvvm 8.4.0 的 Roslyn 分析器变体不对，见 15-design-p6.
   E_UNEXPECTED）——文件选择类断言按「UIA 可见→全量断言；不可见→RAW 关掉残留模态后记不覆盖」机器自适应
   （24-impl-p5.md §12.8）；真实鼠标复验归真机清单。
 
-## CI 构建（D-P6-9，15-design-p6.md §7）
+## CI 构建（D-P6-9，15-design-p6.md §7；发布切换轮已改版）
 
-- **`build-winui` workflow**（`.github/workflows/build-winui.yml`，独立文件；`desktop-client.yml` 零改动）：推送到
-  `main` 且改动落在 `engine/gui-winui/**` 时自动跑，另支持手动触发（Actions 页 → `build-winui` → `Run workflow`）。
-- 九步：检出 → setup-dotnet（读仓库根 `global.json`，NuGet 缓存按 `packages.lock.json` 哈希）→ setup-node →
-  `check-res-keys.mjs`（v2，14 条规则）→ `restore --locked-mode` → 自包含 `publish` → 产物存在性检查
-  （`EngineGuiWinUI.pri` 缺失即失败；不得用 `-p:EnableMsixTooling=false` 绕过——产物启动即崩）→ zip → upload-artifact。
-- **只出 CI 构建产物**（Actions 页 Artifacts 区下载 `engine-gui-winui-win-x64`，默认保留 90 天），不碰任何 Release；
-  `permissions: contents: read`，结构上也发不了 Release。
-- 已知取舍（R-24）：只改引擎闭包真源（`engine-manifest.json`、`engine/cli/**`、`engine/gui/**`、`engine/doc-center/**`、
-  `profiles/**`）的提交**不会**自动出新产物——拿产物做验收前先核对新鲜度，落后就手动触发一次。
+- **`build-winui` workflow**（`.github/workflows/build-winui.yml`，独立文件）：`v*` tag → 正式 Release
+  （WinUI 自包含 zip + Inno Setup 安装包，标题 `engine-gui vX（WinUI 原生客户端）`）；push `main` → 滚动刷新
+  `client-latest` 预发布；也支持 `workflow_dispatch` 手动触发。已去掉 paths 过滤，任何触发都跑全流程。
+- 流程：检出 → setup-dotnet（读仓库根 `global.json`，NuGet 缓存按 `packages.lock.json` 哈希）→ setup-node →
+  `check-res-keys.mjs`（14 条规则）→ `restore --locked-mode` → 自包含 `publish` → 产物存在性检查
+  （`EngineGuiWinUI.pri` 缺失即失败；不得用 `-p:EnableMsixTooling=false` 绕过——产物启动即崩）→ Inno Setup 安装包
+  → zip → upload-artifact（保留 90 天）→ Release / client-latest。
+- 已知取舍：发布闭包真源（`engine-manifest.json`、`engine/cli/**`、`engine/gui/**`、`engine/doc-center/**`、
+  `profiles/**`）变动后是否需要重打 tag 由维护者决定（见仓库根 `RELEASING.md`）。
 - 改了 `PackageReference` 后：本地 `dotnet restore engine/gui-winui/EngineGuiWinUI.csproj --force-evaluate`
   并入库 `packages.lock.json`，否则 CI 在锁定还原处以 NU1004 失败（已实测）。
-- 远端首跑（runner 镜像组件、Actions 页下载形态）**未实证**，以首次推送后为准（15-design-p6.md §12 R-4）。
 
 ## 部署布局（D-WN-4，实施期修正版）
 

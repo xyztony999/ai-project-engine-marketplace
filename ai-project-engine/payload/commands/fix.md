@@ -10,9 +10,9 @@ description: 修复模式（轻量流水线）— 修一个已交付模块里的
 1. 调用 fix skill（先完成其 Profile 绑定第 0 步；未激活 profile 时引导 /profile use）
 2. **入口（主会话）**：定位模块 → 写问题陈述 → 判定受影响面 → **修复计划确认**（一道选择题：受影响的小节/后端/前端/验证项，用户可裁剪或改走全量）
 3. 按执行注册表的 `fix` 键（{engine.doc.pipeline-definition} §6，含 profile execution: 覆盖）确定执行方式，默认会话轨，不设选择题、不用多代理（子代理各自消耗 token，与省 token 的目的相悖）；用户点名工作流时才走工作流轨（{engine.doc.workflow-adapter} §1 探测，两端代码修复可并行）
-4. 只做受影响项：设计文档改受影响的节、代码改出错处并补测试
+4. 只做受影响项：设计文档改受影响的节、代码改出错处并补测试；功能/用法有变化时同步更新 README 等项目文档（engine-rules DR-03）；文案按人话写（ER-04），不把敏感信息写进代码/文档/测试（ER-05）
 5. 轻量验证（编译 + 受影响的测试 + 改动文件范围内的规则扫描 + 接口变更时的契约核对），最多 3 轮
-6. 更新 {ws.index} 的 note；改了领域划分或库表映射时刷新 doc-center.json；报告落 {ws.reports}
+6. 更新 {ws.index} 的 note；改了领域划分或库表映射时刷新 doc-center.json（DR-04）；报告落 {ws.reports}
 
 不适用时转出口：新模块/新页面/新增业务域或聚合根 → /design；需求说不清 → /design；跨多个模块 → /pipeline；从未通过 Gate 2 → 先 /validate。
 

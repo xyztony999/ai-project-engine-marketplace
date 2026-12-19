@@ -211,7 +211,7 @@
 {ws.interaction}/{usertype}/{module}/{module}.md
 ```
 
-> **文案约束（ER-04）**：PageSpec 中出现的按钮文字 / 提示语 / placeholder / 空状态 / 确认框文案等用户可见文案，必须直白、有信息量、用户视角——禁 emoji/感叹号堆叠、空洞夸赞与同义反复、系统腔/翻译腔（详见 `.claude/rules/engine-rules.md` ER-04 与激活栈规则的文案落地节）。
+> **文案约束（ER-04）**：PageSpec 中出现的按钮文字 / 提示语 / placeholder / 空状态 / 确认框文案等用户可见文案（以及给用户的指引、提示、警告）必须用人话写——直白、有信息量、用户视角，说清结果与下一步；禁 emoji/感叹号堆叠、空洞夸赞与同义反复、系统腔/翻译腔（详见 `.claude/rules/engine-rules.md` ER-04 与激活栈规则的文案落地节）。文档与示例不得写真实服务器地址、端口、账号密码、token、wrangler 配置等敏感信息（ER-05）。
 
 ### 交互质量检查清单
 

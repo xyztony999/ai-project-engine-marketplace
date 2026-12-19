@@ -28,7 +28,7 @@ const STAGE = {
 }
 
 const moduleName = String(args.module)
-const COMMON = '遵循 {engine.root}/rules/engine-rules.md 与激活栈的规则；用户可见文案遵守 ER-04。' +
+const COMMON = '遵循 {engine.root}/rules/engine-rules.md 与激活栈的规则；文案与指引/警告按人话写（ER-04），代码/文档/测试不写敏感信息（ER-05）。' +
   '完成后立即更新 {ws.index} 对应的 stage 状态。不要向用户提问，需要裁决的事写进 summary。'
 
 phase('后端与前端代码生成')
