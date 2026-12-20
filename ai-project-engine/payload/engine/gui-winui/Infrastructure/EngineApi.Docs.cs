@@ -12,11 +12,12 @@ using System.Net.Http;
 // ---- 第三期 DTO（camelCase 对齐 server.js / lib/docs.js 输出；字段照 12-design-p3.md §5；消费端按可空防御，
 // System.Text.Json 缺省不强制非空注解——JSON null 会原样落进非空属性，同 EngineApi.Project.cs 的口径） ----
 
-/// <summary>GET .../docs 的 result（lib/docs.js:61-90）：active 是业务名（未激活空串），sections 是按
+/// <summary>GET .../docs 的 result（lib/docs.js:73-92）：active 是业务名（未激活空串），sections 是按
 /// 当前语言拼好的节（标题 + 项目根相对路径列表；每节最多 800 个文件，超出的服务端静默截断）。</summary>
 public sealed record DocTree(string? Active, List<DocTreeSection>? Sections);
 
-/// <summary>文档树的一节（Title 是服务端显示串，客户端不重造；三种形态如「引擎手册（engine/）」）。</summary>
+/// <summary>文档树的一节（Title 是服务端显示串，客户端不重造；四种形态：项目文档（根目录）/
+/// 「引擎手册（engine/）」/ 链内 profile（业务·激活）/ 链内 profile（技术栈））。</summary>
 public sealed record DocTreeSection(string Title, List<string> Files);
 
 /// <summary>GET .../doc?path=&amp;raw=1 的 result（lib/docs.js:119）：raw 是 Markdown 原文；title 是去掉

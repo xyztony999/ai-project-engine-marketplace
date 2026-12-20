@@ -67,14 +67,15 @@ public static class ProjectRowProjection
     }
 
     /// <summary>芯片行：不可读行 = 一枚「不可读」；正常行 = doctor 判定（按判定选 ok / warn / fail 样式）
-    /// → 激活态（已激活「激活: 业务名」/ 仅技术栈 / 未激活）→ 有栈时一枚栈芯片。
+    /// → 激活态（已激活「激活: 业务名」/ 仅技术栈 / 未激活）→ 有栈时一枚栈芯片 → 开源标签（D-OS-23：
+    /// row.OpenSource 的 IsOpen 为真时追加；悬停说明按依据来源取 PageList.OsTip*；其余不显示）。
     /// doctorTip：doctor 芯片要不要悬停提示（列表卡要；详情页头不要——对齐 Vue 详情，V-13）。</summary>
     public static IReadOnlyList<ChipVm> BuildChips(ProjectOverviewRow row, bool doctorTip)
     {
         if (row.IsError)
             return new[] { new ChipVm(S("PageList.Unreadable"), "ChipFailBorderStyle", "ChipFailStyle") };
 
-        var chips = new List<ChipVm>(3);
+        var chips = new List<ChipVm>(4);
         var verdict = row.Doctor?.Verdict ?? "";
         if (verdict.Length > 0)
         {
@@ -104,6 +105,17 @@ public static class ProjectRowProjection
         if (row.Stacks is { Length: > 0 })
         {
             chips.Add(new ChipVm(S("PageList.StacksChips", string.Join(", ", row.Stacks)), "ChipBorderStyle", "ChipPlainStyle", S("PageList.StacksTip")));
+        }
+        if (row.OpenSource is { IsOpen: true } os)
+        {
+            var tip = os.Source switch
+            {
+                "license-file" => S("PageList.OsTipFile", os.Detail ?? ""),
+                "package-json" => S("PageList.OsTipPkg", os.Detail ?? ""),
+                "manual" => S("PageList.OsTipManual"),
+                _ => "",
+            };
+            chips.Add(new ChipVm(S("PageList.OsChip"), "ChipBorderStyle", "ChipPlainStyle", tip));
         }
         return chips;
     }

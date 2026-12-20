@@ -51,7 +51,7 @@ ask 规定的七个覆盖点与本文章节的对应：① 信息架构与导航
 | ① 串表值 | 原生 en-US **当前是干净的**：无 CJK（白名单外）、无全角/CJK 标点、zh/en 占位符集合一致且序号连续、无命名占位符 | 本轮对账脚本 0 命中（`Temp/p6-design-scan/diff-native-vue.mjs`） |
 | ② 代码拼接 | `.cs` 注释外的字符串字面量里 **13 处**汉字或全角标点，分布在 5 个文件、12 行（`Infrastructure/EngineApi.cs` 6、`ViewModels/ProjectListViewModel.cs` 3、`MainWindow.xaml.cs` 1、`Views/OnboardingDialog.xaml.cs` 1、`Views/SettingsPage.xaml.cs` 2）；`.xaml` 0 处；另有 48 处只进 `ServerHost.Log` 诊断日志（不上屏，豁免） | 本轮扫描 `scan-native-literals.mjs`（合计 61 处；本轮末复核重跑，数字不变），逐条清单见 §4.5 |
 | ③ 底稿 `en.mjs` | 自身有 5 类缺陷，P2–P5 逐字搬运会原样带进原生 | §4.6 |
-| ④ 服务端 | 流水线阶段标题恒为中文；`auto` 模式下服务端与客户端的语言事实源不同 | §5.3、§10 |
+| ④ 服务端 | 流水线阶段标题恒为中文——已修（engine-gui-project-modules，W-1 修法 a）；`auto` 模式下服务端与客户端的语言事实源不同 | §5.3、§10 |
 
 ② 的上屏实证（隔离实例，端口 47790，隔离 HOME，`lang=en`，UIA 读 `Name` 属性，本轮 `en-evidence.ps1`）：
 
@@ -565,7 +565,7 @@ P6 实施时逐条核对「原生 en 是否已按右列落值」。11–14 号�
 3. **`auto` 模式下两端的语言事实源不同**（既有设计，P6 不改，如实登记）：客户端按 Windows 显示语言归一（`Infrastructure/LocalizationService.cs:66-74`）；服务端按环境链 `ENGINE_LANG > LC_ALL > LANG > LANGUAGE > Intl locale`（`engine/cli/lib/i18n.js:40-48`，启动期 `server.js:725-726`）。本轮实测：Git Bash 下启动的隔离服务（`LANG=C.UTF-8`、`settings.lang:"auto"`）返回英文短句 `Request body is not valid JSON`、`root is required (project repo root path)`，而同一台机器 Windows UI 语言是 zh-CN。**所以冒烟里不得在 `auto` 模式下断言服务端短句的语言**；要断言就显式置 `en` 或 `zh-CN`。
 4. 客户端自己的契约失败短句（载荷形状不符、缺字段、非 JSON）现在硬编码中文，en 下会漏出——P6 改走 `Common.Api*` 四键（§4.3），它们的到达路径：`Views/AddProjectPage.xaml.cs:81-87`、`ViewModels/ProjectListViewModel.cs:257-263`、`Views/SettingsPage.xaml.cs:77-81`。
 5. 状态码不分流（D-WN-18.4）；503 = 引擎不可用态（`PageList.EngineDown`）、404 = 未注册，文案都不随 P6 变。
-6. **流水线阶段标题恒为中文**（既有缺口）：`engine/gui/lib/pipeline.js:14-20` 的 `STAGE_MAP` 在模块加载期就调了 `t('srv.pipeline.stage*')`，早于 `server.js:726` 的 `initLang`，此后不再求值。本轮实测：`lang=en` 持久化后**重启**隔离服务，`GET /api/projects/{id}/pipeline` 仍返回 `设计 D0-D4 / 后端 B1-B7 / 前端 F1-F4`；同一服务器的 doctor 报告标题已是英文。处置见 §10。
+6. **流水线阶段标题恒为中文**（既有缺口）——已修（engine-gui-project-modules，W-1 修法 a）：`engine/gui/lib/pipeline.js:14-20` 的 `STAGE_MAP` 在模块加载期就调了 `t('srv.pipeline.stage*')`，早于 `server.js:726` 的 `initLang`，此后不再求值。本轮实测：`lang=en` 持久化后**重启**隔离服务，`GET /api/projects/{id}/pipeline` 仍返回 `设计 D0-D4 / 后端 B1-B7 / 前端 F1-F4`；同一服务器的 doctor 报告标题已是英文。处置见 §10。
 
 ## 6. 原生实现选型
 
@@ -743,7 +743,7 @@ B 案的已知副作用（那一轮照单接受或另想办法）：job 加在 `
 
 - **扫描域**：本进程全部顶层窗口的子孙元素（做法同 `tools/smoke-ui/Program.cs:420-438`）。
 - **扫描对象**：`ControlType` 属于 Text、Button、Hyperlink、TabItem、RadioButton、CheckBox、ListItem、TreeItem、DataItem、MenuItem、Edit。
-- **排除**：① 系统 AutomationId——`Minimize`、`Maximize`、`Close`、`Restore`、`SystemMenuBar`、`VerticalScrollBar`、`HorizontalScrollBar`；② 驱动里登记的 `DATA_IDS`（数据绑定元素），因为夹具数据本就含中文（§5.2 的随发栈标题）。P2–P5 落地后它至少覆盖：项目卡与详情头的标题/路径/备注、栈卡与栈详情的 `title`/文件路径/文件正文、流水线的阶段名与命令（阶段名恒为中文，§5.3 第 6 点）、历史行与历史明细（摘要是用当时的语言落盘的）、报告面板的键值行/检查行/修复行/块正文/原始 JSON、文档树与文档正文、领域视图的域名/对象名/编码。这些元素的 Id 从各期 Id 清单里取（11 号 §4.13、12 号 §7、13 号 §6.14、14 号 §4.11），**每个 Id 一行理由**；列表项共用容器 Id 的（卡片、链接、文件行、复选框），排除的是整个容器子树。**服务端短句不算数据**：`lang=en` 持久化后，检查标题与说明、错误短句按当前语言给（§5.3 第 2 点），它们所在的元素留在扫描域里。
+- **排除**：① 系统 AutomationId——`Minimize`、`Maximize`、`Close`、`Restore`、`SystemMenuBar`、`VerticalScrollBar`、`HorizontalScrollBar`；② 驱动里登记的 `DATA_IDS`（数据绑定元素），因为夹具数据本就含中文（§5.2 的随发栈标题）。P2–P5 落地后它至少覆盖：项目卡与详情头的标题/路径/备注、栈卡与栈详情的 `title`/文件路径/文件正文、流水线的阶段名与命令（阶段名随服务端语言；命令与阶段名是数据，仍豁免，见 §5.3 第 6 点）、历史行与历史明细（摘要是用当时的语言落盘的）、报告面板的键值行/检查行/修复行/块正文/原始 JSON、文档树与文档正文、领域视图的域名/对象名/编码。这些元素的 Id 从各期 Id 清单里取（11 号 §4.13、12 号 §7、13 号 §6.14、14 号 §4.11），**每个 Id 一行理由**；列表项共用容器 Id 的（卡片、链接、文件行、复选框），排除的是整个容器子树。**服务端短句不算数据**：`lang=en` 持久化后，检查标题与说明、错误短句按当前语言给（§5.3 第 2 点），它们所在的元素留在扫描域里。
 - **命中 L1（零容忍）**：`Name` 含 CJK（白名单只有 `中文` 与 `语言 / Language` 两个精确值）；或含全角/CJK 标点 `[\u3000-\u303f\uFF01-\uFF60]`。
 - **命中 L2（en 间距启发式，三条，只对 P6 段生效）**：S1 `[A-Za-z0-9)]\(`——左括号前缺空格；S2 `[a-z]:[A-Za-z0-9\\]`——冒号后缺空格；S3 `\S—` 或 `—\S`——em dash 未两侧留空格。
 
@@ -822,7 +822,7 @@ B 案的已知副作用（那一轮照单接受或另想办法）：job 加在 `
 
 **P6 默认零变更**：不改 `engine/gui/server.js`、`engine/gui/lib/`、`engine/cli`、`engine/gui/src/`（含两份字典）。
 
-**一处候选，需用户批准，未获批不做**：`engine/gui/lib/pipeline.js:15`、`:17`、`:18` 三处阶段标题在模块加载期求值，导致任何语言下都返回中文（§5.3 第 6 点，本轮实测）。修法是把这三处的 `t()` 调用挪到取值时（`:96-98` 生成行处按 `seg.id` 取标题）。不修的后果：原生流水线条在 en 界面下显示中文阶段名，与 Vue 现状相同；客户端不得按阶段 id 自行重造标题（D-WN-20.4「服务端给出的显示串不在客户端重造」）。本项进追平判定表。
+**一处候选，需用户批准，未获批不做**：`engine/gui/lib/pipeline.js:15`、`:17`、`:18` 三处阶段标题在模块加载期求值，导致任何语言下都返回中文（§5.3 第 6 点，本轮实测）。修法是把这三处的 `t()` 调用挪到取值时（`:96-98` 生成行处按 `seg.id` 取标题）。不修的后果：原生流水线条在 en 界面下显示中文阶段名，与 Vue 现状相同；客户端不得按阶段 id 自行重造标题（D-WN-20.4「服务端给出的显示串不在客户端重造」）。本项进追平判定表。**已批准并修掉**（engine-gui-project-modules，W-1 修法 a）：三处 `t()` 已挪到生成行处，阶段标题随服务端当前语言给出。
 
 ## 11. 与其他设计文档的差异（`10-design-overview.md` 以它为准；此处只登记）
 
@@ -901,7 +901,7 @@ B 案的已知副作用（那一轮照单接受或另想办法）：job 加在 `
 | R-5 | 需拍板 | 仓库根新增 `global.json`（SDK 精确钉 10.0.405） | 默认加（§7.4 四条理由）。代价：以后升级 SDK 必须同步改它，否则所有 `dotnet` 命令报找不到 SDK——这是有意为之。回退成本：删文件 |
 | R-6 | 需拍板 | §4.2 改了 5 个 P1 已上屏的英文措辞（回底稿），§4.6-A 改了 6 个底稿键的 en（5 个是术语问题、1 个是占位符），§11 表 B-1 改了 11–14 号设计的 9 处 | 默认按审定表。用户若偏好 P1 的 `Connect an existing project` 等写法，逐条否决即可，回退成本是改值并在 `EN_OVERRIDES` 登记 |
 | R-7 | 需拍板 | `Onboard.DoneToast`：Vue 在首启向导完成后弹「初始配置完成——随时可在设置页修改」，原生从未显示，P1 未登记 | 默认删键并在追平判定表登记差异。想对齐 Vue 的话：P2 已计划让列表页在 `Loaded` 里消费待显消息（11 号 §4.12「列表页消费待显消息」行；接力件是 `Infrastructure/Services.cs:14-24`），向导完成后只需一句 `Services.SetPendingNotice(S("Onboard.DoneToast"))`，成本约两行 |
-| R-8 | 既有缺口（后端） | 流水线阶段标题恒中文（§5.3 第 6 点） | 默认不改后端，进追平判定表；修法见 §10，一行级改动，需批准 |
+| R-8 | 既有缺口（后端） | 流水线阶段标题恒中文（§5.3 第 6 点） | 已修（engine-gui-project-modules，W-1 修法 a）；修法见 §10 |
 | R-9 | 既有差异 | `auto` 模式下服务端短句语言随环境、客户端随 Windows 显示语言（§5.3 第 3 点） | 不改。冒烟不得在 `auto` 下断言服务端短句语言 |
 | R-10 | **对账基线的局限** | 11–14 号设计是在本稿撰写期间由并行会话落盘的，读到的是 03:09–03:33 的版本，四份都还在修订（本轮复核期间 P3、P4 的行号就各漂移过一次）；各期实施记录都还没落盘。§11 表 B 按节号 + 键名定位，但节号与键名本身仍可能变。本稿定稿前（03:54）按这些节号与键名把四份的最新稿又查了一遍，所引的锚点都还在、相关行的写法没变 | P6 实施开工时：读完 11–14 的定稿与各期实施记录，按表 B 的键名逐条重核，重跑 §4.7 脚本对当时的串表重新对账；冲突以本文术语表为准并登记 |
 | R-11 | 前提 | `engine/gui-winui/` 与 `engine/design/engine-gui-winui-native/` 目前都未入库（`git status` 为未跟踪） | CI 看不到未入库的文件；首次远端实跑以「入库并推送」为前提 |

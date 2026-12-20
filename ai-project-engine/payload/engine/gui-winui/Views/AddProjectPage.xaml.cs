@@ -27,6 +27,13 @@ public sealed partial class AddProjectPage : PageBase
     private bool _modeBandApplyQueued;
     private bool _windowResizeHooked;
 
+    // 开源开关预勾状态机（D-OS-24，与 Vue 的 D-OS-18 同一套）：
+    private Microsoft.UI.Dispatching.DispatcherQueueTimer? _osDetectTimer;
+    private int _osDetectSeq;           // 每次请求带递增序号，响应到达时序号不符就丢弃
+    private bool _osTouched;            // 本次路径下用户点过复选框；路径变化时清空
+    private bool? _osDetected;          // 最近一次识别结果（isOpen）；识别中或失败时为 null
+    private bool _settingOsCheck;       // 代码回填复选框时抑制 Touched 误记
+
     public AddProjectPage()
     {
         InitializeComponent();
@@ -40,10 +47,17 @@ public sealed partial class AddProjectPage : PageBase
         // 窄窗折行（独立验收问题 2）：AdaptiveTrigger 在本壳从不激活——触发源 = 模式带自身 SizeChanged
         // + 外壳 Window.SizeChanged（Loaded/Unloaded 成对订阅）；变更本体推迟一拍执行（见字段注）。
         AddModeBand.SizeChanged += (_, _) => QueueModeBandLayout();
+        // 开源识别防抖（D-OS-24）：RootBox 变化后 400 毫秒发一次识别请求
+        _osDetectTimer = DispatcherQueue.CreateTimer();
+        _osDetectTimer.Interval = TimeSpan.FromMilliseconds(400);
+        _osDetectTimer.IsRepeating = false;
+        _osDetectTimer.Tick += (_, _) => _ = DetectOpenSourceAsync();
     }
 
     private void OnPageUnloaded(object sender, RoutedEventArgs e)
     {
+        _osDetectTimer?.Stop();
+        _osDetectSeq++; // 在途识别结果一律丢弃
         if (Services.Window != null && _windowResizeHooked)
         {
             Services.Window.SizeChanged -= OnWindowSizeChanged;
@@ -111,6 +125,7 @@ public sealed partial class AddProjectPage : PageBase
         RootBox.PlaceholderText = S("PageAdd.RootPlaceholder");
         NoteLabel.Text = S("PageAdd.NoteLabel");
         NoteBox.PlaceholderText = S("PageAdd.NotePlaceholder");
+        AddOsCheck.Content = S("PageAdd.OsCheck");
         SubmitBtn.Content = S("PageAdd.Submit");
         ToolTipService.SetToolTip(PickBtn, S("PageAdd.PickTip"));
         AutomationProperties.SetName(PickBtn, S("PageAdd.PickLabel"));
@@ -188,6 +203,80 @@ public sealed partial class AddProjectPage : PageBase
 
     private void OnSubmitClick(object sender, RoutedEventArgs e) => _ = SubmitAsync();
 
+    // ---- 开源开关与预勾（D-OS-24：状态机与 Vue 的 D-OS-18 相同）----
+
+    private void OnRootChanged(object sender, TextChangedEventArgs e)
+    {
+        _osDetectTimer?.Stop();
+        _osDetectSeq++;        // 在途识别结果一律丢弃
+        _osTouched = false;    // 路径变了就是另一个项目
+        _osDetected = null;
+        var root = RootBox.Text.Trim();
+        if (root.Length == 0)
+        {
+            // 空闲：路径为空 → 未勾、说明行不显示
+            SetOsChecked(false);
+            SetOsHint("");
+            return;
+        }
+        // 路径变化：清空说明行，400 毫秒防抖后发识别请求
+        SetOsHint("");
+        _osDetectTimer?.Start();
+    }
+
+    private void OnOsCheckChanged(object sender, RoutedEventArgs e)
+    {
+        if (_settingOsCheck) return;
+        _osTouched = true;
+    }
+
+    private void SetOsChecked(bool value)
+    {
+        _settingOsCheck = true;
+        try { AddOsCheck.IsChecked = value; }
+        finally { _settingOsCheck = false; }
+    }
+
+    private void SetOsHint(string text)
+    {
+        AddOsHint.Text = text;
+        AddOsHint.Visibility = text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private async Task DetectOpenSourceAsync()
+    {
+        var root = RootBox.Text.Trim();
+        if (root.Length == 0) return;
+        var seq = ++_osDetectSeq;
+        SetOsHint(S("PageAdd.OsDetecting"));
+        try
+        {
+            var os = await Api.DetectOpenSourceAsync(root);
+            if (seq != _osDetectSeq) return; // 竞态：路径已变或已有更新的请求
+            _osDetected = os.IsOpen;
+            if (!_osTouched) SetOsChecked(os.IsOpen);
+            if (!os.IsOpen)
+            {
+                SetOsHint(S("PageAdd.OsHintNone"));
+            }
+            else if (os.Source == "license-file")
+            {
+                SetOsHint(S("PageAdd.OsHintFile", os.Detail ?? ""));
+            }
+            else
+            {
+                SetOsHint(S("PageAdd.OsHintPkg", os.Detail ?? ""));
+            }
+        }
+        catch (Exception ex)
+        {
+            if (seq != _osDetectSeq) return;
+            _osDetected = null;
+            if (!_osTouched) SetOsChecked(false);
+            SetOsHint(S("PageAdd.OsHintFailed", FailureText.Short(ex, "开源识别失败"))); // i18n-ignore: 诊断日志（不上屏）
+        }
+    }
+
     private async Task SubmitAsync()
     {
         var root = RootBox.Text.Trim();
@@ -201,7 +290,12 @@ public sealed partial class AddProjectPage : PageBase
         SubmitBtn.IsEnabled = false;
         try
         {
-            await Api.AddProjectAsync(root, note);
+            // 提交规则（D-OS-24）：复选框状态不等于「最近识别结果的 isOpen（没有就按假）」才发布尔；
+            // 不改开关 = 不发字段 = 一直按自动识别
+            bool? openSource = null;
+            var checkedNow = AddOsCheck.IsChecked == true;
+            if (checkedNow != (_osDetected ?? false)) openSource = checkedNow;
+            await Api.AddProjectAsync(root, note, openSource);
             Services.Window?.NavigateToTag(NavigationRegistry.ProjectsTag); // 添加完回列表（D0 确认）
         }
         catch (EngineApiException ex)

@@ -11,13 +11,25 @@ const engine = require('./lib/engine');
 const registry = require('./lib/registry');
 const docs = require('./lib/docs');
 const scaffold = require('./lib/scaffold');
+const opensource = require('./lib/opensource');
 const pipelineLib = require('./lib/pipeline');
 const history = require('./lib/history');
 const fixes = require('./lib/fixes');
 const stackScaffold = require('./lib/stack-scaffold');
 const domains = require('./lib/domains');
 const doccenter = require('./lib/doccenter');
-const { t, initLang, resolveLang } = require('../cli/lib/i18n');
+const { t, initLang, resolveLang, lang } = require('../cli/lib/i18n');
+
+// moduleLayout 的 400 短句（engine-gui-project-modules D-PM-13）：本轮不动 engine/cli，cli 字典里加不了
+// srv.settings.moduleLayoutInvalid 这把键，所以中英两句落在本文件、按 i18n 模块当前的语言取
+// （成对；句式照 srv.settings.themeInvalid）。以后放开 engine/cli，首选改成 t('srv.settings.moduleLayoutInvalid')
+// （一行替换）并把 lib/engine.js 的 MODULE_LAYOUTS 挪回字典旁。这是本文件里唯一一处不走 srv.* 字典的
+// 用户可见句——只在有人手写请求体传了非法值时出现。
+const MODULE_LAYOUT_INVALID_TEXT = {
+  'zh-CN': 'moduleLayout 须为 "cards"、"list" 或 "board"',
+  en: 'moduleLayout must be "cards", "list", or "board"',
+};
+const moduleLayoutInvalid = () => MODULE_LAYOUT_INVALID_TEXT[lang()] || MODULE_LAYOUT_INVALID_TEXT['zh-CN'];
 
 // 前端静态层（engine-gui-vue D-3）：服务 Vite 构建产物 www-dist/；
 // 未构建时返回内联降级提示页（API 全部可用）。旧 www/ vanilla 前端已删除（D-3 单一事实源）。
@@ -88,6 +100,7 @@ function engineInfo() {
     onboarded: settings.onboarded,
     defaultParentDir: settings.defaultParentDir,
     defaultParentDirEffective: parent,
+    moduleLayout: settings.moduleLayout, // 功能模块显示形态（D-PM-13）；readSettings 已归一，回读永远是三个合法值之一
   };
   if (!coreState.ok) {
     return { ...base, effectiveRoot: null, engineVersion: null, source: coreState.source, ok: false, error: coreState.error };
@@ -266,23 +279,41 @@ const ROUTES = [
     if (!body.root || typeof body.root !== 'string') {
       return sendJson(res, 400, { ok: false, error: t('srv.registry.rootRequired') });
     }
+    if ('openSource' in body && body.openSource !== null && typeof body.openSource !== 'boolean') {
+      return sendJson(res, 400, { ok: false, error: t('srv.os.openSourceInvalid') });
+    }
     try {
       const abs = getCore().validateRoot(body.root); // 锚定：必须是引擎仓（.claude/ 或 profiles/）
-      const entry = registry.add(abs, typeof body.note === 'string' ? body.note : '');
+      const osFlag = typeof body.openSource === 'boolean' ? body.openSource : undefined;
+      const entry = registry.add(abs, typeof body.note === 'string' ? body.note : '', osFlag);
       sendJson(res, 200, { ok: true, project: entry });
     } catch (e) {
       sendJson(res, e.statusCode || 400, { ok: false, error: e.message });
     }
   }],
+  // 开源识别（D-OS-7）：给未登记的路径做只读识别；入参先去空白再 resolve（与登记同口径）
+  ['GET', /^\/api\/projects\/detect-open-source$/, async (req, res) => {
+    const query = new URL(req.url, 'http://127.0.0.1').searchParams;
+    const raw = query.get('root');
+    if (typeof raw !== 'string' || !raw.trim()) {
+      return sendJson(res, 400, { ok: false, error: t('srv.os.rootRequired') });
+    }
+    sendJson(res, 200, { ok: true, openSource: opensource.detectOpenSource(path.resolve(raw.trim())) });
+  }],
   ['DELETE', /^\/api\/projects\/([0-9a-f]+)$/, async (req, res, params) => {
     sendJson(res, 200, { ok: true, removed: registry.remove(params[1]) });
   }],
-  // PATCH {note?} ｜ {root?} ｜ 两者——root 改绑走 validateRoot 锚定，id/note/addedAt 不变（02 §3.3）
+  // PATCH {note?} ｜ {root?} ｜ {openSource?}——root 改绑走 validateRoot 锚定，id/note/addedAt 不变（02 §3.3）
+  // openSource：true/false 写入手动标注，null 清除回到自动识别（D-OS-6）
   ['PATCH', /^\/api\/projects\/([0-9a-f]+)$/, async (req, res, params, body) => {
     const hasNote = typeof body.note === 'string';
     const hasRoot = typeof body.root === 'string' && body.root.trim();
-    if (!hasNote && !hasRoot) {
+    const hasOs = 'openSource' in body;
+    if (!hasNote && !hasRoot && !hasOs) {
       return sendJson(res, 400, { ok: false, error: t('srv.registry.noteOrRootRequired') });
+    }
+    if (hasOs && body.openSource !== null && typeof body.openSource !== 'boolean') {
+      return sendJson(res, 400, { ok: false, error: t('srv.registry.openSourceInvalid') });
     }
     let absRoot = null;
     if (hasRoot) {
@@ -296,6 +327,10 @@ const ROUTES = [
       const r = registry.rebind(params[1], absRoot);
       if (r === null) return sendJson(res, 404, { ok: false, error: t('srv.project.notRegistered') });
       if (r.clash) return sendJson(res, 400, { ok: false, error: t('srv.registry.pathTaken', { n1: absRoot }) });
+    }
+    if (hasOs) {
+      const entry = registry.updateOpenSource(params[1], body.openSource);
+      if (!entry) return sendJson(res, 404, { ok: false, error: t('srv.project.notRegistered') });
     }
     const entry = registry.list().find((p) => p.id === params[1]);
     sendJson(res, 200, { ok: true, project: entry });
@@ -341,14 +376,19 @@ const ROUTES = [
         const vd = typeof core.readEngineVersionDetail === 'function'
           ? core.readEngineVersionDetail(p.root)
           : { version: core.readEngineVersion(p.root), source: null };
+        // 开源状态（D-OS-5）：手动标注优先，否则实时自动识别；只增不改
+        const osInfo = typeof p.openSource === 'boolean'
+          ? { isOpen: p.openSource, source: 'manual', detail: null }
+          : opensource.detectOpenSource(p.root);
         return {
           id: p.id, root: p.root, note: p.note,
           engineVersion: vd.version, engineVersionSource: vd.source,
           active: doc.activation.active, stacks: doc.activation.stacks,
           doctor: { verdict: doc.verdict, summary: doc.summary },
+          openSource: osInfo,
         };
       } catch (e) {
-        return { id: p.id, root: p.root, note: p.note, error: e.message };
+        return { id: p.id, root: p.root, note: p.note, error: e.message, openSource: null };
       }
     });
     sendJson(res, 200, { ok: true, projects: rows });
@@ -397,6 +437,13 @@ const ROUTES = [
         return sendJson(res, 400, { ok: false, error: t('srv.settings.langInvalid') });
       }
       patch.lang = body.lang;
+    }
+    // 功能模块显示形态（engine-gui-project-modules D-PM-13）：只认三个合法值（区分大小写），非法值 400、不落盘
+    if ('moduleLayout' in body) {
+      if (!engine.MODULE_LAYOUTS.includes(body.moduleLayout)) {
+        return sendJson(res, 400, { ok: false, error: moduleLayoutInvalid() });
+      }
+      patch.moduleLayout = body.moduleLayout;
     }
     if (!Object.keys(patch).length) {
       return sendJson(res, 400, { ok: false, error: t('srv.settings.someKeyRequired') });
@@ -494,7 +541,7 @@ const ROUTES = [
         if (p && p.type === 'techstack') stacks.push({ name, title: p.title || name, origin: 'engine' });
       }
     } catch { /* 目录不可用 → 空表，向导端会提示 */ }
-    sendJson(res, 200, { ok: true, engine: { version: info.engineVersion, root: info.effectiveRoot }, stacks, templates: [] });
+    sendJson(res, 200, { ok: true, engine: { version: info.engineVersion, root: info.effectiveRoot }, stacks, templates: [], gitUserName: scaffold.gitUserName() });
   }],
 
   // 孵化向导落地（02 §2.2 序列：校验→骨架→git→激活→注册→记史）
@@ -533,7 +580,16 @@ const ROUTES = [
           return sendJson(res, 400, { ok: false, error: t('srv.wizard.stackCheckFailed', { n1: unknown.join(', '), n2: catalog.join(', ') }) });
         }
       }
-      const sc = scaffold.scaffoldProject(target, { name, title: body.title, stacks, idea: body.idea });
+      // 开源字段校验（D-OS-8）：任何落盘之前；版权人没填时才去读本机 git 用户名
+      let osReq = null;
+      if (body.openSource === true) {
+        const rawHolder = typeof body.copyrightHolder === 'string' ? body.copyrightHolder.trim() : '';
+        const gitName = rawHolder ? null : scaffold.gitUserName();
+        osReq = scaffold.normalizeOpenSourceRequest(body, gitName);
+      } else {
+        osReq = scaffold.normalizeOpenSourceRequest(body, null);
+      }
+      const sc = scaffold.scaffoldProject(target, { name, title: body.title, stacks, idea: body.idea, openSource: osReq });
       const git = scaffold.gitInit(sc.target);
       // 零栈 = 仅建骨架不激活（03 §2.2）；选了栈 → business 恒为新仓自身（02 §1.1 缺省）
       let report = null;
@@ -546,7 +602,7 @@ const ROUTES = [
       }
       const entry = registry.add(sc.target, typeof body.note === 'string' ? body.note : '');
       try { history.append(entry.id, historyDigest('wizard', { root: sc.target, report, git })); } catch { /* 不阻塞 */ }
-      let pipe = { current: null, nextCommand: null, stages: [], reason: 'no-index' };
+      let pipe = { current: null, nextCommand: null, stages: [], reason: 'no-index', modules: [], moduleSummary: { total: 0, complete: 0, inProgress: 0, pending: 0 } }; // 读不到 INDEX 时的兜底：与 parsePipeline 的降级返回同形（D-PM-4）
       try { pipe = pipelineLib.parsePipeline(fs.readFileSync(path.join(sc.target, 'profiles', name, 'workspace', 'INDEX.md'), 'utf8')); } catch { /* 不该发生 */ }
       sendJson(res, 200, { ok: true, project: entry, report, pipeline: pipe, git, scaffold: sc.files });
     } catch (e) {

@@ -176,6 +176,12 @@
                                             Visibility="{x:Bind Vm.ReactivateVis, Mode=OneWay}"
                                             ToolTipService.ToolTip="{x:Bind Vm.StaleTip, Mode=OneWay}"
                                             Click="OnReactivateClick" />
+                                        <Button
+                                            x:Name="DetailOsBtn"
+                                            AutomationProperties.AutomationId="DetailOsBtn"
+                                            Content="{x:Bind Vm.OsBtnText, Mode=OneWay}"
+                                            IsEnabled="{x:Bind Vm.ToolsEnabled, Mode=OneWay}"
+                                            Click="OnOsToggleClick" />
                                     </views:AutomationStackPanel>
 
                                     <!-- 5 备注内联编辑（默认折叠）：输入列限宽 760 + 保存 + 取消 -->
@@ -237,6 +243,60 @@
                                             Style="{StaticResource QuietButtonStyle}"
                                             Click="OnRebindCancelClick" />
                                     </views:AutomationGrid>
+
+                                    <!-- 7 开源标注面板（默认折叠，D-OS-23）：三枚单选 + 保存 + 取消 + 当前状态说明行；
+                                         列定义照备注面板；容器 Id 需自动化对等项（AutomationStackPanel） -->
+                                    <views:AutomationStackPanel
+                                        x:Name="DetailOsEdit"
+                                        AutomationProperties.AutomationId="DetailOsEdit"
+                                        Spacing="6"
+                                        Margin="0,2,0,0"
+                                        Visibility="{x:Bind Vm.OsEditVis, Mode=OneWay}"
+                                        KeyDown="OnOsPanelKeyDown">
+                                        <views:AutomationGrid ColumnSpacing="8">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" MaxWidth="760" />
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel Grid.Column="0" Spacing="2">
+                                                <RadioButton
+                                                    x:Name="DetailOsAutoRadio"
+                                                    AutomationProperties.AutomationId="DetailOsAutoRadio"
+                                                    GroupName="DetailOs"
+                                                    IsEnabled="{x:Bind Vm.ToolsEnabled, Mode=OneWay}" />
+                                                <RadioButton
+                                                    x:Name="DetailOsOpenRadio"
+                                                    AutomationProperties.AutomationId="DetailOsOpenRadio"
+                                                    GroupName="DetailOs"
+                                                    IsEnabled="{x:Bind Vm.ToolsEnabled, Mode=OneWay}" />
+                                                <RadioButton
+                                                    x:Name="DetailOsClosedRadio"
+                                                    AutomationProperties.AutomationId="DetailOsClosedRadio"
+                                                    GroupName="DetailOs"
+                                                    IsEnabled="{x:Bind Vm.ToolsEnabled, Mode=OneWay}" />
+                                            </StackPanel>
+                                            <Button
+                                                x:Name="DetailOsSaveBtn"
+                                                AutomationProperties.AutomationId="DetailOsSaveBtn"
+                                                Grid.Column="1"
+                                                IsEnabled="{x:Bind Vm.ToolsEnabled, Mode=OneWay}"
+                                                Click="OnOsSaveClick" />
+                                            <Button
+                                                x:Name="DetailOsCancelBtn"
+                                                AutomationProperties.AutomationId="DetailOsCancelBtn"
+                                                Grid.Column="2"
+                                                Style="{StaticResource QuietButtonStyle}"
+                                                IsEnabled="{x:Bind Vm.ToolsEnabled, Mode=OneWay}"
+                                                Click="OnOsCancelClick" />
+                                        </views:AutomationGrid>
+                                        <TextBlock
+                                            x:Name="DetailOsStateText"
+                                            AutomationProperties.AutomationId="DetailOsStateText"
+                                            Style="{StaticResource HintTextBlockStyle}"
+                                            TextWrapping="Wrap"
+                                            Text="{x:Bind Vm.OsStateText, Mode=OneWay}" />
+                                    </views:AutomationStackPanel>
                                 </StackPanel>
                             </Border>
                         </views:AutomationContentControl>

@@ -48,8 +48,13 @@ public sealed record StackDetail(string Name, JsonElement? Manifest, List<string
 /// <summary>GET /api/engine/catalog 的一条（只收解析成功且 type=techstack 的；templates 恒空，不建模）。</summary>
 public sealed record CatalogStack(string Name, string? Title, string? Origin);
 
-/// <summary>GET /api/engine/catalog 的载荷（Version/Root 取顶层 engine 节）。</summary>
-public sealed record EngineCatalog(string? Version, string? Root, List<CatalogStack>? Stacks);
+/// <summary>GET /api/engine/catalog 的载荷（Version/Root 取顶层 engine 节）。
+/// GitUserName（D-OS-9）：本机 git 配置里的 user.name（读不到为 null），孵化向导的版权人默认值。</summary>
+public sealed record EngineCatalog(string? Version, string? Root, List<CatalogStack>? Stacks, string? GitUserName = null);
+
+/// <summary>孵化向导的开源载荷（D-OS-8 / D-OS-22）：Enabled=false 时请求体只有现有六字段；
+/// Enabled=true 时追加 openSource:true 与 license / copyrightHolder / tagline 三字段。</summary>
+public sealed record WizardOpenSource(bool Enabled, string License, string CopyrightHolder, string? Tagline);
 
 /// <summary>POST /api/projects/wizard 的载荷。Report 弱契约：null = 零栈（未激活）；否则激活报告对象
 /// （status=activated|refused 等，消费端只读 status）。</summary>
@@ -89,7 +94,11 @@ public sealed partial class EngineApi
         var root = doc.RootElement;
         var engine = Required<StacksEngine>(root, "engine");
         var stacks = Required<List<CatalogStack>>(root, "stacks");
-        return new EngineCatalog(engine.Version, engine.Root, stacks);
+        // gitUserName 顶层字段（D-OS-9）：字符串或 null；老服务端缺键按 null 防御
+        var gitUserName = root.TryGetProperty("gitUserName", out var gn) && gn.ValueKind == JsonValueKind.String
+            ? gn.GetString()
+            : null;
+        return new EngineCatalog(engine.Version, engine.Root, stacks, gitUserName);
     }
 
     /// <summary>POST /api/stacks —— 新建技术栈（S4）：只落骨架 + 即刻 check，不激活、不碰任何项目仓。
@@ -119,6 +128,32 @@ public sealed partial class EngineApi
         // Report 照 ActivateAsync 的写法（EngineApi.cs）：有且是对象才 Clone()，否则 null
         // Report 照 ActivateAsync 的写法（EngineApi.cs）：有且是对象才 Clone()，否则 null；
         // 局部显式标 JsonElement?（三元无目标类型时 JsonElement 与 null 推不出共同类型 → CS0173）
+        JsonElement? report = root.TryGetProperty("report", out var rep) && rep.ValueKind == JsonValueKind.Object ? rep.Clone() : null;
+        return new WizardResult(project, report);
+    }
+
+    /// <summary>POST /api/projects/wizard 带开源参数（D-OS-8 / D-OS-22）：openSource 未启用（null 或
+    /// Enabled=false）时与七参重载完全同形；启用时在六字段后追加 openSource:true、license、
+    /// copyrightHolder、tagline（字段值照现有口径裁剪首尾空白）。</summary>
+    public async Task<WizardResult> RunWizardAsync(string name, string title, string parentDir, string idea, string note, IReadOnlyList<string> stacks, WizardOpenSource? openSource, CancellationToken ct = default)
+    {
+        if (openSource is not { Enabled: true })
+            return await RunWizardAsync(name, title, parentDir, idea, note, stacks, ct);
+        using var doc = await SendAsync(HttpMethod.Post, "api/projects/wizard", new
+        {
+            name = name.Trim(),
+            title = title.Trim(),
+            parentDir = parentDir.Trim(),
+            idea = idea.Trim(),
+            note = note.Trim(),
+            stacks,
+            openSource = true,
+            license = openSource.License.Trim(),
+            copyrightHolder = openSource.CopyrightHolder.Trim(),
+            tagline = (openSource.Tagline ?? "").Trim(),
+        }, ct);
+        var root = doc.RootElement;
+        var project = Required<ProjectEntry>(root, "project");
         JsonElement? report = root.TryGetProperty("report", out var rep) && rep.ValueKind == JsonValueKind.Object ? rep.Clone() : null;
         return new WizardResult(project, report);
     }

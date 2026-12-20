@@ -1,0 +1,715 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>功能模块区 · 方案候选</title>
+<style>
+  /* ===== 页面自身（候选选择器）——沿 engine 工作台的设计变量 ===== */
+  :root { --bg:#0f1419; --panel:#1a2129; --panel-2:#212b36; --border:#2d3a47; --text:#d7e0e8; --muted:#8494a4; --ok:#3fb950; --warn:#d29922; --fail:#f85149; --accent:#58a6ff; }
+  :root[data-theme="light"] { --bg:#f4f6f9; --panel:#ffffff; --panel-2:#eaeff5; --border:#d5dde6; --text:#1f2a37; --muted:#5f7086; --ok:#1a7f37; --warn:#9a6700; --fail:#cf222e; --accent:#0969da; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body { background: var(--bg); color: var(--text); font: 14px/1.6 "Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI", "Microsoft YaHei", sans-serif; }
+  button, input { font: inherit; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+  .page-head { max-width: 2400px; margin: 0 auto; padding: 20px 24px 8px; }
+  .page-head h1 { margin: 0 0 4px; font-size: 20px; font-weight: 600; }
+  .page-head p { margin: 0; color: var(--muted); max-width: 110ch; }
+
+  .controls { max-width: 2400px; margin: 12px auto 0; padding: 12px 24px; display: flex; flex-wrap: wrap; gap: 10px 24px; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); background: var(--panel); position: sticky; top: 0; z-index: 5; }
+  .ctl { border: 0; margin: 0; padding: 0; display: flex; align-items: center; gap: 8px; }
+  .ctl legend { float: left; padding: 6px 0; margin-right: 2px; color: var(--muted); font-size: 12px; }
+  .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
+  .seg label { display: block; }
+  .seg input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+  .seg span { display: block; padding: 5px 12px; font-size: 13px; color: var(--muted); cursor: pointer; border-left: 1px solid var(--border); }
+  .seg label:first-child span { border-left: 0; }
+  .seg label:hover span { color: var(--text); background: var(--panel-2); }
+  .seg input:checked + span { color: var(--accent); background: var(--panel-2); font-weight: 600; }
+  .seg input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .seg .rec { font-size: 11px; margin-left: 6px; color: var(--ok); }
+
+  .main { max-width: 2400px; margin: 0 auto; padding: 16px 24px 120px; display: grid; gap: 16px; }
+  .stages { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
+  .stages.both { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  @media (max-width: 1380px) { .stages.both { grid-template-columns: minmax(0, 1fr); } }
+  .stage { border: 1px solid var(--border); border-radius: 8px; overflow: hidden; background: var(--bg); }
+  .stage-label { padding: 6px 12px; font-size: 12px; color: var(--muted); background: var(--panel); border-bottom: 1px solid var(--border); }
+  .stage-label b { color: var(--text); font-weight: 600; }
+  .stage-note { margin: 0; padding: 10px 12px; font-size: 12px; color: var(--muted); border-top: 1px dashed var(--border); }
+
+  .brief { border: 1px solid var(--border); border-radius: 8px; background: var(--panel); padding: 14px 16px; }
+  .brief h2 { margin: 0 0 10px; font-size: 15px; font-weight: 600; }
+  .brief dl { margin: 0; display: grid; grid-template-columns: 112px 1fr; gap: 6px 12px; }
+  .brief dt { color: var(--muted); }
+  .brief dd { margin: 0; }
+  .brief .pick-row { margin-top: 12px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .pick-btn { background: var(--accent); color: #fff; border: 0; border-radius: 6px; padding: 7px 16px; font-size: 13px; cursor: pointer; }
+  .pick-btn[aria-pressed="true"] { background: var(--ok); }
+  :root[data-theme="light"] .pick-btn { color: #fff; }
+  .pick-state { color: var(--muted); }
+  .pick-state.picked { color: var(--ok); }
+  @media (max-width: 720px) { .brief dl { grid-template-columns: 1fr; } .brief dt { margin-top: 6px; } }
+
+  .pick-bar { position: fixed; left: 0; right: 0; bottom: 0; background: var(--panel); border-top: 1px solid var(--border); padding: 10px 24px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; z-index: 6; }
+  .pick-bar label { color: var(--muted); font-size: 13px; }
+  .pick-bar input { width: 260px; background: var(--bg); border: 1px solid var(--border); color: var(--text); border-radius: 6px; padding: 6px 10px; }
+  .pick-bar .copy { background: var(--panel-2); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 6px 12px; cursor: pointer; font-size: 13px; }
+  .pick-bar .hint { color: var(--muted); font-size: 12px; flex-basis: 100%; }
+
+  /* ===== 通用：下一分区的淡出占位 ===== */
+  .ghost-next { opacity: 0.42; }
+  .ghost-next .skeleton { height: 120px; margin-top: 8px; border: 1px dashed currentColor; border-radius: 8px; opacity: 0.35; }
+
+  /* ===== 外观一：Vue 过渡客户端（engine/gui，逐条取自 src/styles.css） ===== */
+  .look-vue { --font-sans: "Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI", "Noto Sans SC", "Microsoft YaHei", sans-serif; --font-mono: "JetBrains Mono", Consolas, "Cascadia Mono", monospace;
+    background: var(--bg); color: var(--text); font: 14px/1.6 var(--font-sans); }
+  .look-vue .top-nav { display: flex; justify-content: space-between; align-items: center; height: 40px; padding-left: 12px; background: var(--panel); border-bottom: 1px solid var(--border); }
+  .look-vue .nav-left { display: flex; align-items: center; gap: 9px; }
+  .look-vue .nav-logo { width: 20px; height: 20px; border-radius: 5px; background: linear-gradient(135deg, #3b6fd4, #7c5cd6); }
+  .look-vue .top-nav h1 { margin: 0; font-size: 13px; font-weight: 600; white-space: nowrap; }
+  .look-vue .top-nav h1 span { font-weight: 300; opacity: 0.85; }
+  .look-vue .app-nav { display: flex; align-items: center; gap: 4px; height: 40px; padding: 0 16px; background: var(--bg); border-bottom: 1px solid var(--border); }
+  .look-vue .nav-tab { position: relative; display: flex; align-items: center; height: 100%; padding: 0 14px; color: var(--muted); font-size: 13px; white-space: nowrap; }
+  .look-vue .nav-tab.on { color: var(--text); font-weight: 600; }
+  .look-vue .nav-tab.on::after { content: ""; position: absolute; left: 10px; right: 10px; bottom: -1px; height: 2px; border-radius: 2px 2px 0 0; background: var(--accent); }
+  .look-vue main { padding: 20px 24px; }
+  .look-vue .view { display: flex; flex-direction: column; gap: 16px; }
+  .look-vue .detail-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+  .look-vue .back-link { color: var(--muted); text-decoration: none; font-size: 13px; border: 1px solid var(--border); border-radius: 999px; padding: 2px 14px; }
+  .look-vue .mini-nav { display: flex; gap: 10px; }
+  .look-vue .mini-nav a { color: var(--muted); text-decoration: none; font-size: 13px; border: 1px solid var(--border); border-radius: 999px; padding: 2px 12px; }
+  .look-vue .project-head { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; }
+  .look-vue .project-head h2 { margin: 0; font-size: 16px; font-weight: 600; }
+  .look-vue .card-sub { color: var(--muted); font: 12px var(--font-mono); }
+  .look-vue .chips { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .look-vue .chip { padding: 2px 10px; border-radius: 999px; font-size: 12px; border: 1px solid var(--border); color: var(--muted); white-space: nowrap; }
+  .look-vue .chip.ok { color: var(--ok); border-color: transparent; background: color-mix(in srgb, var(--ok) 13%, transparent); }
+  .look-vue .chip.plain { color: var(--text); }
+  .look-vue .chip.info { color: var(--accent); border-color: transparent; background: color-mix(in srgb, var(--accent) 13%, transparent); }
+  .look-vue .active-name { color: var(--accent); font-weight: 600; }
+  .look-vue .head-tools { display: flex; gap: 8px; }
+  .look-vue button { background: var(--panel-2); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 6px 12px; font-size: 13px; cursor: pointer; font-family: inherit; }
+  .look-vue button.ghost { opacity: 0.6; }
+  .look-vue .pipe-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 13px; }
+  .look-vue .pipe-label { color: var(--muted); font-size: 12px; }
+  .look-vue .pipe-track { display: inline-flex; gap: 7px; letter-spacing: 1px; }
+  .look-vue .pipe-dot { color: var(--muted); }
+  .look-vue .pipe-dot.complete { color: var(--ok); }
+  .look-vue .pipe-dot.in_progress, .look-vue .pipe-dot.cur { color: var(--accent); }
+  .look-vue .pipe-cmd { font: 12px var(--font-mono); background: var(--panel-2); border-radius: 4px; padding: 1px 6px; }
+  .look-vue .muted { color: var(--muted); }
+  .look-vue .empty { color: var(--muted); padding: 30px 0; text-align: center; }
+  .look-vue .err-msg { color: var(--fail); font-size: 12px; word-break: break-all; }
+  .look-vue .detail-section { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; }
+  .look-vue .detail-section h3 { margin: 0 0 10px; font-size: 14px; color: var(--accent); font-weight: 600; }
+  .look-vue .detail-head { display: flex; justify-content: space-between; align-items: center; }
+  /* —— 功能模块区（新增样式类，按 00-decisions D-PM-7）—— */
+  .look-vue .mod-summary { font-size: 12px; font-weight: 400; margin-left: 10px; }
+  .look-vue .mod-list { border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+  .look-vue .mod-row + .mod-row { border-top: 1px solid var(--border); }
+  .look-vue .mod-row-head { display: grid; grid-template-columns: auto auto 1fr auto auto; column-gap: 10px; align-items: center; padding: 6px 10px 6px 26px; font-size: 13px; position: relative; cursor: pointer; list-style: none; }
+  .look-vue .mod-row-head::-webkit-details-marker { display: none; }
+  .look-vue .mod-row-head::before { content: "▸" / ""; position: absolute; left: 10px; color: var(--muted); font-size: 11px; }
+  .look-vue .mod-row[open] > .mod-row-head::before { content: "▾" / ""; }
+  .look-vue .mod-row[open] > .mod-row-head { background: var(--panel-2); }
+  .look-vue .mod-name { font: 13px var(--font-mono); color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 260px; }
+  .look-vue .mod-domain, .look-vue .mod-seg { font-size: 12px; color: var(--muted); }
+  .look-vue .mod-detail { padding: 4px 10px 8px 26px; font-size: 12px; color: var(--muted); border-top: 1px dashed var(--border); }
+  .look-vue .mod-list + button { margin-top: 8px; }
+  .look-vue .mod-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 8px; }
+  .look-vue .mod-card { background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+  .look-vue .mod-card-top { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .look-vue .mod-card-name { margin: 0; font: 600 13px var(--font-mono); flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .look-vue .mod-track { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+  .look-vue .mod-seg-cell { display: block; height: 6px; border-radius: 3px; background: transparent; border: 1px dashed var(--border); }
+  .look-vue .mod-seg-cell.complete { background: var(--ok); border-color: transparent; }
+  .look-vue .mod-seg-cell.in_progress { background: var(--accent); border-color: transparent; }
+  .look-vue .mod-seg-cell.pending { background: var(--border); border-color: transparent; }
+  .look-vue .mod-board { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  @media (max-width: 720px) { .look-vue .mod-board { grid-template-columns: minmax(0, 1fr); } }
+  .look-vue .mod-col { border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; min-height: 72px; }
+  .look-vue .mod-col-head { display: flex; justify-content: space-between; align-items: baseline; font-size: 13px; font-weight: 600; margin-bottom: 6px; }
+  .look-vue .mod-col-count { color: var(--muted); font-weight: 400; font-size: 12px; }
+  .look-vue .mod-tile { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; padding: 6px 2px; font-size: 13px; min-width: 0; }
+  .look-vue .mod-tile + .mod-tile { border-top: 1px solid var(--border); }
+  .look-vue .mod-tile .mod-name { flex: 1 1 100%; min-width: 0; max-width: none; }
+  .look-vue .mod-tile-sub { display: flex; align-items: center; gap: 8px; }
+  .look-vue .mod-dots { display: inline-flex; gap: 5px; flex: none; }
+  .look-vue .mod-dots svg { display: block; }
+  .look-vue .mod-col-empty { color: var(--muted); font-size: 13px; padding: 4px 2px; }
+
+  /* ===== 外观二：WinUI 3 原生客户端（engine/gui-winui，Fluent 观感示意；颜色为近似值） ===== */
+  .look-winui { --w-bg:#202020; --w-card:rgba(255,255,255,0.0512); --w-card2:rgba(255,255,255,0.0837); --w-stroke:rgba(255,255,255,0.0837); --w-strong:rgba(255,255,255,0.5442); --w-text:#ffffff; --w-text2:rgba(255,255,255,0.606); --w-text3:rgba(255,255,255,0.4424); --w-subtle:rgba(255,255,255,0.0605); --w-accent:#4cc2ff; --w-ok:#6ccb5f; --w-ok-bg:rgba(108,203,95,0.14); --w-attn:#99cdff; --w-attn-bg:rgba(153,205,255,0.12); --w-crit:#ff99a4;
+    background: var(--w-bg); color: var(--w-text); font: 14px/1.57 "Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI", "Microsoft YaHei", sans-serif; }
+  .look-winui[data-theme="light"] { --w-bg:#f3f3f3; --w-card:rgba(255,255,255,0.7); --w-card2:rgba(255,255,255,0.5); --w-stroke:rgba(0,0,0,0.0578); --w-strong:rgba(0,0,0,0.45); --w-text:#1a1a1a; --w-text2:rgba(0,0,0,0.606); --w-text3:rgba(0,0,0,0.44); --w-subtle:rgba(0,0,0,0.0373); --w-accent:#0078d4; --w-ok:#0f7b0f; --w-ok-bg:rgba(15,123,15,0.10); --w-attn:#005fb8; --w-attn-bg:rgba(0,95,184,0.10); --w-crit:#c42b1c; }
+  .look-winui .w-titlebar { height: 32px; display: flex; align-items: center; padding: 0 14px; gap: 8px; font-size: 12px; color: var(--w-text2); }
+  .look-winui .w-titlebar .w-drag { flex: 1; text-align: center; }
+  .look-winui .w-logo { width: 16px; height: 16px; border-radius: 4px; background: linear-gradient(135deg, #3b6fd4, #7c5cd6); }
+  .look-winui .w-nav { display: flex; gap: 4px; padding: 4px 12px 0; border-bottom: 1px solid var(--w-stroke); }
+  .look-winui .w-nav-item { padding: 7px 14px; font-size: 14px; color: var(--w-text2); position: relative; }
+  .look-winui .w-nav-item.on { color: var(--w-text); font-weight: 600; }
+  .look-winui .w-nav-item.on::after { content: ""; position: absolute; left: 14px; right: 14px; bottom: 0; height: 3px; border-radius: 2px; background: var(--w-accent); }
+  .look-winui .w-main { padding: 10px 24px 24px; display: flex; flex-direction: column; gap: 16px; }
+  .look-winui .w-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+  .look-winui .w-link { color: var(--w-accent); font-size: 14px; }
+  .look-winui .w-pills { display: flex; gap: 6px; flex-wrap: wrap; }
+  .look-winui .w-pill { border: 1px solid var(--w-strong); border-radius: 10px; padding: 3px 8px; font-size: 13px; color: var(--w-text2); }
+  .look-winui .w-card { background: var(--w-card); border: 1px solid var(--w-stroke); border-radius: 8px; padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; }
+  .look-winui .w-title { font-size: 16px; font-weight: 600; }
+  .look-winui .w-sub { font: 12px "Cascadia Mono", Consolas, monospace; color: var(--w-text2); }
+  .look-winui .w-chiprow { display: flex; gap: 6px; flex-wrap: wrap; margin-top: -3px; }
+  .look-winui .w-chip { border-radius: 10px; padding: 2px 9px; font-size: 12px; background: var(--w-subtle); color: var(--w-text2); white-space: nowrap; display: inline-block; }
+  .look-winui .w-chip.ok { background: var(--w-ok-bg); color: var(--w-ok); }
+  .look-winui .w-chip.attn { background: var(--w-attn-bg); color: var(--w-attn); }
+  .look-winui .w-chip.strong { color: var(--w-text); font-weight: 600; }
+  .look-winui .w-btnrow { display: flex; gap: 8px; }
+  .look-winui .w-btn { background: var(--w-subtle); color: var(--w-text); border: 1px solid var(--w-subtle); border-bottom-color: var(--w-strong); border-radius: 4px; padding: 4px 12px; font-size: 14px; min-height: 32px; font-family: inherit; cursor: pointer; }
+  .look-winui .w-btn.quiet { background: transparent; border-color: transparent; color: var(--w-text2); min-height: 0; padding: 4px 10px; }
+  .look-winui .w-hint { font-size: 12px; color: var(--w-text2); }
+  .look-winui .w-glyph { font-family: "Segoe Fluent Icons", "Segoe MDL2 Assets"; font-size: 14px; line-height: 1; display: inline-block; }
+  .look-winui .w-section { background: var(--w-card); border: 1px solid var(--w-stroke); border-radius: 8px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
+  .look-winui .w-sec-title { font-size: 14px; font-weight: 600; }
+  .look-winui .w-pipebar { display: grid; grid-template-columns: auto 1fr auto; column-gap: 10px; align-items: center; }
+  .look-winui .w-pipebar .w-dots { display: inline-flex; gap: 7px; }
+  .look-winui .w-dot.ok { color: var(--w-ok); } .look-winui .w-dot.cur { color: var(--w-accent); } .look-winui .w-dot.pending { color: var(--w-text2); }
+  .look-winui .w-cmdbtn { display: inline-flex; gap: 10px; align-items: center; }
+  .look-winui .w-cmd { font: 12px "Cascadia Mono", Consolas, monospace; background: var(--w-card2); border-radius: 4px; padding: 1px 6px; color: var(--w-text2); }
+  .look-winui .w-state { display: grid; grid-template-columns: auto 1fr; column-gap: 10px; justify-content: center; padding: 28px 24px 28px 0; align-items: start; }
+  .look-winui .w-ring { width: 28px; height: 28px; border-radius: 50%; border: 3px solid var(--w-attn-bg); border-top-color: var(--w-accent); animation: w-spin 1s linear infinite; }
+  @media (prefers-reduced-motion: reduce) { .look-winui .w-ring { animation: none; } }
+  @keyframes w-spin { to { transform: rotate(360deg); } }
+  .look-winui .w-state .w-hint { padding-top: 3px; max-width: 760px; }
+  .look-winui .w-state .w-crit { color: var(--w-crit); font-size: 12px; padding-top: 3px; }
+  .look-winui .w-state .w-subtext { font-size: 12px; color: var(--w-text2); margin-top: 4px; }
+  /* —— 功能模块分区（新增，按 00-decisions D-PM-8）—— */
+  .look-winui .w-exp { border: 1px solid var(--w-stroke); border-radius: 4px; background: var(--w-card); }
+  .look-winui .w-exp + .w-exp { margin-top: 4px; }
+  .look-winui .w-exp-head { display: grid; grid-template-columns: 12px auto auto 1fr auto auto; column-gap: 10px; align-items: center; padding: 10px 14px; cursor: pointer; min-height: 44px; user-select: none; }
+  .look-winui .w-exp-head .w-glyph.w-chevron { color: var(--w-text2); transition: transform 0.15s; }
+  @media (prefers-reduced-motion: reduce) { .look-winui .w-exp-head .w-glyph.w-chevron { transition: none; } }
+  .look-winui .w-exp.open .w-chevron { transform: rotate(180deg); }
+  .look-winui .w-exp-head:hover { background: var(--w-subtle); }
+  .look-winui .w-name { font: 14px "Cascadia Mono", Consolas, monospace; color: var(--w-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 260px; }
+  .look-winui .w-exp-body { padding: 0 14px 12px 36px; }
+  .look-winui .w-list + .w-btn { align-self: flex-start; }
+  .look-winui .w-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
+  .look-winui .w-mcard { border: 1px solid var(--w-stroke); background: var(--w-card); border-radius: 8px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+  .look-winui .w-mcard-top { display: grid; grid-template-columns: auto auto 1fr auto; column-gap: 8px; align-items: center; }
+  .look-winui .w-mcard .w-name { font-weight: 600; max-width: none; }
+  .look-winui .w-track { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+  .look-winui .w-cell { height: 6px; border-radius: 3px; border: 1px solid var(--w-stroke); }
+  .look-winui .w-cell.complete { background: var(--w-ok); border-color: transparent; }
+  .look-winui .w-cell.in_progress { background: var(--w-accent); border-color: transparent; }
+  .look-winui .w-cell.pending { background: var(--w-strong); border-color: transparent; }
+  .look-winui .w-board { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+  @media (max-width: 720px) { .look-winui .w-board { grid-template-columns: minmax(0, 1fr); } }
+  .look-winui .w-col { background: var(--w-card); border: 1px solid var(--w-stroke); border-radius: 8px; padding: 4px 12px 8px; min-height: 72px; }
+  .look-winui .w-col-head { display: flex; justify-content: space-between; align-items: baseline; font-size: 14px; font-weight: 600; padding: 6px 0; }
+  .look-winui .w-col-head .w-hint { font-weight: 400; }
+  .look-winui .w-tile { display: grid; grid-template-columns: minmax(0, 1fr); row-gap: 2px; padding: 6px 2px; min-width: 0; }
+  .look-winui .w-tile .w-name { max-width: none; }
+  .look-winui .w-tile-sub { display: grid; grid-template-columns: auto auto; column-gap: 8px; align-items: center; }
+  .look-winui .w-tile .w-dots { display: inline-flex; gap: 5px; }
+  .look-winui .w-col-empty { color: var(--w-text2); font-size: 14px; padding: 4px 2px; }
+</style>
+</head>
+<body>
+<header class="page-head">
+  <h1>功能模块区 · 方案候选</h1>
+  <p>三个候选的位置（流水线条下方）、数据、标题、四态文案、排序与折叠规则都相同，只有「有内容」时的形态不同。切换上面的开关逐项比较，比较完点「选这个方案」，把底部的回复发回去即可。两端并排时每个预览只分到窗口的一半宽，想看接近真实窗口的宽度就切到单端。</p>
+</header>
+
+<form class="controls" id="controls" aria-label="预览设置">
+  <fieldset class="ctl"><legend>候选</legend>
+    <div class="seg" id="segCand">
+      <label><input type="radio" name="cand" value="A" checked><span>A 清单<span class="rec">推荐</span></span></label>
+      <label><input type="radio" name="cand" value="B"><span>B 卡片</span></label>
+      <label><input type="radio" name="cand" value="C"><span>C 看板</span></label>
+    </div>
+  </fieldset>
+  <fieldset class="ctl"><legend>客户端外观</legend>
+    <div class="seg">
+      <label><input type="radio" name="look" value="both" checked><span>两端并排</span></label>
+      <label><input type="radio" name="look" value="vue"><span>Vue 过渡客户端</span></label>
+      <label><input type="radio" name="look" value="winui"><span>WinUI 原生客户端</span></label>
+    </div>
+  </fieldset>
+  <fieldset class="ctl"><legend>分区状态</legend>
+    <div class="seg">
+      <label><input type="radio" name="state" value="content" checked><span>有内容</span></label>
+      <label><input type="radio" name="state" value="loading"><span>加载</span></label>
+      <label><input type="radio" name="state" value="empty"><span>空</span></label>
+      <label><input type="radio" name="state" value="noindex"><span>读不到·无索引</span></label>
+      <label><input type="radio" name="state" value="badyaml"><span>读不到·INDEX 无法解析</span></label>
+      <label><input type="radio" name="state" value="error"><span>出错</span></label>
+      <label><input type="radio" name="state" value="legacy"><span>老服务端</span></label>
+    </div>
+  </fieldset>
+  <fieldset class="ctl"><legend>模块数</legend>
+    <div class="seg">
+      <label><input type="radio" name="n" value="1"><span>1 个</span></label>
+      <label><input type="radio" name="n" value="6" checked><span>6 个</span></label>
+      <label><input type="radio" name="n" value="18"><span>18 个</span></label>
+    </div>
+  </fieldset>
+  <fieldset class="ctl"><legend>界面语言</legend>
+    <div class="seg">
+      <label><input type="radio" name="lang" value="zh" checked><span>中文</span></label>
+      <label><input type="radio" name="lang" value="en"><span>English</span></label>
+    </div>
+  </fieldset>
+  <fieldset class="ctl"><legend>明暗</legend>
+    <div class="seg">
+      <label><input type="radio" name="theme" value="dark" checked><span>深色</span></label>
+      <label><input type="radio" name="theme" value="light"><span>浅色</span></label>
+    </div>
+  </fieldset>
+</form>
+
+<main class="main">
+  <section class="stages" id="stages" aria-label="项目详情页局部预览"></section>
+  <section class="brief" id="brief" aria-live="polite"></section>
+</main>
+
+<footer class="pick-bar">
+  <label for="replyText">回复</label>
+  <input id="replyText" type="text" readonly value="" aria-label="要回复的内容">
+  <button class="copy" type="button" id="copyBtn">复制</button>
+  <span class="pick-state" id="pickState"></span>
+  <span class="hint">排序、折叠阈值、是否进锚点导航、是否显示域标注这几项另有默认值（见 00-decisions.md「待定事项」）；要改的话在回复里加一句就行。</span>
+</footer>
+
+<script>
+(function () {
+  'use strict';
+
+  // ---- 数据：中性示例。模块级状态由下面同一套规则算出（与 lib/pipeline.js 的归一一致），不是手工编排 ----
+  var STAGE_IDS = ['design', 'gate1', 'backend', 'frontend', 'gate2'];
+  var TITLES = {
+    zh: ['设计 D0-D4', 'Gate 1', '后端 B1-B7', '前端 F1-F4', 'Gate 2'],
+    en: ['Design D0-D4', 'Gate 1', 'Backend B1-B7', 'Frontend F1-F4', 'Gate 2'],
+  };
+  var ALL = ['complete', 'complete', 'complete', 'complete', 'complete'];
+  var NONE = ['pending', 'pending', 'pending', 'pending', 'pending'];
+  var SET6 = [
+    { name: 'auth', domain: 'core', stages: ALL },
+    { name: 'order-entry', domain: 'core', stages: ['complete', 'complete', 'in_progress', 'pending', 'pending'] },
+    { name: 'reports', domain: 'supporting', stages: ['in_progress', 'pending', 'pending', 'pending', 'pending'] },
+    { name: 'settings', domain: 'supporting', stages: NONE },
+    { name: 'import-slice', domain: 'generic', stages: ['complete', null, null, null, null] },
+    { name: 'read-model', domain: 'core', stages: ['complete', 'in_progress', null, null, 'complete'] },
+  ];
+  var SET12 = [
+    { name: 'billing', domain: 'core', stages: ['in_progress', 'pending', 'pending', 'pending', 'pending'] },
+    { name: 'inventory', domain: 'core', stages: NONE },
+    { name: 'search', domain: 'supporting', stages: ALL },
+    { name: 'notify', domain: 'supporting', stages: ['complete', 'complete', 'complete', 'in_progress', 'pending'] },
+    { name: 'audit', domain: 'supporting', stages: NONE },
+    { name: 'export', domain: 'generic', stages: ['complete', 'complete', null, null, 'complete'] },
+    { name: 'profile', domain: 'core', stages: ['complete', 'in_progress', 'pending', 'pending', 'pending'] },
+    { name: 'tags', domain: 'supporting', stages: NONE },
+    { name: 'webhooks', domain: 'generic', stages: ['complete', 'complete', 'complete', 'complete', 'in_progress'] },
+    { name: 'backup', domain: 'supporting', stages: ALL },
+    { name: 'scheduler', domain: 'core', stages: NONE },
+    { name: 'metrics', domain: 'generic', stages: ['complete', null, null, null, null] },
+  ];
+  var SET1 = [{ name: 'demo-app', domain: 'core', stages: NONE }];
+  var FOLD_AT = 10;
+
+  var I18N = {
+    zh: {
+      shell: 'engine <span>工作台</span>', tabs: ['项目', '技术栈', '设置', '关于'],
+      back: '← 项目列表', nav: ['领域', '状态与操作', '激活', '文档'], note: '备注', rebind: '修改路径',
+      activeLabel: '激活:', path: 'D:\\Project\\demo-app', engine: 'engine-cli 1.1.4', windowTitle: 'demo-app — engine 工作台',
+      pipeline: '流水线', current: '当前 {n1}', copy: '复制', delivered: '已交付',
+      barPrefix: '流水线：', noIndex: '无流水线索引（向导新建自动生成，或 /design 后生成）', badYaml: 'INDEX 无法解析（可 /design 重建）',
+      title: '功能模块', summary: '共 {n1} 个 · 已完成 {n2} · 进行中 {n3} · 未开始 {n4}',
+      complete: '已完成', in_progress: '进行中', pending: '未开始',
+      segCount: '{n1}/{n2} 段完成', segSkipped: '另有 {n1} 段未声明或不适用，不计入', unnamed: '（未命名）',
+      empty: '还没有登记功能模块（INDEX 的 modules 节为空；/design 推进后写入）',
+      unreadable: '读不到功能模块：{n1}', loadFailed: '读取功能模块失败：{n1}', showAll: '展开全部（共 {n1} 个）', loading: '加载中…',
+      engineDown: '引擎不可用', none: '无', nextTitle: '领域视图',
+      errDetail: '路径不存在或非目录：D:\\Project\\engine-old（E-ROOT-1）',
+    },
+    en: {
+      shell: 'engine <span>Workbench</span>', tabs: ['Projects', 'Stacks', 'Settings', 'About'],
+      back: '← Project list', nav: ['Domains', 'Status & actions', 'Activation', 'Docs'], note: 'Note', rebind: 'Change path',
+      activeLabel: 'Active: ', path: 'D:\\Project\\demo-app', engine: 'engine-cli 1.1.4', windowTitle: 'demo-app — engine Workbench',
+      pipeline: 'Pipeline', current: 'Current {n1}', copy: 'Copy', delivered: 'Delivered',
+      barPrefix: 'Pipeline: ', noIndex: 'No pipeline index (generated by the wizard, or after /design)', badYaml: 'INDEX unparseable (/design can rebuild it)',
+      title: 'Feature modules', summary: '{n1} in total · {n2} done · {n3} in progress · {n4} not started',
+      complete: 'Done', in_progress: 'In progress', pending: 'Not started',
+      segCount: '{n1}/{n2} stages done', segSkipped: '{n1} stages not counted (undeclared or not applicable)', unnamed: '(unnamed)',
+      empty: 'No feature modules registered yet (the modules section of INDEX is empty; /design fills it in)',
+      unreadable: 'Cannot read feature modules: {n1}', loadFailed: 'Failed to load feature modules: {n1}', showAll: 'Show all ({n1})', loading: 'Loading…',
+      engineDown: 'Engine unavailable', none: 'none', nextTitle: 'Domain view',
+      errDetail: 'Path does not exist or is not a directory: D:\\Project\\engine-old (E-ROOT-1)',
+    },
+  };
+
+  var BRIEF = {
+    A: {
+      name: 'A 清单',
+      look: '一行一个模块：名称 · 域标注 · 「x/y 段完成」· 状态芯片。点一行展开它的五段明细（同时只开一行）。超过 10 个模块时只显示前 10 行，下面出「展开全部」。',
+      pro: '最省高度，和上面的流水线条密度一致；模块再多也稳；两端都照搬历史区已经过冒烟验证的展开方式（Vue 原生 details 行、WinUI 系统 Expander 行），新增面最小。向导新建的项目只有 1 个模块，一行不空。',
+      con: '五段明细要点开才看得到；观感比卡片平淡。WinUI 的行高随系统 Expander，比 Vue 的行高一些（历史区也是这样）。',
+      vue: '新组件 ModulesSection.vue；DetailView.vue 加一行；字典 12 键；样式 .chip.info 与 .mod-list / .mod-row / .mod-detail 等。',
+      winui: '新分区 ModulesSection.xaml(.cs)；登记表加一行；PipelineResult 记录扩两个字段；App.xaml 加一对强调色芯片样式；串表 12 键；check-res-keys 的前缀白名单加 Modules。',
+    },
+    B: {
+      name: 'B 卡片',
+      look: '自适应网格的模块卡（每张至少 280px 宽、末行靠左）：名称 · 域标注 · 状态芯片，下面一条五格分段进度条（设计 / Gate 1 / 后端 / 前端 / Gate 2；绿已完成、蓝进行中、灰未开始、虚线空格不计）和「x/y 段完成」。没有交互，全部信息摊开。',
+      pro: '五段进度不点就看到；和项目列表卡、技术栈卡是同一套卡片语言。',
+      con: '更占高度；只有 1 个模块时右边是一片留白（向导新建的项目就是 1 个模块）；分段条不带文字标签，含义靠悬停提示（与流水线条的五点同一惯例）。',
+      vue: '同 A 的组件与字典（少「另有 n 段不计入」一键）；样式换成 .mod-grid / .mod-card / .mod-track / .mod-seg-cell；没有展开状态。',
+      winui: '行清单的布局换成 AdaptiveGridLayout（本工程自写的「撑满 + 末行靠左」网格，最小 280）；模板换成卡片（新增局部卡片样式，BasedOn CardBorderStyle）；五段是 Grid 五个等分列的 Border 色块。',
+    },
+    C: {
+      name: 'C 看板',
+      look: '固定三列「进行中 ｜ 未开始 ｜ 已完成」，列头带计数；列内是紧凑条目：名称 + 五个小点（沿用流水线条的三态三色点）+ 「x/y 段完成」。空列保留并写「无」。窄窗折成一列。',
+      pro: '「什么在跑、什么没动」一眼分清；列头的计数把三种状态分开列，比一行汇总更直观。',
+      con: '1–3 个模块的项目有两列是空的；每个条目的信息最少（没有域标注、没有五段文字）；长模块名在三列里容易截断；两端的布局代码最多（窄窗折行）。',
+      vue: '同 A 的组件与字典（少「另有 n 段不计入」一键）；样式换成 .mod-board / .mod-col / .mod-tile / .mod-dots；小点用 CSS / 内联 SVG 画并配文字说明，不用字符点。',
+      winui: 'Grid 三个等分列，每列一个容器 + 一个 ItemsRepeater；小点是 FontIcon，阶段点样式要从 PipelineBarSection.xaml 上提到 App.xaml 才能共用；窄窗折行按元素实际宽度切列（AdaptiveTrigger 在本壳不生效，不能用）。',
+    },
+  };
+
+  var S = { cand: 'A', look: 'both', state: 'content', n: 6, lang: 'zh', theme: 'dark', picked: null, showAll: false, open: null };
+
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function fmt(t, p) { return String(t).replace(/\{(\w+)\}/g, function (m, k) { return p && p[k] !== undefined ? String(p[k]) : m; }); }
+  function T(key, p) { var v = I18N[S.lang][key]; return p ? fmt(v, p) : v; }
+
+  // ---- 判定（与 lib/pipeline.js 同一条规则）----
+  function derive(m) {
+    var all = m.stages.filter(function (s) { return s !== null; });
+    var counted = all.length, done = all.filter(function (s) { return s === 'complete'; }).length;
+    var status = !all.length ? 'pending' : all.every(function (s) { return s === 'complete'; }) ? 'complete' : all.every(function (s) { return s === 'pending'; }) ? 'pending' : 'in_progress';
+    return { name: m.name, domain: m.domain, stages: m.stages, status: status, counted: counted, done: done };
+  }
+  function aggregateStage(i, mods) {
+    var a = mods.map(function (m) { return m.stages[i]; }).filter(function (s) { return s !== null; });
+    return !a.length ? 'pending' : a.every(function (s) { return s === 'complete'; }) ? 'complete' : a.every(function (s) { return s === 'pending'; }) ? 'pending' : 'in_progress';
+  }
+  var RANK = { in_progress: 0, pending: 1, complete: 2 };
+  function sorted(mods) { return mods.map(function (m, i) { var d = derive(m); d.idx = i; return d; }).sort(function (a, b) { return RANK[a.status] - RANK[b.status] || a.idx - b.idx; }); }
+  function summaryOf(mods) {
+    var c = { complete: 0, in_progress: 0, pending: 0 };
+    mods.forEach(function (m) { c[m.status]++; });
+    return { total: mods.length, complete: c.complete, inProgress: c.in_progress, pending: c.pending };
+  }
+
+  function detailText(m) {
+    var parts = [];
+    m.stages.forEach(function (s, i) { if (s !== null) parts.push(TITLES[S.lang][i] + ' ' + T(s)); });
+    var skipped = m.stages.filter(function (s) { return s === null; }).length;
+    var text = parts.join(' · ');
+    if (skipped) text += (S.lang === 'zh' ? '。' : '. ') + T('segSkipped', { n1: skipped });
+    return text;
+  }
+
+  // ---- 流水线条（现有分区，两种外观都照现状画）----
+  function pipeModel() {
+    if (S.state === 'noindex' || S.state === 'badyaml') return { kind: 'none' };
+    var mods = S.state === 'empty' ? [] : currentSet();
+    var st = STAGE_IDS.map(function (_, i) { return aggregateStage(i, mods); });
+    var first = -1;
+    for (var i = 0; i < st.length; i++) { if (st[i] !== 'complete') { first = i; break; } }
+    return { kind: first < 0 ? 'delivered' : 'open', statuses: st, current: first };
+  }
+  function currentSet() { return S.n === 1 ? SET1 : S.n === 18 ? SET6.concat(SET12) : SET6; }
+
+  // ---- Vue 外观 ----
+  function vueShell() {
+    var tabs = T('tabs').map(function (t, i) { return '<span class="nav-tab' + (i === 0 ? ' on' : '') + '">' + esc(t) + '</span>'; }).join('');
+    return '<div class="top-nav"><div class="nav-left"><span class="nav-logo" aria-hidden="true"></span><h1>' + T('shell') + '</h1></div></div>' +
+      '<nav class="app-nav" aria-label="主导航">' + tabs + '</nav>';
+  }
+  function vueHead() {
+    var nav = T('nav').map(function (t) { return '<a>' + esc(t) + '</a>'; }).join('');
+    return '<div class="detail-top"><a class="back-link" href="#" onclick="return false">' + esc(T('back')) + '</a><nav class="mini-nav">' + nav + '</nav></div>' +
+      '<div class="project-head"><h2>demo-app</h2><div class="card-sub">' + esc(T('path')) + ' · ' + esc(T('engine')) + '</div>' +
+      '<div class="chips"><span class="chip ok">doctor PASS</span><span class="chip plain">' + esc(T('activeLabel')) + ' <span class="active-name">demo-app</span></span></div>' +
+      '<div class="head-tools"><button type="button">' + esc(T('note')) + '</button><button type="button">' + esc(T('rebind')) + '</button></div></div>';
+  }
+  function vuePipe() {
+    var p = pipeModel();
+    if (p.kind === 'none') return '<div class="pipe-bar muted">' + esc(T('barPrefix')) + esc(T(S.state === 'badyaml' ? 'badYaml' : 'noIndex')) + '</div>';
+    var glyph = { complete: '●', in_progress: '◉', pending: '○' };
+    var dots = p.statuses.map(function (s, i) { return '<span class="pipe-dot ' + s + (i === p.current ? ' cur' : '') + '" title="' + esc(TITLES[S.lang][i] + ' · ' + s) + '">' + glyph[s] + '</span>'; }).join('');
+    var tail = p.kind === 'delivered'
+      ? '<span class="chip ok">' + esc(T('delivered')) + '</span>'
+      : '<span class="chip plain">' + esc(fmt(T('current'), { n1: TITLES[S.lang][p.current] })) + '</span><code class="pipe-cmd">/' + (p.current <= 1 ? 'design' : p.current <= 3 ? 'feature' : 'validate') + '</code><button type="button" class="ghost">' + esc(T('copy')) + '</button>';
+    return '<div class="pipe-bar"><span class="pipe-label">' + esc(T('pipeline')) + '</span><span class="pipe-track" aria-hidden="true">' + dots + '</span>' + tail + '</div>';
+  }
+  function vueStateLine(cls, text) { return '<div class="' + cls + '">' + esc(text) + '</div>'; }
+  function chipCls(status) { return status === 'complete' ? 'chip ok' : status === 'in_progress' ? 'chip info' : 'chip'; }
+  function segText(m) { return m.counted ? '<span class="mod-seg">' + esc(fmt(T('segCount'), { n1: m.done, n2: m.counted })) + '</span>' : ''; }
+
+  function vueModules() {
+    var head = '<div class="detail-head" style="margin:0 0 10px;"><h3 style="margin:0;">' + esc(T('title')) + '</h3></div>';
+    if (S.state === 'loading') return '<div class="detail-section" id="modules">' + head + vueStateLine('empty', T('loading')) + '</div>';
+    if (S.state === 'empty') return '<div class="detail-section" id="modules">' + head + vueStateLine('empty', T('empty')) + '</div>';
+    if (S.state === 'noindex' || S.state === 'badyaml') return '<div class="detail-section" id="modules">' + head + vueStateLine('empty', fmt(T('unreadable'), { n1: T(S.state === 'badyaml' ? 'badYaml' : 'noIndex') })) + '</div>';
+    if (S.state === 'error') return '<div class="detail-section" id="modules">' + head + vueStateLine('err-msg', fmt(T('loadFailed'), { n1: T('errDetail') })) + '</div>';
+    var all = sorted(currentSet());
+    var sm = summaryOf(all);
+    var headContent = '<div class="detail-head" style="margin:0 0 10px;"><h3 style="margin:0;">' + esc(T('title')) + '<span class="muted mod-summary">' + esc(fmt(T('summary'), { n1: sm.total, n2: sm.complete, n3: sm.inProgress, n4: sm.pending })) + '</span></h3></div>';
+    var hidden = all.length > FOLD_AT && !S.showAll ? all.length - FOLD_AT : 0;
+    var rows = hidden ? all.slice(0, FOLD_AT) : all;
+    var body = S.cand === 'A' ? vueListA(rows) : S.cand === 'B' ? vueCardsB(rows) : vueBoardC(rows);
+    var more = hidden ? '<button type="button" class="ghost" data-act="showall">' + esc(fmt(T('showAll'), { n1: all.length })) + '</button>' : '';
+    return '<div class="detail-section" id="modules">' + headContent + body + more + '</div>';
+  }
+  function vueListA(rows) {
+    return '<div class="mod-list">' + rows.map(function (m, i) {
+      var open = S.open === i ? ' open' : '';
+      return '<details class="mod-row" name="modules" data-row="' + i + '"' + open + '><summary class="mod-row-head">' +
+        '<span class="mod-name" title="' + esc(m.name) + '">' + esc(m.name) + '</span>' +
+        (m.domain ? '<span class="mod-domain">' + esc(m.domain) + '</span>' : '<span></span>') +
+        '<span></span>' + segText(m) + '<span class="' + chipCls(m.status) + '">' + esc(T(m.status)) + '</span></summary>' +
+        '<div class="mod-detail">' + esc(detailText(m)) + '</div></details>';
+    }).join('') + '</div>';
+  }
+  function vueCardsB(rows) {
+    return '<div class="mod-grid">' + rows.map(function (m) {
+      var cells = m.stages.map(function (s, i) { return '<span class="mod-seg-cell ' + (s === null ? 'na' : s) + '" title="' + esc(TITLES[S.lang][i] + (s === null ? '' : ' · ' + T(s))) + '"></span>'; }).join('');
+      return '<article class="mod-card"><div class="mod-card-top"><h4 class="mod-card-name" title="' + esc(m.name) + '">' + esc(m.name) + '</h4>' +
+        (m.domain ? '<span class="mod-domain">' + esc(m.domain) + '</span>' : '') +
+        '<span class="' + chipCls(m.status) + '">' + esc(T(m.status)) + '</span></div>' +
+        '<div class="mod-track" role="img" aria-label="' + esc(detailText(m)) + '">' + cells + '</div>' + segText(m) + '</article>';
+    }).join('') + '</div>';
+  }
+  function dotSvg(s) {
+    if (s === 'complete') return '<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="5" fill="var(--ok)"/><path d="M3.6 6.1l1.6 1.6 3.2-3.4" fill="none" stroke="var(--panel)" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    if (s === 'in_progress') return '<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="5" fill="var(--accent)"/></svg>';
+    if (s === 'pending') return '<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="4.3" fill="none" stroke="var(--muted)" stroke-width="1.3"/></svg>';
+    return '';
+  }
+  function vueBoardC(rows) {
+    var order = ['in_progress', 'pending', 'complete'];
+    return '<div class="mod-board">' + order.map(function (st) {
+      var items = rows.filter(function (m) { return m.status === st; });
+      var total = currentSet().map(derive).filter(function (m) { return m.status === st; }).length;
+      var bodyHtml = items.length ? items.map(function (m) {
+        var i = rows.indexOf(m);
+        return '<div class="mod-tile"><span class="mod-name" title="' + esc(m.name) + '">' + esc(m.name) + '</span>' +
+          '<span class="mod-tile-sub"><span class="mod-dots" role="img" aria-label="' + esc(detailText(m)) + '">' + m.stages.map(dotSvg).join('') + '</span>' + segText(m) + '</span></div>';
+      }).join('') : '<div class="mod-col-empty">' + esc(T('none')) + '</div>';
+      return '<section class="mod-col"><header class="mod-col-head"><span>' + esc(T(st)) + '</span><span class="mod-col-count">' + total + '</span></header>' + bodyHtml + '</section>';
+    }).join('') + '</div>';
+  }
+  function renderVue() {
+    var mods = S.state === 'legacy' ? '' : vueModules();
+    return '<div class="look-vue stage-app" data-theme="' + S.theme + '">' + vueShell() + '<main><section class="view">' + vueHead() + vuePipe() + mods +
+      '<div class="detail-section ghost-next"><h3>' + esc(T('nextTitle')) + '</h3><div class="skeleton"></div></div></section></main></div>';
+  }
+
+  // ---- WinUI 外观 ----
+  function winShell() {
+    var tabs = T('tabs').map(function (t, i) { return '<span class="w-nav-item' + (i === 0 ? ' on' : '') + '">' + esc(t) + '</span>'; }).join('');
+    return '<div class="w-titlebar"><span class="w-logo" aria-hidden="true"></span><span class="w-drag">' + esc(T('windowTitle')) + '</span><span class="w-glyph" aria-hidden="true">&#xE706;</span></div>' +
+      '<nav class="w-nav" aria-label="主导航">' + tabs + '</nav>';
+  }
+  function winHead() {
+    var pills = T('nav').map(function (t) { return '<span class="w-pill">' + esc(t) + '</span>'; }).join('');
+    return '<div class="w-top"><span class="w-link">' + esc(T('back')) + '</span><span class="w-pills">' + pills + '</span></div>' +
+      '<div class="w-card"><div class="w-title">demo-app</div><div class="w-sub">' + esc(T('path')) + ' · ' + esc(T('engine')) + '</div>' +
+      '<div class="w-chiprow"><span class="w-chip ok">doctor PASS</span><span class="w-chip">' + esc(T('activeLabel')) + ' <b>demo-app</b></span></div>' +
+      '<div class="w-btnrow"><button type="button" class="w-btn">' + esc(T('note')) + '</button><button type="button" class="w-btn">' + esc(T('rebind')) + '</button></div></div>';
+  }
+  function winPipe() {
+    var p = pipeModel();
+    if (p.kind === 'none') return '<div class="w-section"><span class="w-hint">' + esc(T('barPrefix')) + esc(T(S.state === 'badyaml' ? 'badYaml' : 'noIndex')) + '</span></div>';
+    var glyph = { complete: '&#xE930;', in_progress: '&#xEA3B;', pending: '&#xEA3A;' };
+    var dots = p.statuses.map(function (s, i) { return '<span class="w-glyph w-dot ' + (s === 'complete' ? 'ok' : s === 'in_progress' ? 'cur' : 'pending') + '">' + glyph[s] + '</span>'; }).join('');
+    var tail = p.kind === 'delivered'
+      ? '<span class="w-chip ok">' + esc(T('delivered')) + '</span>'
+      : '<span class="w-cmdbtn"><span class="w-chip">' + esc(fmt(T('current'), { n1: TITLES[S.lang][p.current] })) + '</span><span class="w-cmd">/' + (p.current <= 1 ? 'design' : p.current <= 3 ? 'feature' : 'validate') + '</span><button type="button" class="w-btn quiet">' + esc(T('copy')) + '</button></span>';
+    return '<div class="w-section"><div class="w-pipebar"><span class="w-hint">' + esc(T('pipeline')) + '</span><span class="w-dots">' + dots + '</span>' + tail + '</div></div>';
+  }
+  function winChip(status) { return status === 'complete' ? 'w-chip ok' : status === 'in_progress' ? 'w-chip attn' : 'w-chip'; }
+  function winState(kind, text, sub) {
+    var ring = kind === 'loading' ? '<span class="w-ring" aria-hidden="true"></span>' : '<span></span>';
+    var cls = kind === 'error' ? 'w-crit' : 'w-hint';
+    var subHtml = sub ? '<div class="w-subtext">' + esc(sub) + '</div>' : '';
+    return '<div class="w-section"><div class="w-sec-title">' + esc(T('title')) + '</div><div class="w-state">' + ring + '<div><div class="' + cls + '">' + esc(text) + '</div>' + subHtml + '</div></div></div>';
+  }
+  function winModules() {
+    if (S.state === 'loading') return winState('loading', T('loading'));
+    if (S.state === 'empty') return winState('empty', T('empty'));
+    if (S.state === 'noindex' || S.state === 'badyaml') return winState('empty', fmt(T('unreadable'), { n1: T(S.state === 'badyaml' ? 'badYaml' : 'noIndex') }));
+    if (S.state === 'error') return winState('error', T('engineDown'), T('errDetail'));
+    var all = sorted(currentSet());
+    var sm = summaryOf(all);
+    var hidden = all.length > FOLD_AT && !S.showAll ? all.length - FOLD_AT : 0;
+    var rows = hidden ? all.slice(0, FOLD_AT) : all;
+    var head = '<div><div class="w-sec-title">' + esc(T('title')) + '</div><div class="w-hint">' + esc(fmt(T('summary'), { n1: sm.total, n2: sm.complete, n3: sm.inProgress, n4: sm.pending })) + '</div></div>';
+    var body = S.cand === 'A' ? winListA(rows) : S.cand === 'B' ? winCardsB(rows) : winBoardC(rows);
+    var more = hidden ? '<button type="button" class="w-btn quiet" data-act="showall">' + esc(fmt(T('showAll'), { n1: all.length })) + '</button>' : '';
+    return '<div class="w-section">' + head + body + more + '</div>';
+  }
+  function winListA(rows) {
+    return '<div class="w-list">' + rows.map(function (m, i) {
+      var open = S.open === i;
+      return '<div class="w-exp' + (open ? ' open' : '') + '" data-row="' + i + '"><div class="w-exp-head" role="button" tabindex="0" aria-expanded="' + open + '">' +
+        '<span class="w-glyph w-chevron" aria-hidden="true">&#xE70D;</span>' +
+        '<span class="w-name" title="' + esc(m.name) + '">' + esc(m.name) + '</span>' +
+        (m.domain ? '<span class="w-hint">' + esc(m.domain) + '</span>' : '<span></span>') +
+        '<span></span>' + (m.counted ? '<span class="w-hint">' + esc(fmt(T('segCount'), { n1: m.done, n2: m.counted })) + '</span>' : '<span></span>') +
+        '<span class="' + winChip(m.status) + '">' + esc(T(m.status)) + '</span></div>' +
+        (open ? '<div class="w-exp-body"><span class="w-hint">' + esc(detailText(m)) + '</span></div>' : '') + '</div>';
+    }).join('') + '</div>';
+  }
+  function winCardsB(rows) {
+    return '<div class="w-grid">' + rows.map(function (m) {
+      var cells = m.stages.map(function (s, i) { return '<span class="w-cell ' + (s === null ? 'na' : s) + '" title="' + esc(TITLES[S.lang][i] + (s === null ? '' : ' · ' + T(s))) + '"></span>'; }).join('');
+      return '<div class="w-mcard"><div class="w-mcard-top"><span class="w-name" title="' + esc(m.name) + '">' + esc(m.name) + '</span>' +
+        (m.domain ? '<span class="w-hint">' + esc(m.domain) + '</span>' : '<span></span>') + '<span></span>' +
+        '<span class="' + winChip(m.status) + '">' + esc(T(m.status)) + '</span></div>' +
+        '<div class="w-track" role="img" aria-label="' + esc(detailText(m)) + '">' + cells + '</div>' +
+        (m.counted ? '<span class="w-hint">' + esc(fmt(T('segCount'), { n1: m.done, n2: m.counted })) + '</span>' : '') + '</div>';
+    }).join('') + '</div>';
+  }
+  function winBoardC(rows) {
+    var order = ['in_progress', 'pending', 'complete'];
+    var glyph = { complete: '&#xE930;', in_progress: '&#xEA3B;', pending: '&#xEA3A;' };
+    return '<div class="w-board">' + order.map(function (st) {
+      var items = rows.filter(function (m) { return m.status === st; });
+      var total = currentSet().map(derive).filter(function (m) { return m.status === st; }).length;
+      var bodyHtml = items.length ? items.map(function (m) {
+        var dots = m.stages.map(function (s) { return s === null ? '' : '<span class="w-glyph w-dot ' + (s === 'complete' ? 'ok' : s === 'in_progress' ? 'cur' : 'pending') + '">' + glyph[s] + '</span>'; }).join('');
+        return '<div class="w-tile"><span class="w-name" title="' + esc(m.name) + '">' + esc(m.name) + '</span>' +
+          '<span class="w-tile-sub"><span class="w-dots" role="img" aria-label="' + esc(detailText(m)) + '">' + dots + '</span>' +
+          (m.counted ? '<span class="w-hint">' + esc(fmt(T('segCount'), { n1: m.done, n2: m.counted })) + '</span>' : '<span></span>') + '</span></div>';
+      }).join('') : '<div class="w-col-empty">' + esc(T('none')) + '</div>';
+      return '<div class="w-col"><div class="w-col-head"><span>' + esc(T(st)) + '</span><span class="w-hint">' + total + '</span></div>' + bodyHtml + '</div>';
+    }).join('') + '</div>';
+  }
+  function renderWin() {
+    var mods = S.state === 'legacy' ? '' : winModules();
+    return '<div class="look-winui stage-app" data-theme="' + S.theme + '">' + winShell() + '<div class="w-main">' + winHead() + winPipe() + mods +
+      '<div class="w-section ghost-next"><div class="w-sec-title">' + esc(T('nextTitle')) + '</div><div class="skeleton"></div></div></div></div>';
+  }
+
+  // ---- 页面装配 ----
+  var stagesEl = document.getElementById('stages');
+  var briefEl = document.getElementById('brief');
+
+  function render() {
+    document.documentElement.setAttribute('data-theme', S.theme);
+    var looks = S.look === 'both' ? ['vue', 'winui'] : [S.look];
+    stagesEl.className = 'stages' + (S.look === 'both' ? ' both' : '');
+    var note = S.state === 'legacy'
+      ? '当前预览：本机服务的响应里没有 modules 字段（连着老服务端）——整个分区不显示，流水线条照常。'
+      : S.state === 'error'
+        ? '当前预览：首次取数失败（引擎不可用）——分区标题在、就地出错，不弹消息条。'
+        : (S.state === 'noindex' || S.state === 'badyaml')
+          ? '当前预览：读不到 INDEX——流水线条那一行不变，功能模块区用一句话说明原因。'
+          : S.state === 'empty'
+            ? '当前预览：INDEX 的 modules 节为空——分区在，空态一行。'
+            : S.state === 'loading'
+              ? '当前预览：首次取数在途。'
+              : S.n === 18 ? '当前预览：18 个模块，超过 10 个——只显示前 10 个，后面出「展开全部」（可以点）。' : '';
+    stagesEl.innerHTML = looks.map(function (l) {
+      var label = l === 'vue' ? '<b>Vue 过渡客户端</b>（engine/gui）' : '<b>WinUI 3 原生客户端</b>（engine/gui-winui，外观为示意，颜色以真机为准）';
+      return '<div class="stage"><div class="stage-label">' + label + '</div>' + (l === 'vue' ? renderVue() : renderWin()) + (note ? '<p class="stage-note">' + esc(note) + '</p>' : '') + '</div>';
+    }).join('');
+    renderBrief();
+  }
+
+  function renderBrief() {
+    var b = BRIEF[S.cand];
+    var isPicked = S.picked === S.cand;
+    briefEl.innerHTML = '<h2>' + esc(b.name) + '</h2><dl>' +
+      '<dt>长什么样</dt><dd>' + esc(b.look) + '</dd>' +
+      '<dt>好处</dt><dd>' + esc(b.pro) + '</dd>' +
+      '<dt>代价</dt><dd>' + esc(b.con) + '</dd>' +
+      '<dt>Vue 客户端</dt><dd>' + esc(b.vue) + '</dd>' +
+      '<dt>WinUI 客户端</dt><dd>' + esc(b.winui) + '</dd></dl>' +
+      '<div class="pick-row"><button type="button" class="pick-btn" id="pickBtn" aria-pressed="' + isPicked + '">' + (isPicked ? '已选这个方案' : '选这个方案') + '</button>' +
+      '<span class="pick-state' + (S.picked ? ' picked' : '') + '" id="pickStateBrief">' + (S.picked ? '当前选择：' + esc(BRIEF[S.picked].name) : '还没有选择') + '</span></div>';
+    document.getElementById('replyText').value = S.picked || '';
+    document.getElementById('pickState').textContent = S.picked ? '当前选择：' + BRIEF[S.picked].name + '——回复「' + S.picked + '」即可' : '还没有选择——比较后点上面的「选这个方案」';
+  }
+
+  // ---- 事件 ----
+  document.getElementById('controls').addEventListener('change', function (e) {
+    var t = e.target;
+    if (t.name === 'cand') S.cand = t.value;
+    else if (t.name === 'look') S.look = t.value;
+    else if (t.name === 'state') S.state = t.value;
+    else if (t.name === 'n') S.n = Number(t.value);
+    else if (t.name === 'lang') S.lang = t.value;
+    else if (t.name === 'theme') S.theme = t.value;
+    S.showAll = false; S.open = null;
+    syncUrl(); render();
+  });
+
+  document.getElementById('stages').addEventListener('click', function (e) {
+    var btn = e.target.closest('[data-act="showall"]');
+    if (btn) { S.showAll = true; render(); return; }
+    var head = e.target.closest('.w-exp-head');
+    if (head) {
+      var row = Number(head.parentNode.getAttribute('data-row'));
+      S.open = S.open === row ? null : row;
+      render();
+    }
+  });
+  document.getElementById('stages').addEventListener('keydown', function (e) {
+    var head = e.target.closest('.w-exp-head');
+    if (head && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); head.click(); }
+  });
+  // Vue 外观的原生 details：toggle 时同步单开状态
+  document.getElementById('stages').addEventListener('toggle', function (e) {
+    var d = e.target;
+    if (d && d.classList && d.classList.contains('mod-row') && d.open) {
+      S.open = Number(d.getAttribute('data-row'));
+      var others = document.querySelectorAll('.look-vue .mod-row[open]');
+      for (var i = 0; i < others.length; i++) { if (others[i] !== d) others[i].open = false; }
+    }
+  }, true);
+
+  document.getElementById('brief').addEventListener('click', function (e) {
+    if (e.target.closest('#pickBtn')) { S.picked = S.cand; renderBrief(); syncUrl(); }
+  });
+  document.getElementById('copyBtn').addEventListener('click', function () {
+    var v = S.picked || '';
+    var input = document.getElementById('replyText');
+    input.select();
+    if (v && navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(v).catch(function () { try { document.execCommand('copy'); } catch (err) { /* 留在输入框里可手动复制 */ } });
+    else { try { document.execCommand('copy'); } catch (err) { /* 同上 */ } }
+  });
+
+  function syncUrl() {
+    try {
+      var q = 'c=' + S.cand + '&look=' + S.look + '&state=' + S.state + '&n=' + S.n + '&lang=' + S.lang + '&theme=' + S.theme + (S.picked ? '&pick=' + S.picked : '');
+      history.replaceState(null, '', location.pathname + '?' + q);
+    } catch (err) { /* file:// 下个别浏览器不允许改地址栏：不影响使用 */ }
+  }
+  function readUrl() {
+    var q = new URLSearchParams(location.search);
+    if (q.get('c') && BRIEF[q.get('c')]) S.cand = q.get('c');
+    if (q.get('look') && /^(both|vue|winui)$/.test(q.get('look'))) S.look = q.get('look');
+    if (q.get('state') && /^(content|loading|empty|noindex|badyaml|error|legacy)$/.test(q.get('state'))) S.state = q.get('state');
+    if (q.get('n') && /^(1|6|18)$/.test(q.get('n'))) S.n = Number(q.get('n'));
+    if (q.get('lang') && /^(zh|en)$/.test(q.get('lang'))) S.lang = q.get('lang');
+    if (q.get('theme') && /^(dark|light)$/.test(q.get('theme'))) S.theme = q.get('theme');
+    if (q.get('pick') && BRIEF[q.get('pick')]) S.picked = q.get('pick');
+    if (q.get('open') !== null && q.get('open') !== '' && /^\d+$/.test(q.get('open'))) S.open = Number(q.get('open'));
+    if (q.get('all') === '1') S.showAll = true;
+    ['cand', 'look', 'state', 'n', 'lang', 'theme'].forEach(function (name) {
+      var el = document.querySelector('input[name="' + name + '"][value="' + S[name] + '"]');
+      if (el) el.checked = true;
+    });
+  }
+
+  readUrl();
+  render();
+})();
+</script>
+</body>
+</html>

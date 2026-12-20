@@ -4,8 +4,9 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:views="using:EngineGuiWinUI">
-    <!-- 设置页（D-WN-6.4，四节与 SettingsView.vue 一一对应）：引擎位置（输入框+选目录+保存+恢复自动探测
-         +当前生效/来源/版本显示）；样式风格（深/浅两张选项卡，带主题色样，即时生效+落库）；语言
+    <!-- 设置页（D-WN-6.4，五节与 SettingsView.vue 一一对应）：引擎位置（输入框+选目录+保存+恢复自动探测
+         +当前生效/来源/版本显示）；样式风格（深/浅两张选项卡，带主题色样，即时生效+落库）；
+         功能模块的显示形态（三张选项卡，与详情页分区标题行同步，即时生效+落库）；语言
          （跟随系统/中文/English 三张选项卡，即时生效）；新建项目默认位置（输入框+保存/恢复默认+平台默认显示）。
          全部 PUT /api/settings 逐键提交（服务端保留式写入语义一致）。
          2026-12-11 整改：区块铺满窗口宽度（不再限宽 860 居中）；选项卡必须带文字与色样——此前两个主题钮
@@ -157,7 +158,40 @@
                 </StackPanel>
             </Border>
 
-            <!-- 第三节：语言（三张选项卡；切换即时生效——页面重建粒度） -->
+            <!-- 第三节：功能模块的显示形态（三张选项卡；选中 = 强调色描边，由代码切 ChoiceCard* 两式）。切换即时生效 + 落库；
+                 与样式风格、语言同为主机级偏好（settings.moduleLayout，双客户端同键）。原有的「第三节：语言」「第四节：新建项目默认位置」顺延为第四节、第五节 -->
+            <Border Style="{StaticResource SectionBorderStyle}">
+                <StackPanel Spacing="10">
+                    <TextBlock
+                        x:Name="ModuleLayoutHead"
+                        AutomationProperties.AutomationId="SettingsModuleLayoutHead"
+                        Style="{StaticResource SectionHeadStyle}" />
+                    <TextBlock
+                        x:Name="ModuleLayoutHint"
+                        AutomationProperties.AutomationId="SettingsModuleLayoutHint"
+                        Style="{StaticResource HintTextBlockStyle}"
+                        TextWrapping="Wrap" />
+                    <StackPanel x:Name="ModuleLayoutChoices" Orientation="Horizontal" Spacing="10">
+                        <Button
+                            x:Name="ModuleLayoutCardsBtn"
+                            AutomationProperties.AutomationId="SettingsModuleLayoutCardsBtn"
+                            Style="{StaticResource ChoiceCardButtonStyle}"
+                            Click="OnModuleLayoutCards" />
+                        <Button
+                            x:Name="ModuleLayoutListBtn"
+                            AutomationProperties.AutomationId="SettingsModuleLayoutListBtn"
+                            Style="{StaticResource ChoiceCardButtonStyle}"
+                            Click="OnModuleLayoutList" />
+                        <Button
+                            x:Name="ModuleLayoutBoardBtn"
+                            AutomationProperties.AutomationId="SettingsModuleLayoutBoardBtn"
+                            Style="{StaticResource ChoiceCardButtonStyle}"
+                            Click="OnModuleLayoutBoard" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- 第四节：语言（三张选项卡；切换即时生效——页面重建粒度） -->
             <Border Style="{StaticResource SectionBorderStyle}">
                 <StackPanel Spacing="10">
                     <TextBlock
@@ -185,7 +219,7 @@
                 </StackPanel>
             </Border>
 
-            <!-- 第四节：新建项目默认位置 -->
+            <!-- 第五节：新建项目默认位置 -->
             <Border Style="{StaticResource SectionBorderStyle}">
                 <StackPanel Spacing="10">
                     <TextBlock

@@ -9,13 +9,15 @@
 | 引擎源码仓（本仓，私有） | 唯一事实源：`.claude/` 技能命令 + `engine/` 手册与 CLI/GUI + `profiles/` 引擎随发栈 |
 | 插件市场仓（`ai-project-engine-marketplace`，私有） | main 分支 = 打包产物，**CI 自动发布，勿手改**；ZCode/Cursor 都订阅它 |
 | Cloudflare Pages（`stack-icons`） | 插件图标公网地址（中性名，不含账号与产品名）；URL 记录在 engine-manifest `brand.png_url` |
-| GitHub Releases | 桌面客户端安装包：`client-latest` 预发布滚动最新 + `v*` 正式版 |
+| GitHub Releases | 桌面客户端安装包：`client-latest` 预发布滚动最新 + `client-v*` 正式版（引擎版本 `v*` tag 只发插件/市场，不再发客户端 Release） |
 
 同事接入 = 市场仓开读权限 → 两端各自添加该 GitHub 市场安装。
 
 ## 2. 发版流程
 
-完整发版检查清单、失败恢复以仓库根 [RELEASING.md](../../RELEASING.md) 为准；速览：
+完整发版检查清单、失败恢复以仓库根 [RELEASING.md](../../RELEASING.md) 为准；两条独立版本线、两个 tag 前缀：
+
+**引擎发版（插件 / 市场，tag `v<引擎版本>`）**
 
 ```
 改代码 → 测试全绿（engine/cli: node --test；engine/gui: npm test）
@@ -25,14 +27,19 @@
 → 打 tag：git tag v<版本> && git push origin v<版本>
 ```
 
-`v*` tag 自动触发两条 CI：
+`v*` tag 触发 `publish-marketplace`：校验 tag=manifest 版本 → 测试 → `pack --target market` → deploy key 推送市场仓 + 同名 tag。**不再触发 WinUI 客户端 Release。**
 
-| 工作流 | 做什么 |
-|--------|--------|
-| `publish-marketplace` | 校验 tag=manifest 版本 → 测试 → `pack --target market` → deploy key 推送市场仓 + 同名 tag |
-| `build-winui` | 构建 WinUI3 原生客户端（便携 zip + Inno Setup 安装包）→ 正式 Release；main 推送时滚动刷新 `client-latest` |
+**客户端发版（WinUI 桌面端，tag `client-v<客户端版本>`）**
 
-注意：tag 与 manifest 版本不一致会被 CI 拒绝；发布后各端**刷新市场→更新→重启会话**才生效。
+```
+改 engine/gui-winui/** → bump engine/gui-winui/EngineGuiWinUI.csproj 的 <Version>
+→ 提交推送 main（build-winui 自动刷新 client-latest 预发布）
+→ 打 tag：git tag client-v<版本> && git push origin client-v<版本>
+```
+
+`client-v*` tag 触发 `build-winui`：校验 tag=csproj `<Version>` → 串表校验 → 锁定还原 → 自包含发布 → 产物存在性检查 → Inno Setup 安装包 → zip → 正式 Release（标题带内置引擎版本）；main 推送只滚动刷新 `client-latest`。
+
+注意：tag 与对应版本源不一致会被 CI 拒绝；插件发布后各端**刷新市场→更新→重启会话**才生效。
 
 ## 3. 打包目标（engine-cli pack）
 
@@ -84,7 +91,9 @@ www-dist 为构建产物，其中 fetch 均为同源本机 API 封装（服务�
 
 ## 6. 版本与兼容
 
-- 版本号三处同步（有测试守着）；`apiVersion: 1` 为 profile 契约主版本
+- 引擎版本三处同步（`engine-manifest.json` / `engine/cli/package.json` / `engine/gui/package.json`，有测试守着），插件/市场版本跟它走
+- 桌面客户端版本独立，真源 `engine/gui-winui/EngineGuiWinUI.csproj` 的 `<Version>`；tag：引擎 `vX.Y.Z`（publish-marketplace）、客户端 `client-vX.Y.Z`（build-winui）
+- `apiVersion: 1` 为 profile 契约主版本
 - 插件模式下项目仓不携带引擎拷贝；复制模式（无插件环境）项目仓含 engine/ 树，`{engine.*}` 槽位语义一致
 
 ## 7. 项目文档与发布纪律（engine-rules DR-01~DR-04）

@@ -1,15 +1,16 @@
 <script setup>
 // 详情视图：头部（note 内联编辑 / root 改绑）+ 三分区（操作/激活/文档）
 import { t } from '../i18n';
-import { ref, computed, watch } from 'vue';
+import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue';
 import { api } from '../api';
 import { store, setMsg, refreshOverview, projectById } from '../store';
-import { verdictClass, engineVersionLabel } from '../format';
+import { verdictClass, engineVersionLabel, openSourceTip } from '../format';
 import OpsSection from '../components/OpsSection.vue';
 import ActivateSection from '../components/ActivateSection.vue';
 import DocsSection from '../components/DocsSection.vue';
 import DomainsSection from '../components/DomainsSection.vue';
 import PipelineBar from '../components/PipelineBar.vue';
+import ModulesSection from '../components/ModulesSection.vue';
 import HistorySection from '../components/HistorySection.vue';
 
 const props = defineProps({ projectId: { type: String, required: true } });
@@ -97,6 +98,51 @@ async function applyRebind() {
     setMsg(t('gui.detail.rebindFailed', { n1: e.message }), true);
   }
 }
+
+// ---- 开源标注（engine-gui-project-opensource D-OS-20）：三选内联面板，手动值优先于自动识别 ----
+const osEditing = ref(false);
+const osSaving = ref(false);
+const osChoice = ref('auto'); // auto | open | closed
+const osInfo = computed(() => (project.value && project.value.openSource) || null);
+const osManual = computed(() => (osInfo.value && osInfo.value.source === 'manual' ? osInfo.value.isOpen : null));
+const osBtnText = computed(() => (osManual.value !== null ? t('gui.detail.osBtnManual') : t('gui.detail.osBtn')));
+const osStateText = computed(() => {
+  const o = osInfo.value;
+  if (o && o.source === 'manual') {
+    return t('gui.detail.osStateManual', { n1: o.isOpen ? t('gui.detail.osOptOpen') : t('gui.detail.osOptClosed') });
+  }
+  if (o && o.isOpen) return t('gui.detail.osStateAutoOpen', { n1: o.detail ?? '' });
+  return t('gui.detail.osStateAutoNone');
+});
+function toggleOsEdit() {
+  if (osSaving.value) return;
+  if (osEditing.value) { osEditing.value = false; return; }
+  const m = osManual.value;
+  osChoice.value = m === true ? 'open' : m === false ? 'closed' : 'auto';
+  osEditing.value = true;
+}
+async function saveOpenSource() {
+  if (osSaving.value) return;
+  const target = osChoice.value === 'open' ? true : osChoice.value === 'closed' ? false : null;
+  if (target === osManual.value) { osEditing.value = false; return; } // 与当前生效的手动标注相同：直接收起，不发请求
+  osSaving.value = true;
+  try {
+    await api('PATCH', `/api/projects/${props.projectId}`, { openSource: target });
+    setMsg(t('gui.detail.osSaved'));
+    osEditing.value = false;
+    await onSectionRefresh();
+  } catch (e) {
+    setMsg(t('gui.detail.osFailed', { n1: e.message }), true);
+  } finally {
+    osSaving.value = false;
+  }
+}
+function onOsKeydown(ev) {
+  if (ev.key === 'Escape' && osEditing.value && !osSaving.value) osEditing.value = false;
+}
+watch(() => props.projectId, () => { osEditing.value = false; });
+onMounted(() => window.addEventListener('keydown', onOsKeydown));
+onBeforeUnmount(() => window.removeEventListener('keydown', onOsKeydown));
 </script>
 
 <template>
@@ -130,12 +176,14 @@ async function applyRebind() {
             <template v-else><span class="muted">{{ t('gui.list.inactive') }}</span></template>
           </span>
           <span v-if="project.stacks && project.stacks.length" class="chip plain" :title="t('gui.list.stacksTip')">{{ t('gui.list.stacksChips', { n1: project.stacks.join(', ') }) }}</span>
+          <span v-if="project.openSource && project.openSource.isOpen" class="chip plain os-chip" :title="openSourceTip(project.openSource)">{{ t('gui.list.osChip') }}</span>
         </template>
       </div>
       <div class="head-tools">
-        <button @click="editNote">{{ noteEditing ? t('gui.detail.noteCollapse') : t('gui.detail.noteBtn') }}</button>
-        <button @click="toggleRebind">{{ t('gui.detail.rebindBtn') }}</button>
-        <button v-if="staleVersion" class="ghost" :disabled="reactivating" :title="`状态由 ${project.engineVersion} 写入，当前引擎 ${engineVer}——原组合幂等重放`" @click="reapplyActivation">{{ reactivating ? t('gui.detail.replaying') : '重新激活' }}</button>
+        <button :disabled="osSaving" @click="editNote">{{ noteEditing ? t('gui.detail.noteCollapse') : t('gui.detail.noteBtn') }}</button>
+        <button :disabled="osSaving" @click="toggleRebind">{{ t('gui.detail.rebindBtn') }}</button>
+        <button v-if="staleVersion" class="ghost" :disabled="reactivating || osSaving" :title="`状态由 ${project.engineVersion} 写入，当前引擎 ${engineVer}——原组合幂等重放`" @click="reapplyActivation">{{ reactivating ? t('gui.detail.replaying') : '重新激活' }}</button>
+        <button id="detail-os-btn" :disabled="osSaving" @click="toggleOsEdit">{{ osBtnText }}</button>
       </div>
       <div v-if="noteEditing" class="note-edit">
         <input v-model="noteInput" type="text" :placeholder="t('gui.detail.notePlaceholder')" @keydown.enter="saveNote" @keydown.esc="noteEditing = false">
@@ -147,9 +195,21 @@ async function applyRebind() {
         <button @click="applyRebind">{{ t('gui.detail.rebindApply') }}</button>
         <button class="ghost" @click="rebindOpen = false">{{ t('gui.confirm.cancel') }}</button>
       </div>
+      <template v-if="osEditing">
+        <div id="detail-os-edit" class="note-edit os-edit" role="radiogroup" :aria-label="t('gui.detail.osBtn')" @keydown.esc="osEditing = false">
+          <label class="radio-item"><input id="detail-os-auto" v-model="osChoice" type="radio" name="detail-os" value="auto" :disabled="osSaving"><span>{{ t('gui.detail.osOptAuto') }}</span></label>
+          <label class="radio-item"><input id="detail-os-open" v-model="osChoice" type="radio" name="detail-os" value="open" :disabled="osSaving"><span>{{ t('gui.detail.osOptOpen') }}</span></label>
+          <label class="radio-item"><input id="detail-os-closed" v-model="osChoice" type="radio" name="detail-os" value="closed" :disabled="osSaving"><span>{{ t('gui.detail.osOptClosed') }}</span></label>
+          <span style="flex:1"></span>
+          <button id="detail-os-save" :disabled="osSaving" @click="saveOpenSource">{{ t('gui.common.save') }}</button>
+          <button id="detail-os-cancel" class="ghost" :disabled="osSaving" @click="osEditing = false">{{ t('gui.confirm.cancel') }}</button>
+        </div>
+        <div id="detail-os-state" class="muted os-state">{{ osStateText }}</div>
+      </template>
     </div>
 
     <PipelineBar :project="project" />
+    <ModulesSection :project="project" />
     <DomainsSection :project="project" />
     <OpsSection :project="project" @refresh="onSectionRefresh" />
     <ActivateSection :project="project" @refresh="onSectionRefresh" />

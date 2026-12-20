@@ -41,11 +41,32 @@ public sealed record ProfileItem(
     bool SelectableAsStack);
 
 /// <summary>GET .../pipeline 的 result（lib/pipeline.js parsePipeline，:87-108 实读）。
-/// current：阶段 id ｜ "delivered" ｜ null（null = 无索引或不可解析）；无索引时 stages 是空数组。</summary>
-public sealed record PipelineResult(string? Current, string? NextCommand, List<PipelineStage> Stages, string? Reason);
+/// current：阶段 id ｜ "delivered" ｜ null（null = 无索引或不可解析）；无索引时 stages 是空数组。
+/// modules / moduleSummary 是 D-PM-4 追加的两个可空字段（老服务端响应缺字段 → null，界面整区收起）。</summary>
+public sealed record PipelineResult(
+    string? Current,
+    string? NextCommand,
+    List<PipelineStage> Stages,
+    string? Reason,
+    List<ModuleState>? Modules = null,
+    ModuleSummary? ModuleSummary = null);
 
 /// <summary>流水线的一个阶段（固定五段：design / gate1 / backend / frontend / gate2）。标题是服务端文案。</summary>
 public sealed record PipelineStage(string Id, string Title, string Status, string Command);
+
+/// <summary>INDEX modules 节的一项（D-PM-4 接口契约）：name / domain 可为 null；status 取三值之一；
+/// counted / done 是服务端算好的段完成数；stages 固定五项（id 与顶层 stages 同组同序）。</summary>
+public sealed record ModuleState(string? Name, string? Domain, string Status, int Counted, int Done, List<ModuleStage> Stages);
+
+/// <summary>模块的一个段：status 为 null = 未声明或不适用（不计）。</summary>
+public sealed record ModuleStage(string Id, string? Status);
+
+/// <summary>模块汇总四数（服务端算好下发；降级时四个都是 0）。</summary>
+public sealed record ModuleSummary(int Total, int Complete, int InProgress, int Pending);
+
+/// <summary>开源判定（D-OS-5 / D-OS-7）：总览行的 openSource 对象与识别端点的 openSource 载荷同形。
+/// Source：manual / license-file / package-json / null（没信号）；Detail：文件名 / license 原值 / null。</summary>
+public sealed record OpenSourceInfo(bool IsOpen, string? Source, string? Detail);
 
 public sealed partial class EngineApi
 {
@@ -66,6 +87,20 @@ public sealed partial class EngineApi
     /// id / note / addedAt 不变；新路径被别的注册项占用 → 400 短句）。</summary>
     public async Task<ProjectEntry> PatchProjectRootAsync(string id, string root, CancellationToken ct = default) =>
         await PatchProjectAsync(id, new { root }, ct);
+
+    /// <summary>PATCH /api/projects/{id} {openSource} —— 开源手动标注（D-OS-6）：true/false 写入手动值，
+    /// null 清除手动标注回到自动识别。走既有的 PATCH 路由扩键。</summary>
+    public async Task<ProjectEntry> PatchProjectOpenSourceAsync(string id, bool? value, CancellationToken ct = default) =>
+        await PatchProjectAsync(id, new { openSource = value }, ct);
+
+    /// <summary>GET /api/projects/detect-open-source?root=… —— 给未登记路径做开源识别（D-OS-7）：
+    /// 只读、不要求路径是引擎仓；路径进查询串前转义。失败（缺 root 等）直抛服务端短句。</summary>
+    public async Task<OpenSourceInfo> DetectOpenSourceAsync(string root, CancellationToken ct = default)
+    {
+        using var doc = await SendAsync(HttpMethod.Get,
+            "api/projects/detect-open-source?root=" + Uri.EscapeDataString(root ?? ""), null, ct);
+        return Required<OpenSourceInfo>(doc.RootElement, "openSource");
+    }
 
     private async Task<ProjectEntry> PatchProjectAsync(string id, object body, CancellationToken ct)
     {

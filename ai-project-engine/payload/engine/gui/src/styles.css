@@ -752,3 +752,64 @@ button.ghost.on { color: var(--accent); border-color: var(--accent); }
 #add-wizard .wizard-steps { padding: 0 0 8px; }
 #add-wizard .wizard-body { padding: 12px 0 0; }
 #add-wizard .modal-foot { padding: 10px 0 0; }
+
+/* ── 功能模块区（engine-gui-project-modules D-PM-7 §7.6，独立新段，仅追加）：共用 + 进度卡片 / 清单表 / 状态看板 ── */
+/* 共用 */
+.chip.info { color: var(--accent); border-color: transparent; background: color-mix(in srgb, var(--accent) 13%, transparent); }
+.mod-head { margin: 0 0 10px; flex-wrap: wrap; row-gap: 6px; }
+.mod-head h3 { margin: 0; }
+.mod-head-gap { flex: 1; }
+.mod-summary { font-size: 12px; color: var(--muted); white-space: nowrap; }
+.mod-switch { display: flex; gap: 4px; }
+button.mod-switch-btn { opacity: 1; }
+.mod-switch-btn.on { color: var(--accent); border-color: var(--accent); background: color-mix(in srgb, var(--accent) 13%, transparent); }
+.mod-more { margin-top: 8px; }
+/* B 进度卡片 */
+.mod-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+.mod-card { min-width: 0; display: flex; flex-direction: column; gap: 6px; padding: 10px; border: 1px solid var(--border); border-radius: 8px; }
+.mod-card-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
+.mod-card-top .chip { flex: none; }
+.mod-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 13px var(--font-mono); }
+.mod-domain { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mod-track { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 3px; }
+.mod-seg-cell { display: block; height: 8px; border-radius: 2px; border: 1px solid var(--border); }
+.mod-seg-cell.complete { background: var(--ok); border-color: transparent; }
+.mod-seg-cell.in_progress { background: var(--accent); border-color: transparent; }
+.mod-seg-cell.na { border-style: dashed; }
+.mod-seg { font-size: 12px; color: var(--muted); }
+/* A 清单表 */
+.mod-list { border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+.mod-row + .mod-row { border-top: 1px solid var(--border); }
+.mod-row-head { display: grid; grid-template-columns: 12px minmax(0, 1fr) auto auto auto; column-gap: 10px; align-items: center; padding: 6px 10px; font-size: 13px; cursor: pointer; list-style: none; }
+.mod-row-head::-webkit-details-marker { display: none; }
+.mod-row-head::before { content: '▸'; font-size: 11px; color: var(--muted); }
+.mod-row[open] > .mod-row-head::before { content: '▾'; }
+.mod-row-head:hover, .mod-row[open] > .mod-row-head { background: var(--panel-2); }
+.mod-row-head:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.mod-detail { padding: 4px 10px 8px 32px; font-size: 12px; color: var(--muted); border-top: 1px dashed var(--border); }
+/* C 状态看板 */
+.mod-board { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 720px) { .mod-board { grid-template-columns: minmax(0, 1fr); } }
+.mod-col { background: var(--panel-2); border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.mod-col-head { display: flex; align-items: center; gap: 8px; }
+.mod-col-title { margin: 0; font-size: 13px; font-weight: 600; }
+.mod-col-count { font-size: 12px; color: var(--muted); line-height: 16px; background: var(--panel); border: 1px solid var(--border); border-radius: 999px; padding: 0 8px; }
+.mod-tiles { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.mod-tile { min-width: 0; display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; }
+.mod-tile-sub { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 12px; }
+.mod-dots { display: inline-flex; gap: 5px; flex: none; }
+.mod-dot { width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid var(--border); }
+.mod-dot.complete { background: var(--ok); border-color: transparent; }
+.mod-dot.in_progress { background: linear-gradient(90deg, var(--accent) 50%, transparent 50%); border-color: var(--accent); }
+.mod-col-empty, .mod-col-folded { margin: 0; padding: 4px 2px; color: var(--muted); font-size: 12px; }
+
+/* ── 开源标记与开源架子（engine-gui-project-opensource，独立新段，仅追加） ── */
+/* 添加页与向导的开源开关说明行 */
+.add-os-field, .wiz-os-block { display: flex; flex-direction: column; gap: 4px; }
+.add-os-hint, .wiz-hint { font-size: 12px; }
+/* 向导许可证步：单选说明行缩进对齐单选文字；说明行与校验行字号 */
+.wiz-license-desc { margin: 0 0 6px 22px; font-size: 12px; }
+/* 详情页开源标注面板：行内单选沿用 .radio-item；覆盖 .note-edit input 的文本输入样式 */
+.note-edit.os-edit { align-items: center; flex-wrap: wrap; }
+.note-edit.os-edit input[type="radio"] { flex: none; min-width: 0; padding: 0; border: none; background: transparent; }
+.os-state { font-size: 12px; }

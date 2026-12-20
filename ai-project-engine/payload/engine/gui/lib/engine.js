@@ -15,6 +15,9 @@ const { createRequire } = require('node:module');
 
 const SETTINGS_FILE = path.join(os.homedir(), '.ai-project-engine', 'settings.json');
 const CORE_SPECIFIER = './lib/core'; // 固定常量：引擎 core 的相对位置（布局不变量 engine/cli/lib）
+// 功能模块显示形态的合法取值（engine-gui-project-modules D-PM-12）：cards 进度卡片 / list 清单表 / board 状态看板；
+// 区分大小写，只认这三个字符串。这里是唯一权威——PUT /api/settings 的校验与 readSettings 的归一都认它
+const MODULE_LAYOUTS = ['cards', 'list', 'board'];
 
 // GUI 所在仓（engine/gui/lib → 上溯三级 = 仓根；engine-manifest.json 为引擎根标记）
 function selfRoot() {
@@ -31,9 +34,11 @@ function readSettings() {
       theme: data.theme === 'light' ? 'light' : 'dark', // 样式风格（dark 默认）
       lang: ['auto', 'zh-CN', 'en'].includes(data.lang) ? data.lang : 'auto', // 界面语言（auto=跟随系统，engine-i18n 02 §2）
       onboarded: data.onboarded === true,               // 首启向导完成标记
+      // 功能模块显示形态（D-PM-13）：不是三个合法值之一 → 缺省进度卡片（手改坏的 settings.json 不把怪值送进界面）
+      moduleLayout: MODULE_LAYOUTS.includes(data.moduleLayout) ? data.moduleLayout : 'cards',
     };
   } catch {
-    return { engineRoot: null, defaultParentDir: null, theme: 'dark', lang: 'auto', onboarded: false };
+    return { engineRoot: null, defaultParentDir: null, theme: 'dark', lang: 'auto', onboarded: false, moduleLayout: 'cards' };
   }
 }
 
@@ -106,4 +111,4 @@ function resolveEngine() {
   return { ok: true, engineRoot: v.engineRoot, source: 'auto', engineVersion: readEngineVersion(v.engineRoot), core: v.core };
 }
 
-module.exports = { SETTINGS_FILE, selfRoot, readSettings, writeSettings, validateEngineRoot, resolveEngine, readEngineVersion, defaultParentDir };
+module.exports = { SETTINGS_FILE, MODULE_LAYOUTS, selfRoot, readSettings, writeSettings, validateEngineRoot, resolveEngine, readEngineVersion, defaultParentDir };

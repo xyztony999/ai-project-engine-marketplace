@@ -38,18 +38,23 @@ public sealed record SettingsInfo(
     string? EngineVersion,
     string? Source,
     bool Ok,
-    string? Error)
+    string? Error,
+    string? ModuleLayout = null)
 {
     /// <summary>主题归一：dark（服务端默认）| light。</summary>
     public string ThemeOrDark => Theme == "light" ? "light" : "dark";
     /// <summary>语言归一：服务端三值缺省 auto。</summary>
     public string LangOrAuto => Lang is "zh-CN" or "en" ? Lang : "auto";
+    /// <summary>功能模块显示形态归一：cards（服务端缺省）| list | board。</summary>
+    public string ModuleLayoutOrCards => ModuleLayout is "list" or "board" ? ModuleLayout : "cards";
 }
 
-/// <summary>GET/POST /api/projects 的注册表条目（lib/registry.js：id=sha256(root)[:12]）。</summary>
-public sealed record ProjectEntry(string Id, string Root, string Note);
+/// <summary>GET/POST /api/projects 的注册表条目（lib/registry.js：id=sha256(root)[:12]）。
+/// OpenSource：开源手动标注（D-OS-3；true/false = 手动，null = 未标注走自动识别）。</summary>
+public sealed record ProjectEntry(string Id, string Root, string Note, bool? OpenSource = null);
 
-/// <summary>GET /api/overview 行（server.js :333-355：doctor 汇总 + 激活态 + 版本；不可读项目 error 短句）。</summary>
+/// <summary>GET /api/overview 行（server.js :333-355：doctor 汇总 + 激活态 + 版本；不可读项目 error 短句）。
+/// OpenSource（D-OS-5）：开源判定对象；错误行恒为 null，老服务端缺键时也是 null（消费端按可空防御）。</summary>
 public sealed record ProjectOverviewRow(
     string Id,
     string Root,
@@ -59,7 +64,8 @@ public sealed record ProjectOverviewRow(
     string? Active,
     string[]? Stacks,
     DoctorSummary? Doctor,
-    string? Error)
+    string? Error,
+    OpenSourceInfo? OpenSource = null)
 {
     public bool IsError => Error != null;
 }
@@ -96,7 +102,7 @@ public sealed partial class EngineApi
         return Required<SettingsInfo>(doc.RootElement, "settings");
     }
 
-    /// <summary>PUT /api/settings —— 保留式写入（逐键提交：engineRoot/defaultParentDir/theme/onboarded/lang）。</summary>
+    /// <summary>PUT /api/settings —— 保留式写入（逐键提交：engineRoot/defaultParentDir/theme/onboarded/lang/moduleLayout）。</summary>
     public async Task<SettingsInfo> PutSettingsAsync(object patch, CancellationToken ct = default)
     {
         using var doc = await SendAsync(HttpMethod.Put, "api/settings", patch, ct);
@@ -114,6 +120,15 @@ public sealed partial class EngineApi
     public async Task<ProjectEntry> AddProjectAsync(string root, string note = "", CancellationToken ct = default)
     {
         using var doc = await SendAsync(HttpMethod.Post, "api/projects", new { root, note }, ct);
+        return Deserialize<ProjectEntry>(doc.RootElement.GetProperty("project"))
+               ?? throw new EngineApiException(L("Common.ApiMissingProject"), 500) { Local = true }; // 契约短句取串（P6 §4.5 #7）
+    }
+
+    /// <summary>POST /api/projects {root, note, openSource} —— 添加已有项目并带开源手动标注（D-OS-6）：
+    /// openSource 为 true/false 存成手动标注，null = 不手动标注（走自动识别）。</summary>
+    public async Task<ProjectEntry> AddProjectAsync(string root, string note, bool? openSource, CancellationToken ct = default)
+    {
+        using var doc = await SendAsync(HttpMethod.Post, "api/projects", new { root, note, openSource }, ct);
         return Deserialize<ProjectEntry>(doc.RootElement.GetProperty("project"))
                ?? throw new EngineApiException(L("Common.ApiMissingProject"), 500) { Local = true }; // 契约短句取串（P6 §4.5 #7）
     }

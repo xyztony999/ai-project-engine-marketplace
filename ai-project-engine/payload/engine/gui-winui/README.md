@@ -2,9 +2,11 @@
 
 Windows 客户端：全原生 XAML 应用（WebView2 承载页已随第一期骨架改造移除），本机 Node 服务只经 HTTP 接口消费。
 设计：`engine/design/engine-gui-winui-native/00-decisions.md`（D-WN-1~11）+ `00-roadmap.md`（P1~P6 分期）+
-`10-design-overview.md`（P2–P6 共用总体设计，D-WN-12~22）；分期设计 11~15 号、逐期实施记录 01/02/21/22/23/24/26 号。
+`10-design-overview.md`（P2–P6 共用总体设计，D-WN-12~22）；分期设计 11~15 号、逐期实施记录 01/02/21/22/23/24/26 号；
+功能模块区设计 `engine/design/engine-gui-project-modules/00-decisions.md`（D-PM-1~13，WinUI 实施记录同目录 12 号）。
 **P2–P6 交付总览与逐期真机验收清单：同目录 `29-summary-p2-p6.md`**（Gate 2 四轮终态 PASS）。
-发布主产物已于 v1.1.0 切换到本客户端（`v*` tag 生成正式 Release，`main` 推送滚动刷新 `client-latest`，见 `RELEASING.md`）；
+发布主产物已于 v1.1.0 切换到本客户端，并走独立版本线：版本真源 = 本目录 `EngineGuiWinUI.csproj` 的 `<Version>`（当前 1.2.0），
+`client-v*` tag 生成正式 Release，`main` 推送滚动刷新 `client-latest`（见 `RELEASING.md`）；
 Tauri 壳（`engine/gui/src-tauri/`）与 Vue 界面源码保留，已退出发布线，待退役清理轮删除。
 
 ## 工程结构（D-WN-1）
@@ -20,11 +22,15 @@ engine/gui-winui/
     ServerHost.cs                     # 探活→复用｜spawn node server.js →轮询≤20s；优雅 Kill
     JobObject.cs                      # Win32 Job KILL_ON_JOB_CLOSE（144B 结构体修正版，强杀兜底）
     SingleInstance.cs                 # 命名 Mutex + 二启聚焦（Mutex 名参数化，冒烟隔离）
-    EngineApi.cs                      # 本机服务 HTTP 客户端（HttpClient+System.Net.Http.Json）
-    EngineApi.Project.cs              # 项目域端点与 DTO（第二期：profiles/流水线/历史/项目动作 doctor·check·sync·off·activate/fix/改备注·改绑）
-    EngineApi.Docs.cs                 # 文档域端点与 DTO（第三期：docs 树 / doc?raw=1 / PUT doc / search / refs）
+    EngineApi.cs                      # 本机服务 HTTP 客户端（HttpClient+System.Net.Http.Json）；
+                                      #   开源：ProjectEntry.OpenSource / ProjectOverviewRow.OpenSource + 带 openSource 的登记重载
+    EngineApi.Project.cs              # 项目域端点与 DTO（第二期：profiles/流水线/历史/项目动作 doctor·check·sync·off·activate/fix/改备注·改绑；
+                                      #   开源：OpenSourceInfo / PatchProjectOpenSourceAsync / 识别端点 DetectOpenSourceAsync）
+    EngineApi.Docs.cs                 # 文档域端点与 DTO（第三期：docs 树 / doc?raw=1 / PUT doc / search / refs；
+                                      #   树四种形态：项目文档（根目录）/ 引擎手册（engine/）/ 链内 profile（业务·激活）/ 链内 profile（技术栈））
     EngineApi.Stacks.cs               # 技术栈域端点与 DTO（第五期：栈清单/详情/引擎目录/新建栈/孵化向导；
-                                      #   manifest/report/check 是弱契约 JsonElement，只读 verdict/status 等少量值）
+                                      #   manifest/report/check 是弱契约 JsonElement，只读 verdict/status 等少量值；
+                                      #   开源：引擎目录 gitUserName + 向导开源载荷 WizardOpenSource 重载）
     EngineApi.Domains.cs              # 领域域端点与 DTO（第四期：GET …/funcview 唯一端点 + FuncViewParser
                                       #   弱契约容错解析——纯函数、永不抛，形状告警按类别合并记日志）
     Win32FileDialog.cs                # 经典 Win32 文件对话框（GetOpenFileNameW/SHBrowseForFolder 纯 P/Invoke，
@@ -45,10 +51,12 @@ engine/gui-winui/
     Services.cs                       # ShellViewModel/EngineApi 取用点 + 跨页待显消息接力（第二期）；
                                       #   第五期加 severity 重载与 TakePendingNoticeFull（孵化被拒不误标成功）
   Assets/engine-gui.ico                # 应用图标（csproj ApplicationIcon；品牌六尺寸）
-  ViewModels/ShellViewModel.cs        # 启动状态机 + 主题/语言 + 设置变更通知（CommunityToolkit.Mvvm）
+  ViewModels/ShellViewModel.cs        # 启动状态机 + 主题/语言/功能模块显示形态 + 设置变更通知（CommunityToolkit.Mvvm）
   ViewModels/ProjectListViewModel.cs  # 列表页 VM（汇总带/卡片芯片/升级横幅/移除/一键升级）
-                                      #   + 芯片与版本尾注投影 ProjectRowProjection（列表卡与详情页头共用，第二期提炼）
-  ViewModels/ProjectDetailViewModel.cs  # 详情页头 VM（第二期：标题/副行/芯片/工具钮/内联面板 + 页头三个写操作）
+                                      #   + 芯片与版本尾注投影 ProjectRowProjection（列表卡与详情页头共用，第二期提炼；
+                                      #   开源芯片按依据来源的悬停说明也在这里）
+  ViewModels/ProjectDetailViewModel.cs  # 详情页头 VM（第二期：标题/副行/芯片/工具钮/内联面板 + 页头四个写操作：
+                                      #   备注 / 改绑 / 重新激活 / 开源标注；OsEditing / OsSaving 与状态说明行）
   ViewModels/DocsSectionViewModel.cs  # 文档分区取数与状态（第三期：五端点序号保护/过期丢弃、404 出口、
                                       #   总览行快照比对、树分组纯逻辑、可回放状态）
   ViewModels/DomainsSectionViewModel.cs # 领域分区状态机与取数（第四期：七态状态机/激活签名静默重取/迟到丢弃、
@@ -58,7 +66,8 @@ engine/gui-winui/
   ViewModels/StacksViewModel.cs       # 技术栈列表 VM（第五期：StackCardVm/UsedByVm 行投影 + StackNavState 带参导航状态）
   ViewModels/StackDetailViewModel.cs  # 栈资产文件分组/树/引导直达的纯投影 StackFileProjection（第五期）
   ViewModels/StackWizardViewModel.cs  # 新建技术栈向导 VM（第五期：NAME_RE/ENV_RE 校验、预览五行、CreateStackAsync）
-  ViewModels/IncubateWizardViewModel.cs # 孵化向导 VM（第五期：字段校验、引擎目录、预览五行、字段建议、RunWizardAsync）
+  ViewModels/IncubateWizardViewModel.cs # 孵化向导 VM（第五期：字段校验、引擎目录、预览五行、字段建议、RunWizardAsync；
+                                      #   开源：三步，开源时四步——版权人校验与一句话简介、预览追加开源文件 / 许可证版权人两行、开源载荷）
   Views/
     MainWindow.xaml(.cs)              # 标题栏 + NavigationView Top（单排页签）+ Frame + 导航条右端工具区
                                       #   （主题切换钮/引擎信息钮）+ 右下角悬浮加号 + Mica 降级链
@@ -68,7 +77,8 @@ engine/gui-winui/
     NavigationRegistry.cs             # 导航注册单一事实源（页签/非页签页；项目详情页归属「项目」页签，第二期）
     AdaptiveGridLayout.cs / WrapLayout.cs   # 自写 NonVirtualizingLayout：卡片自适应等宽网格（末行靠左）/ 换行排布
                                       #   （卡片芯片行、详情页锚点胶囊行与芯片行）
-    ProjectListPage / AddProjectPage / SettingsPage / AboutPage   # 四页（D-WN-6 已实现）
+    ProjectListPage / AddProjectPage / SettingsPage / AboutPage   # 四页（D-WN-6 已实现；设置页五节：引擎位置 /
+                                      #   样式风格 / 功能模块显示形态 / 语言 / 新建项目默认位置，engine-gui-project-modules）
     ProjectDetailPage.xaml(.cs)       # 项目详情页（第二期）：页头导航行 + 项目头 + 分区列 + 消息条 + 页级状态面板
     OnboardingDialog.xaml(.cs)        # 首启向导三步（ContentDialog 自绘页脚；onboarded=false 触发）
     ConfirmDialog.xaml(.cs)           # 应用内确认对话框（第二期跨期复用件；自绘页脚）
@@ -81,8 +91,10 @@ engine/gui-winui/
                                       #   不设 ItemTemplate——ContentPresenter 回收池换文档不重绑会留残影，实施期实证）/
                                       #   FileViewPane.xaml(.cs)（左树+右正文+编辑保存；接口由宿主注入，两个插槽给搜索/引用）
     Sections/                         # 详情页分区（页面按 DetailSectionRegistry 逐条生成）：
-                                      #   PipelineBarSection（流水线条）/ OpsSection（状态与操作）/
-                                      #   ActivateSection（激活）/ HistorySection（历史）+ DetailSectionRegistry.cs（登记表 + 分区契约）/
+                                      #   PipelineBarSection（流水线条）/ ModulesSection.xaml(.cs)（功能模块：三种显示形态
+                                      #   [进度卡片/清单表/状态看板] 一个分区、标题行切换 + 设置页同步，engine-gui-project-modules）/
+                                      #   OpsSection（状态与操作）/ ActivateSection（激活）/ HistorySection（历史）
+                                      #   + DetailSectionRegistry.cs（登记表 + 分区契约）/
                                       #   DocsSection.xaml(.cs)（文档：树/阅读/搜索/反链/就地编辑，第三期）/
                                       #   DomainsSection.xaml(.cs)（领域视图：L1 全景[层框+域间依赖图+图例] ↔
                                       #   L2 域详情[对象清单/鱼骨/聚合根实体卡/关联行]，第四期；Canvas 由布局输出铺元素，
@@ -93,8 +105,8 @@ engine/gui-winui/
                                       #   FileViewPane 查看编辑（IdPrefix=StackDetailFile）+ 链接策略（与 P3 同一份）
     StackWizardDialog.xaml(.cs)       # 新建技术栈向导（第五期，ContentDialog 两步；自绘页脚与关闭钮，不拦 Closing）
     Controls/KvPanel.xaml(.cs)        # 两向导预览共用的「键/值」表（第五期 P5 内部件；自身不设 AutomationId）
-    Controls/IncubateWizard.xaml(.cs) # 孵化向导面板（第五期，添加页内三步：基本信息/选栈/预览确认 +
-                                      #   想法文件导入三态；创建成功跳新项目详情）
+    Controls/IncubateWizard.xaml(.cs) # 孵化向导面板（第五期，添加页内三步，开源时四步：基本信息/[选许可证]/选栈/预览确认 +
+                                      #   想法文件导入三态；开源开关与许可证步（MIT / Apache-2.0、版权人、一句话简介）；创建成功跳新项目详情）
   Strings/{zh-CN,en-US}/Resources.json  # 双语串表（D-WN-5；实施期 resw→JSON 替换，见 LocalizationService.cs 头注）
   tools/
     check-res-keys.mjs                 # 双语串表校验 v2（键集/占位符/en纯净度/与 Vue 底稿对账/引用完备/零死键/
@@ -125,11 +137,25 @@ node engine/gui-winui/tools/check-res-keys.mjs
 #   - 向导段逐步断言页脚按钮次序、第 2 步说明句占位符、点「完成」后对话框必须消失（断言面 A–H 见 Program.cs 头注）
 #   - 第二期起同驱动覆盖「项目详情」（断言面 I–N 见 Program.cs 头注，共 49 行）：详情页头/流水线/历史/状态与操作/
 #     报告面板与 E-07 修复/激活区/备注改绑/落后与不可读等特殊态；夹具 = 随发引擎根 + 向导孵化的临时项目，
-#   - 第三期起各期断言段逐期追加（行级清单以 Program.cs 头注与 P3Rows/SRows/P5Rows/P6Rows 行表为单一事实源）：
+#   - 第三期起各期断言段逐期追加（行级清单以 Program.cs 头注与 P3Rows/SRows/P5Rows/P6Rows/PMRows/OSRows 行表为单一事实源）：
 #     P3-01…28（文档分区）、S01–S27（领域视图含 S22–S27 像素采样回归）、P5-A1…H9+D16/D17/D18/G5（栈与向导；
 #     H 段想法导入 13 行因本机文件对话框对 UIA 不可驱动按机器自适应记不覆盖）、P6 段 34 行（en 精确相等/泄漏扫描/
 #     越界扫描，26-impl-p6.md §13）+ F 段 F-RC/F-RC-P 真实鼠标点击回归断言；
-#     终态全量 237 ok / 0 FAIL（Gate 2 第 3/4 轮，2026-12-12）
+#   - 第七期起追加 PM 段（功能模块，engine-gui-project-modules 00-decisions D-PM-10；`--pmonly` 反向验证专用）：
+#     PM-01…PM-26（进度卡片/清单表/状态看板三种形态、设置页三选一与标题行切换两处同步、四态与折叠、en 逐字与
+#     泄漏扫描；夹具 smoke-pm 经向导孵化、INDEX 改写走 PUT doc；PM-27…PM-29 为可选桩项，未做桩时按设计记
+#     不覆盖不计 ok/fail）；段首先定窗口尺寸（1440×1700 逻辑 × 系统缩放）；--pmonly 预写 onboarded=true +
+#     defaultParentDir=<home>\pm-projects，不写 moduleLayout；
+#   - 第八期追加 OS 段（开源标记与开源架子，engine-gui-project-opensource 00-decisions v1.2 D-OS-28；`--osonly`
+#     反向验证专用）：OS-01…OS-30（列表卡与详情页头开源芯片、详情「开源标注」三选面板与手动优先、添加页开关与
+#     按识别结果预勾、向导开源开关与许可证步、界面向导孵化开源/非开源两路、文档树第一节四个根文档、切 en 与
+#     切回中文、不可读行、收尾；夹具 os-open/os-pkg/os-plain/os-lic/os-nolic/os-ui/os-plain2 全部建在隔离目录；
+#     不覆盖：悬停说明（UIA 不暴露）、添加页识别中/失败两态（本机回环毫秒级完成，由 Vue 走查覆盖））；段首先定
+#     窗口尺寸（1440×1700 逻辑 × 系统缩放）；--osonly 预写 onboarded=true + defaultParentDir=<home>\os-projects +
+#     lang=zh-CN；
+#     P6 终态全量 237 ok / 0 FAIL（Gate 2 第 3/4 轮，2026-12-12 记载）；PM 段并入后本次整包实跑 265 ok / 0 FAIL
+#     （基线 239 + PM-01…PM-26 的 26 行；PM-27…PM-29 可选桩项未做桩记不覆盖 3 行，不计 ok/fail）；OS 段并入后
+#     整包实跑见下方实施记录 `engine/design/engine-gui-project-opensource/12-impl-winui.md`（OS-01…OS-30 共 30 行）
 #     全部写操作落在隔离 HOME/TEMP（21-impl-p2.md §11）
 powershell -ExecutionPolicy Bypass -File engine/gui-winui/tools/smoke-ui.ps1 [-Port 47797] [-WorkDir <dir>] [-Keep]
 ```
@@ -220,9 +246,10 @@ CommunityToolkit.Mvvm 8.4.0 的 Roslyn 分析器变体不对，见 15-design-p6.
 
 ## CI 构建（D-P6-9，15-design-p6.md §7；发布切换轮已改版）
 
-- **`build-winui` workflow**（`.github/workflows/build-winui.yml`，独立文件）：`v*` tag → 正式 Release
-  （WinUI 自包含 zip + Inno Setup 安装包，标题 `engine-gui vX（WinUI 原生客户端）`）；push `main` → 滚动刷新
-  `client-latest` 预发布；也支持 `workflow_dispatch` 手动触发。已去掉 paths 过滤，任何触发都跑全流程。
+- **`build-winui` workflow**（`.github/workflows/build-winui.yml`，独立文件）：`client-v*` tag → 正式 Release
+  （先校验 tag 与 csproj `<Version>` 一致；WinUI 自包含 zip + Inno Setup 安装包，标题
+  `engine-gui client vX（WinUI 原生客户端 · 内置引擎 Y）`）；push `main` → 滚动刷新 `client-latest` 预发布；
+  也支持 `workflow_dispatch` 手动触发。引擎版本 `v*` tag 不触发本工作流（只走 publish-marketplace）。
 - 流程：检出 → setup-dotnet（读仓库根 `global.json`，NuGet 缓存按 `packages.lock.json` 哈希）→ setup-node →
   `check-res-keys.mjs`（14 条规则）→ `restore --locked-mode` → 自包含 `publish` → 产物存在性检查
   （`EngineGuiWinUI.pri` 缺失即失败；不得用 `-p:EnableMsixTooling=false` 绕过——产物启动即崩）→ Inno Setup 安装包

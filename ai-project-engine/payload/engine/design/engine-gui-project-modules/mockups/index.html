@@ -1,0 +1,820 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>功能模块区：三个候选方案（方案示意）</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --sans: "Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", sans-serif;
+  --mono: "Cascadia Mono", Consolas, monospace;
+  --glyph: "Segoe Fluent Icons", "Segoe MDL2 Assets";
+  --page-bg: light-dark(#e9edf2, #0b0f13);
+  --page-text: light-dark(#1f2a37, #d7e0e8);
+  --page-muted: light-dark(#55657a, #8494a4);
+  --page-border: light-dark(#cfd8e3, #2d3a47);
+  --page-subtle: light-dark(#ffffff, #161c23);
+  --accent: light-dark(#0969da, #58a6ff);
+  --on-accent: light-dark(#ffffff, #0b0f13);
+  --ok: light-dark(#15722f, #3fb950);
+}
+* { box-sizing: border-box; }
+html { height: 100%; }
+body {
+  margin: 0;
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  font: 14px/1.5 var(--sans);
+  background: var(--page-bg);
+  color: var(--page-text);
+}
+.page-head {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 5px 16px 6px;
+  border-bottom: 1px solid var(--page-border);
+}
+.page-title-row { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
+.page-title-row h1 { margin: 0; font-size: 15px; font-weight: 600; white-space: nowrap; }
+.page-note { margin: 0; font-size: 12.5px; color: var(--page-muted); }
+.switch { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; min-height: 30px; }
+.seg { display: flex; align-items: center; gap: 8px; }
+.seg-label { font-size: 12.5px; color: var(--page-muted); white-space: nowrap; }
+.seg-set { display: flex; border: 1px solid var(--page-border); border-radius: 6px; overflow: hidden; background: var(--page-subtle); }
+.seg-set label { position: relative; display: flex; margin: 0; }
+.seg-set label + label span { border-left: 1px solid var(--page-border); }
+.seg-set input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.seg-set span {
+  display: flex; align-items: center; padding: 2px 12px;
+  font-size: 13px; color: var(--page-muted); white-space: nowrap;
+}
+.seg-set label:hover span { color: var(--page-text); background: color-mix(in srgb, var(--page-text) 6%, transparent); }
+.seg-set input:checked + span { color: var(--accent); font-weight: 600; background: color-mix(in srgb, var(--accent) 13%, transparent); }
+.seg-set input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: -2px; }
+.tag {
+  display: inline-block; margin-left: 6px; padding: 0 5px; border-radius: 4px;
+  font-size: 12px; line-height: 16px; font-style: normal; font-weight: 600;
+}
+.tag-rec { color: var(--ok); background: color-mix(in srgb, var(--ok) 14%, transparent); }
+.tag-picked { color: var(--page-bg); background: var(--page-text); }
+.tag[hidden] { display: none; }
+.pick-status { margin: 0 0 0 auto; font-size: 12.5px; color: var(--page-text); }
+.picture-head {
+  flex: none; display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  min-height: 31px; padding: 2px 16px;
+}
+.picture-title { margin: 0; font-size: 13px; color: var(--page-muted); }
+.picture-title b { color: var(--page-text); font-weight: 600; }
+.pick-btn {
+  height: 28px; padding: 0 14px; border: 1px solid transparent; border-radius: 6px;
+  background: var(--accent); color: var(--on-accent); font: 600 13px var(--sans); cursor: pointer;
+}
+.pick-btn:hover { background: color-mix(in srgb, var(--accent) 86%, var(--page-text)); }
+.pick-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.pick-btn.is-picked { background: transparent; border-color: var(--accent); color: var(--accent); }
+.app { flex: 1 0 auto; display: flex; flex-direction: column; min-width: 0; }
+.only-dark { display: none; }
+@media (prefers-color-scheme: dark) {
+  .only-light { display: none; }
+  .only-dark { display: inline; }
+}
+
+.look-vue {
+  --v-bg: light-dark(#f4f6f9, #0f1419);
+  --v-panel: light-dark(#ffffff, #1a2129);
+  --v-panel-2: light-dark(#eaeff5, #212b36);
+  --v-border: light-dark(#d5dde6, #2d3a47);
+  --v-text: light-dark(#1f2a37, #d7e0e8);
+  --v-muted: light-dark(#5f7086, #8494a4);
+  --v-ok: light-dark(#1a7f37, #3fb950);
+  --v-accent: light-dark(#0969da, #58a6ff);
+  font: 14px/1.6 var(--sans);
+  background: var(--v-bg);
+  color: var(--v-text);
+}
+.v-topnav {
+  display: flex; justify-content: space-between; align-items: center; gap: 12px;
+  height: 40px; padding: 0 0 0 12px; flex-shrink: 0;
+  background: var(--v-panel); border-bottom: 1px solid var(--v-border);
+}
+.v-nav-left { display: flex; align-items: center; gap: 9px; min-width: 0; }
+.v-logo { width: 20px; height: 20px; flex-shrink: 0; border-radius: 5px; display: block; }
+.v-topnav h1 { margin: 0; font-size: 13px; font-weight: 600; white-space: nowrap; }
+.v-topnav h1 span { font-weight: 300; opacity: 0.85; }
+.v-nav-right { display: flex; align-items: center; gap: 4px; flex-shrink: 0; height: 100%; }
+.v-theme-btn {
+  width: 34px; height: 30px; display: flex; align-items: center; justify-content: center;
+  color: var(--v-muted); font-size: 14px;
+}
+.v-wc { display: flex; align-self: stretch; height: 100%; margin-left: 4px; }
+.v-wc-btn { width: 46px; display: flex; align-items: center; justify-content: center; color: var(--v-text); }
+.v-wc-btn svg { display: block; }
+.v-appnav {
+  display: flex; align-items: center; gap: 4px; height: 40px; padding: 0 16px; flex-shrink: 0;
+  background: var(--v-bg); border-bottom: 1px solid var(--v-border);
+}
+.v-tab {
+  position: relative; display: flex; align-items: center; height: 100%; padding: 0 14px;
+  color: var(--v-muted); font-size: 13px; white-space: nowrap;
+}
+.v-tab.on { color: var(--v-text); font-weight: 600; }
+.v-tab.on::after {
+  content: ''; position: absolute; left: 10px; right: 10px; bottom: -1px;
+  height: 2px; border-radius: 2px 2px 0 0; background: var(--v-accent);
+}
+.v-badge {
+  margin-left: auto; padding-left: 16px; font-size: 12px; color: var(--v-muted);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.v-main { padding: 20px 24px; flex: 1 0 auto; }
+.v-view { display: flex; flex-direction: column; gap: 16px; }
+.v-detail-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+.v-back {
+  color: var(--v-muted); font-size: 13px; border: 1px solid var(--v-border); border-radius: 999px; padding: 2px 14px;
+}
+.v-mininav { display: flex; gap: 10px; }
+.v-mininav span { color: var(--v-muted); font-size: 13px; border: 1px solid var(--v-border); border-radius: 999px; padding: 2px 12px; }
+.v-head {
+  background: var(--v-panel); border: 1px solid var(--v-border); border-radius: 10px;
+  padding: 14px 16px; display: flex; flex-direction: column; gap: 8px;
+}
+.v-head h2 { margin: 0; font-size: 16px; font-weight: 600; line-height: 1.6; }
+.v-sub { color: var(--v-muted); font: 12px var(--mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.v-chips { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.v-chip {
+  padding: 2px 10px; border-radius: 999px; font-size: 12px; line-height: 1.6;
+  border: 1px solid var(--v-border); color: var(--v-muted); white-space: nowrap;
+}
+.v-chip.ok { color: var(--v-ok); border-color: transparent; background: color-mix(in srgb, var(--v-ok) 13%, transparent); }
+.v-chip.plain { color: var(--v-text); }
+.v-chip.info { color: var(--v-accent); border-color: transparent; background: color-mix(in srgb, var(--v-accent) 13%, transparent); }
+.v-chip b { color: var(--v-accent); font-weight: 600; }
+.v-tools { display: flex; gap: 8px; }
+.v-btn {
+  background: var(--v-panel-2); color: var(--v-text); border: 1px solid var(--v-border); border-radius: 6px;
+  padding: 6px 12px; font-size: 13px; line-height: 1.6; display: inline-flex; align-items: center; white-space: nowrap;
+}
+.v-btn.ghost { opacity: 0.6; }
+.v-pipe { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 13px; }
+.v-pipe-label { color: var(--v-muted); font-size: 12px; }
+.v-pipe-track { display: inline-flex; gap: 7px; letter-spacing: 1px; }
+.v-pipe-dot { color: var(--v-muted); }
+.v-pipe-dot.complete { color: var(--v-ok); }
+.v-pipe-dot.in_progress, .v-pipe-dot.cur { color: var(--v-accent); }
+.v-pipe-cmd { font: 12px var(--mono); background: var(--v-panel-2); border-radius: 4px; padding: 1px 6px; }
+.v-section {
+  background: var(--v-panel); border: 1px solid var(--v-border); border-radius: 10px; padding: 14px 16px;
+}
+.v-sec-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 10px; }
+.v-sec-head h3 { margin: 0; font-size: 14px; color: var(--v-accent); font-weight: 600; white-space: nowrap; }
+.v-summary { margin: 0; color: var(--v-muted); font-size: 12.5px; text-align: right; }
+.v-empty { margin: 0; padding: 4px 0; color: var(--v-muted); font-size: 13px; }
+.v-rest {
+  border: 1px dashed var(--v-border); border-radius: 8px; padding: 7px 12px;
+  color: var(--v-muted); font-size: 12.5px; text-align: center;
+}
+.v-list { border: 1px solid var(--v-border); border-radius: 8px; overflow: hidden; }
+.v-row { border-bottom: 1px solid var(--v-border); }
+.v-row:last-child { border-bottom: none; }
+.v-row summary {
+  display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; align-items: center; gap: 10px;
+  padding: 6px 10px 6px 28px; position: relative; list-style: none; cursor: pointer;
+}
+.v-row summary::-webkit-details-marker { display: none; }
+.v-row summary::before {
+  content: ''; position: absolute; left: 11px; top: 50%;
+  width: 6px; height: 6px; border-right: 1.5px solid var(--v-muted); border-bottom: 1.5px solid var(--v-muted);
+  transform: translateY(-70%) rotate(-45deg);
+}
+.v-row[open] summary::before { transform: translateY(-30%) rotate(45deg); }
+.v-row summary:hover { background: var(--v-panel-2); }
+.v-row summary:focus-visible { outline: 2px solid var(--v-accent); outline-offset: -2px; }
+.v-name { font-family: var(--mono); font-size: 13px; white-space: nowrap; }
+.v-domain { color: var(--v-muted); font-size: 12px; white-space: nowrap; }
+.v-seg { color: var(--v-muted); font-size: 12px; white-space: nowrap; justify-self: end; }
+.v-row-detail { padding: 2px 10px 10px 28px; color: var(--v-muted); font-size: 12px; }
+.v-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 8px; }
+.v-card {
+  border: 1px solid var(--v-border); border-radius: 8px; padding: 10px;
+  display: flex; flex-direction: column; gap: 6px; min-width: 0;
+}
+.v-card-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.v-track { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 3px; }
+.v-cell { height: 8px; border-radius: 2px; box-shadow: inset 0 0 0 1px var(--v-border); }
+.v-cell.complete { background: var(--v-ok); box-shadow: none; }
+.v-cell.in_progress { background: var(--v-accent); box-shadow: none; }
+.v-cell.na { box-shadow: none; border: 1px dashed var(--v-border); }
+.v-board { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.v-col {
+  background: var(--v-panel-2); border-radius: 8px; padding: 10px;
+  display: flex; flex-direction: column; gap: 8px; min-width: 0;
+}
+.v-col-head { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; }
+.v-col-count {
+  font-size: 12px; font-weight: 400; color: var(--v-muted); line-height: 16px;
+  background: var(--v-panel); border: 1px solid var(--v-border); border-radius: 999px; padding: 0 8px;
+}
+.v-tile {
+  background: var(--v-panel); border: 1px solid var(--v-border); border-radius: 8px; padding: 8px 10px;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px;
+}
+.v-tile-sub { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; color: var(--v-muted); font-size: 12px; }
+.v-dots { display: inline-flex; gap: 5px; }
+.v-dot { width: 10px; height: 10px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--v-border); }
+.v-dot.complete { background: var(--v-ok); box-shadow: none; }
+.v-dot.in_progress { background: linear-gradient(90deg, var(--v-accent) 50%, transparent 50%); box-shadow: inset 0 0 0 1.5px var(--v-accent); }
+.v-col-empty { margin: 0; padding: 4px 2px; color: var(--v-muted); font-size: 12.5px; }
+
+.look-winui {
+  --w-mica: light-dark(#f3f3f3, #202020);
+  --w-content: light-dark(#fbfbfb, #2b2b2b);
+  --w-card: light-dark(#fefefe, #363636);
+  --w-card2: light-dark(#f9f9f9, #323232);
+  --w-stroke: light-dark(#efefef, #313131);
+  --w-stroke2: light-dark(#d5d5d5, #494949);
+  --w-edge: light-dark(#e5e5e5, #1d1d1d);
+  --w-subtle: light-dark(#f5f5f5, #424242);
+  --w-subtle-pane: light-dark(#ebebeb, #2d2d2d);
+  --w-btn: light-dark(#fefefe, #373737);
+  --w-btn-stroke: light-dark(#efefef, #454545);
+  --w-btn-edge: light-dark(#8c8c8c, #a4a4a4);
+  --w-text: light-dark(#1b1b1b, #ffffff);
+  --w-text2: light-dark(#5f5f5f, #cfcfcf);
+  --w-accent: light-dark(#0067c0, #4cc2ff);
+  --w-accent-text: light-dark(#003e92, #99cdff);
+  --w-ok: light-dark(#0f7b0f, #6ccb5f);
+  --w-ok-bg: light-dark(#dff6dd, #393d1b);
+  --w-attn-bg: light-dark(#f9f9f9, #3d3d3d);
+  --w-caption: light-dark(#000000, #ffffff);
+  font: 14px/20px var(--sans);
+  background: var(--w-mica);
+  color: var(--w-text);
+}
+.w-titlebar {
+  height: 32px; flex-shrink: 0; display: flex; align-items: center; gap: 8px; padding-left: 12px;
+  background: var(--w-mica);
+}
+.w-appname { font-size: 12px; line-height: 16px; color: var(--w-caption); white-space: nowrap; }
+.w-caps { margin-left: auto; display: flex; height: 100%; }
+.w-cap {
+  width: 46px; display: flex; align-items: center; justify-content: center;
+  font-family: var(--glyph); font-size: 10px; color: var(--w-caption);
+}
+.w-shell { flex: 1 0 auto; display: grid; grid-template-columns: 216px minmax(0, 1fr); }
+.w-pane { display: flex; flex-direction: column; padding-bottom: 12px; }
+.w-pane-top { height: 48px; display: flex; align-items: center; padding: 4px 0 4px 12px; flex-shrink: 0; }
+.w-glyph { font-family: var(--glyph); font-style: normal; }
+.w-toggle {
+  width: 40px; height: 40px; border-radius: 4px; display: flex; align-items: center; justify-content: center;
+  font-size: 16px;
+}
+.w-menu { display: flex; flex-direction: column; gap: 2px; padding: 0 4px; }
+.w-menu-foot { margin-top: auto; padding-top: 8px; }
+.w-item {
+  position: relative; height: 36px; display: flex; align-items: center; padding-left: 44px;
+  border-radius: 4px; font-size: 14px; color: var(--w-text); white-space: nowrap;
+}
+.w-item-ic { position: absolute; left: 12px; width: 16px; height: 16px; font-size: 16px; line-height: 16px; text-align: center; }
+.w-item.on { background: var(--w-subtle-pane); }
+.w-item.on::before {
+  content: ''; position: absolute; left: -4px; top: 10px; width: 3px; height: 16px; border-radius: 2px;
+  background: var(--w-accent);
+}
+.w-pane-foot { flex-shrink: 0; display: flex; align-items: center; gap: 4px; padding: 12px 12px 0; }
+.w-badge {
+  flex: 1; min-width: 0; height: 32px; display: flex; align-items: center; padding: 0 11px 0 14px;
+  font-size: 12px; line-height: 16px; color: var(--w-text2);
+}
+.w-badge-text { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.w-theme {
+  width: 32px; height: 32px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 16px;
+}
+.w-content { background: var(--w-content); border-left: 1px solid var(--w-edge); border-top-left-radius: 8px; }
+.w-scroll { padding: 16px 24px 24px; }
+.w-stack { display: flex; flex-direction: column; gap: 16px; }
+.w-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.w-link { color: var(--w-accent-text); font-size: 14px; line-height: 20px; white-space: nowrap; }
+.w-pills { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.w-pill { background: var(--w-subtle); border-radius: 10px; padding: 2px 9px; }
+.w-pill span { display: block; font-size: 13px; line-height: 18px; padding: 1px 4px; color: var(--w-text); white-space: nowrap; }
+.w-card {
+  background: var(--w-card); border: 1px solid var(--w-stroke); border-radius: 8px; padding: 16px 14px;
+  display: flex; flex-direction: column; gap: 8px;
+}
+.w-card h2 { margin: 0; font-size: 16px; line-height: 22px; font-weight: 600; }
+.w-mono { font-family: var(--mono); font-size: 12px; line-height: 16px; color: var(--w-text2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.w-chiprow { display: flex; gap: 6px; flex-wrap: wrap; }
+.w-chip {
+  font-size: 12px; line-height: 16px; padding: 2px 9px; border-radius: 10px;
+  background: var(--w-subtle); color: var(--w-text2); white-space: nowrap;
+}
+.w-chip.ok { background: var(--w-ok-bg); color: var(--w-ok); }
+.w-chip.plain { color: var(--w-text); }
+.w-chip.attn { background: var(--w-attn-bg); color: var(--w-accent-text); }
+.w-chip b { font-weight: 600; }
+.w-btnrow { display: flex; gap: 8px; margin-top: 2px; }
+.w-btn {
+  height: 32px; padding: 0 11px; font-size: 14px; display: inline-flex; align-items: center; white-space: nowrap;
+  color: var(--w-text); background: var(--w-btn);
+  border: 1px solid; border-color: var(--w-btn-stroke) var(--w-btn-stroke) var(--w-btn-edge); border-radius: 4px;
+}
+.w-btn.quiet { height: auto; background: transparent; border-color: transparent; padding: 5px 11px; }
+.w-pipe { display: flex; align-items: center; gap: 10px; }
+.w-pipe-label { font-size: 12px; line-height: 16px; color: var(--w-text2); white-space: nowrap; }
+.w-pipetrack { display: flex; gap: 7px; align-items: center; }
+.w-pipedot { width: 20px; height: 20px; font-size: 14px; line-height: 20px; text-align: center; }
+.w-pipedot.complete { color: var(--w-ok); }
+.w-pipedot.in_progress { color: var(--w-accent); }
+.w-pipedot.pending { color: var(--w-text2); }
+.w-pipedot.cur { border: 1.5px solid var(--w-accent); border-radius: 10px; line-height: 17px; }
+.w-pipe-tail { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+.w-cmd { font-family: var(--mono); font-size: 12px; line-height: 16px; background: var(--w-card2); border-radius: 4px; padding: 1px 6px; }
+.w-sec {
+  background: var(--w-card); border: 1px solid var(--w-stroke); border-radius: 8px; padding: 16px 14px;
+  display: flex; flex-direction: column; gap: 10px;
+}
+.w-sechead { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.w-sechead h3 { margin: 0; font-size: 14px; line-height: 20px; font-weight: 600; white-space: nowrap; }
+.w-summary { margin: 0; font-size: 12px; line-height: 16px; color: var(--w-text2); text-align: right; }
+.w-empty { margin: 0; font-size: 12px; line-height: 16px; color: var(--w-text2); }
+.w-rest {
+  border: 1px dashed var(--w-btn-edge); border-radius: 8px; padding: 8px 12px;
+  font-size: 12px; line-height: 16px; color: var(--w-text2); text-align: center;
+}
+.w-exps { display: flex; flex-direction: column; gap: 4px; }
+.w-exp { border: 1px solid var(--w-stroke); border-radius: 8px; background: var(--w-card); overflow: hidden; }
+.w-exp-head {
+  width: 100%; min-height: 46px; display: flex; align-items: center; gap: 10px; padding: 0 0 0 16px;
+  background: transparent; border: none; color: inherit; font: inherit; text-align: left; cursor: pointer;
+}
+.w-exp-head:hover { background: var(--w-subtle); }
+.w-exp-head:focus-visible { outline: 2px solid var(--w-accent); outline-offset: -2px; }
+.w-exp-name { font-size: 14px; line-height: 20px; white-space: nowrap; }
+.w-exp-domain { font-size: 12px; line-height: 16px; color: var(--w-text2); white-space: nowrap; }
+.w-exp-seg { margin-left: auto; font-size: 12px; line-height: 16px; color: var(--w-text2); white-space: nowrap; }
+.w-exp-chev {
+  width: 32px; height: 32px; margin: 0 8px 0 20px; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center; font-size: 12px;
+}
+.w-exp.open .w-exp-chev { transform: rotate(180deg); }
+.w-exp-body {
+  display: none; padding: 16px; background: var(--w-card2); border-top: 1px solid var(--w-stroke);
+  font-size: 12px; line-height: 16px; color: var(--w-text2);
+}
+.w-exp.open .w-exp-body { display: block; }
+.w-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
+.w-mcard {
+  background: var(--w-card); border: 1px solid var(--w-stroke); border-radius: 8px; padding: 12px;
+  display: flex; flex-direction: column; gap: 8px; min-width: 0;
+}
+.w-mcard-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.w-mcard-name { font-size: 14px; line-height: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.w-track { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 3px; }
+.w-cell { height: 8px; border-radius: 2px; box-shadow: inset 0 0 0 1px var(--w-stroke2); }
+.w-cell.complete { background: var(--w-ok); box-shadow: none; }
+.w-cell.in_progress { background: var(--w-accent); box-shadow: none; }
+.w-cell.na { box-shadow: none; border: 1px dashed var(--w-stroke2); }
+.w-board { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.w-col {
+  background: var(--w-card2); border-radius: 8px; padding: 12px;
+  display: flex; flex-direction: column; gap: 8px; min-width: 0;
+}
+.w-col-head { display: flex; align-items: center; gap: 8px; }
+.w-col-head h4 { margin: 0; font-size: 14px; line-height: 20px; font-weight: 600; }
+.w-col-count { font-size: 12px; line-height: 16px; padding: 2px 8px; border-radius: 10px; background: var(--w-subtle); color: var(--w-text); }
+.w-tile {
+  background: var(--w-card); border: 1px solid var(--w-stroke); border-radius: 8px; padding: 8px 12px;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px;
+}
+.w-tile-name { font-size: 14px; line-height: 20px; }
+.w-tile-sub { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12px; line-height: 16px; color: var(--w-text2); }
+.w-dots { display: flex; gap: 5px; }
+.w-dot { width: 10px; height: 10px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--w-stroke2); }
+.w-dot.complete { background: var(--w-ok); box-shadow: none; }
+.w-dot.in_progress { background: linear-gradient(90deg, var(--w-accent) 50%, transparent 50%); box-shadow: inset 0 0 0 1.5px var(--w-accent); }
+.w-col-empty { margin: 0; font-size: 12px; line-height: 16px; color: var(--w-text2); }
+</style>
+</head>
+<body>
+<header class="page-head">
+  <div class="page-title-row">
+    <h1>功能模块区：三个候选方案</h1>
+    <p class="page-note">📎 参考示例（demo）：本页是方案示意——画面为项目详情页从页头、流水线条到新增「功能模块」区的实位效果，其余分区从略；项目、模块与路径均为示例数据。</p>
+  </div>
+  <div class="switch">
+    <div class="seg" role="radiogroup" aria-label="客户端">
+      <span class="seg-label">客户端</span>
+      <div class="seg-set">
+        <label><input type="radio" name="client" value="vue"><span>Vue 客户端</span></label>
+        <label><input type="radio" name="client" value="winui"><span>WinUI 客户端</span></label>
+      </div>
+    </div>
+    <div class="seg" role="radiogroup" aria-label="候选">
+      <span class="seg-label">候选</span>
+      <div class="seg-set">
+        <label><input type="radio" name="cand" value="A"><span>A 清单表<i class="tag tag-rec">推荐</i><i class="tag tag-picked" data-cand="A" hidden>已选</i></span></label>
+        <label><input type="radio" name="cand" value="B"><span>B 进度卡片<i class="tag tag-picked" data-cand="B" hidden>已选</i></span></label>
+        <label><input type="radio" name="cand" value="C"><span>C 状态看板<i class="tag tag-picked" data-cand="C" hidden>已选</i></span></label>
+      </div>
+    </div>
+    <div class="seg" role="radiogroup" aria-label="数据状态">
+      <span class="seg-label">数据状态</span>
+      <div class="seg-set">
+        <label><input type="radio" name="state" value="normal"><span>正常（三种状态齐全）</span></label>
+        <label><input type="radio" name="state" value="done"><span>全部已完成</span></label>
+        <label><input type="radio" name="state" value="empty"><span>没有模块</span></label>
+      </div>
+    </div>
+    <p class="pick-status" id="pickStatus" role="status" hidden></p>
+  </div>
+</header>
+<div class="picture-head">
+  <p class="picture-title" id="pictureTitle"></p>
+  <button type="button" class="pick-btn" id="pickBtn" aria-pressed="false">选这个</button>
+</div>
+<main class="app" id="stage" aria-label="项目详情页实位效果"></main>
+<script>
+(function () {
+  'use strict';
+
+  var STAGES = [
+    { id: 'design', title: '设计 D0-D4' },
+    { id: 'gate1', title: 'Gate 1' },
+    { id: 'backend', title: '后端 B1-B7' },
+    { id: 'frontend', title: '前端 F1-F4' },
+    { id: 'gate2', title: 'Gate 2' }
+  ];
+  var ALL = ['complete', 'complete', 'complete', 'complete', 'complete'];
+  var NONE = ['pending', 'pending', 'pending', 'pending', 'pending'];
+  var DATA = {
+    normal: [
+      { name: 'auth', domain: 'core', stages: ALL },
+      { name: 'order-entry', domain: 'core', stages: ['complete', 'complete', 'in_progress', 'pending', 'pending'] },
+      { name: 'reports', domain: 'supporting', stages: ['in_progress', 'pending', 'pending', 'pending', 'pending'] },
+      { name: 'settings', domain: 'supporting', stages: NONE },
+      { name: 'import-slice', domain: 'supporting', stages: ['complete', null, null, null, null] },
+      { name: 'read-model', domain: 'supporting', stages: ['complete', 'in_progress', null, null, 'complete'] }
+    ],
+    done: [
+      { name: 'auth', domain: 'core', stages: ALL },
+      { name: 'order-entry', domain: 'core', stages: ALL },
+      { name: 'reports', domain: 'supporting', stages: ALL },
+      { name: 'import-slice', domain: 'supporting', stages: ['complete', null, null, null, null] },
+      { name: 'read-model', domain: 'supporting', stages: ['complete', 'complete', null, null, 'complete'] }
+    ],
+    empty: []
+  };
+  var RANK = { in_progress: 0, pending: 1, complete: 2 };
+  var LABEL = { complete: '已完成', in_progress: '进行中', pending: '未开始' };
+  var COL_EMPTY = { in_progress: '当前没有进行中的模块', pending: '没有未开始的模块', complete: '还没有已完成的模块' };
+  var CLIENTS = { vue: 'Vue 客户端', winui: 'WinUI 客户端' };
+  var CANDS = { A: '清单表', B: '进度卡片', C: '状态看板' };
+  var STATES = { normal: '正常（三种状态齐全）', done: '全部已完成', empty: '没有模块' };
+  var REST_TEXT = '其余分区保持现状，本页从略：领域 · 状态与操作 · 激活 · 历史 · 文档';
+  var PROJECT_PATH = 'D:\\Project\\demo-app';
+  var stage = document.getElementById('stage');
+  var pictureTitle = document.getElementById('pictureTitle');
+  var pickBtn = document.getElementById('pickBtn');
+  var pickStatus = document.getElementById('pickStatus');
+  var pickedTags = Array.prototype.slice.call(document.querySelectorAll('.tag-picked'));
+  var VIEWS = {
+    'vue-A': { client: 'vue', cand: 'A', state: 'normal' },
+    'vue-A-done': { client: 'vue', cand: 'A', state: 'done' },
+    'vue-A-empty': { client: 'vue', cand: 'A', state: 'empty' },
+    'vue-B': { client: 'vue', cand: 'B', state: 'normal' },
+    'vue-B-done': { client: 'vue', cand: 'B', state: 'done' },
+    'vue-B-empty': { client: 'vue', cand: 'B', state: 'empty' },
+    'vue-C': { client: 'vue', cand: 'C', state: 'normal' },
+    'vue-C-done': { client: 'vue', cand: 'C', state: 'done' },
+    'vue-C-empty': { client: 'vue', cand: 'C', state: 'empty' },
+    'winui-A': { client: 'winui', cand: 'A', state: 'normal' },
+    'winui-A-done': { client: 'winui', cand: 'A', state: 'done' },
+    'winui-A-empty': { client: 'winui', cand: 'A', state: 'empty' },
+    'winui-B': { client: 'winui', cand: 'B', state: 'normal' },
+    'winui-B-done': { client: 'winui', cand: 'B', state: 'done' },
+    'winui-B-empty': { client: 'winui', cand: 'B', state: 'empty' },
+    'winui-C': { client: 'winui', cand: 'C', state: 'normal' },
+    'winui-C-done': { client: 'winui', cand: 'C', state: 'done' },
+    'winui-C-empty': { client: 'winui', cand: 'C', state: 'empty' }
+  };
+  var DEFAULT = VIEWS['vue-A'];
+  var current = null;
+  var picked = null;
+
+  function tri(list) {
+    var v = list.filter(function (s) { return s !== null; });
+    if (!v.length) { return 'pending'; }
+    if (v.every(function (s) { return s === 'complete'; })) { return 'complete'; }
+    if (v.every(function (s) { return s === 'pending'; })) { return 'pending'; }
+    return 'in_progress';
+  }
+
+  function model(mods) {
+    var rows = mods.map(function (m, i) {
+      var counted = m.stages.filter(function (s) { return s !== null; }).length;
+      var done = m.stages.filter(function (s) { return s === 'complete'; }).length;
+      return { name: m.name, domain: m.domain, stages: m.stages, status: tri(m.stages), counted: counted, done: done, idx: i };
+    });
+    rows.sort(function (a, b) { return RANK[a.status] - RANK[b.status] || a.idx - b.idx; });
+    var sum = { total: rows.length, complete: 0, in_progress: 0, pending: 0 };
+    rows.forEach(function (r) { sum[r.status] += 1; });
+    var pipe = STAGES.map(function (s, i) {
+      return tri(mods.map(function (m) { return m.stages[i]; }));
+    });
+    var first = -1;
+    for (var i = 0; i < pipe.length; i++) { if (pipe[i] !== 'complete') { first = i; break; } }
+    return { rows: rows, sum: sum, pipe: pipe, first: first };
+  }
+
+  function summaryText(s) {
+    return '共 ' + s.total + ' 个 · 已完成 ' + s.complete + ' · 进行中 ' + s.in_progress + ' · 未开始 ' + s.pending;
+  }
+  function segText(r) { return r.done + '/' + r.counted + ' 段完成'; }
+  function skippedText(r) {
+    var n = r.stages.length - r.counted;
+    return n ? '另有 ' + n + ' 段未声明或不适用，不计入' : '';
+  }
+  function detailText(r) {
+    return STAGES.map(function (s, i) {
+      var st = r.stages[i];
+      return s.title + ' ' + (st === null ? '未声明或不适用，不计入' : LABEL[st]);
+    }).join(' · ');
+  }
+  function chipClass(status, inProgressClass) {
+    return status === 'complete' ? 'ok' : status === 'in_progress' ? inProgressClass : '';
+  }
+  function shapeClass(s) {
+    return s === null ? 'na' : s;
+  }
+
+  var LOGO = '<svg class="v-logo" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="v-lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3b6fd4"/><stop offset="1" stop-color="#7c5cd6"/></linearGradient></defs><rect width="64" height="64" rx="14" fill="url(#v-lg)"/><g color="#fff"><polygon points="32,12 51,22 32,32 13,22" fill="currentColor" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><polyline points="13,32 32,42 51,32" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" opacity=".8"/><polyline points="13,42 32,52 51,42" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" opacity=".55"/></g></svg>';
+  var WC_MIN = '<svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M0 5h10" stroke="currentColor" stroke-width="1"/></svg>';
+  var WC_MAX = '<svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><rect x="0.5" y="0.5" width="9" height="9" fill="none" stroke="currentColor" stroke-width="1"/></svg>';
+  var WC_CLOSE = '<svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M0 0l10 10M10 0L0 10" stroke="currentColor" stroke-width="1"/></svg>';
+
+  function vuePipe(m) {
+    var track = '<span class="v-pipe-track" aria-hidden="true">' + m.pipe.map(function (s, i) {
+      var g = s === 'complete' ? '●' : s === 'in_progress' ? '◉' : '○';
+      return '<span class="v-pipe-dot ' + s + (i === m.first ? ' cur' : '') + '">' + g + '</span>';
+    }).join('') + '</span>';
+    if (m.first < 0) {
+      return '<div class="v-pipe"><span class="v-pipe-label">流水线</span>' + track + '<span class="v-chip ok">已交付</span></div>';
+    }
+    return '<div class="v-pipe"><span class="v-pipe-label">流水线</span>' + track +
+      '<span class="v-chip plain">当前 ' + STAGES[m.first].title + '</span><code class="v-pipe-cmd">/design</code><span class="v-btn ghost">复制</span></div>';
+  }
+
+  function vueList(rows) {
+    return '<div class="v-list">' + rows.map(function (r) {
+      return '<details class="v-row" name="modules"><summary>' +
+        '<span class="v-name">' + r.name + '</span>' +
+        '<span class="v-domain">' + r.domain + '</span>' +
+        '<span class="v-seg">' + segText(r) + '</span>' +
+        '<span class="v-chip ' + chipClass(r.status, 'info') + '">' + LABEL[r.status] + '</span>' +
+        '</summary><div class="v-row-detail">' + detailText(r) + '</div></details>';
+    }).join('') + '</div>';
+  }
+
+  function vueCells(r) {
+    return '<span class="v-track" aria-hidden="true">' + r.stages.map(function (s) {
+      return '<i class="v-cell ' + shapeClass(s) + '"></i>';
+    }).join('') + '</span>';
+  }
+
+  function vueGrid(rows) {
+    return '<div class="v-grid">' + rows.map(function (r) {
+      var skipped = skippedText(r);
+      return '<div class="v-card">' +
+        '<div class="v-card-top"><span class="v-name">' + r.name + '</span><span class="v-chip ' + chipClass(r.status, 'info') + '">' + LABEL[r.status] + '</span></div>' +
+        '<span class="v-domain">' + r.domain + '</span>' + vueCells(r) +
+        '<span class="v-seg">' + segText(r) + '</span>' +
+        (skipped ? '<span class="v-seg">' + skipped + '</span>' : '') +
+        '</div>';
+    }).join('') + '</div>';
+  }
+
+  function vueDots(r) {
+    var dots = r.stages.filter(function (s) { return s !== null; }).map(function (s) {
+      return '<i class="v-dot ' + s + '"></i>';
+    });
+    return '<span class="v-dots" aria-hidden="true">' + dots.join('') + '</span>';
+  }
+
+  function vueBoard(rows) {
+    return '<div class="v-board">' + ['in_progress', 'pending', 'complete'].map(function (st) {
+      var own = rows.filter(function (r) { return r.status === st; });
+      var tiles = own.map(function (r) {
+        return '<div class="v-tile"><span class="v-name">' + r.name + '</span><span class="v-tile-sub">' + vueDots(r) + '<span>' + segText(r) + '</span></span></div>';
+      }).join('');
+      return '<section class="v-col"><div class="v-col-head">' + LABEL[st] + '<span class="v-col-count">' + own.length + '</span></div>' +
+        (tiles || '<p class="v-col-empty">' + COL_EMPTY[st] + '</p>') + '</section>';
+    }).join('') + '</div>';
+  }
+
+  function vueSection(cand, m) {
+    var head = '<div class="v-sec-head"><h3>功能模块</h3>' +
+      (m.rows.length ? '<p class="v-summary">' + summaryText(m.sum) + '</p>' : '') + '</div>';
+    var body;
+    if (!m.rows.length) { body = '<p class="v-empty">还没有登记功能模块（INDEX 的 modules 节为空；/design 推进后写入）</p>'; }
+    else if (cand === 'A') { body = vueList(m.rows); }
+    else if (cand === 'B') { body = vueGrid(m.rows); }
+    else { body = vueBoard(m.rows); }
+    return '<section class="v-section mod-sec">' + head + body + '</section>';
+  }
+
+  function vueApp(c, m) {
+    return '<div class="v-topnav"><div class="v-nav-left">' + LOGO + '<h1>engine <span>工作台</span></h1></div>' +
+      '<div class="v-nav-right"><span class="v-theme-btn"><span class="only-light">☀</span><span class="only-dark">☾</span></span>' +
+      '<span class="v-wc"><span class="v-wc-btn">' + WC_MIN + '</span><span class="v-wc-btn">' + WC_MAX + '</span><span class="v-wc-btn">' + WC_CLOSE + '</span></span></div></div>' +
+      '<div class="v-appnav"><span class="v-tab on">项目</span><span class="v-tab">技术栈</span><span class="v-tab">设置</span><span class="v-tab">关于</span>' +
+      '<span class="v-badge">engine-cli 1.1.4 · demo-engine（自动）</span></div>' +
+      '<div class="v-main"><div class="v-view">' +
+      '<div class="v-detail-top"><span class="v-back">← 项目列表</span><span class="v-mininav"><span>领域</span><span>状态与操作</span><span>激活</span><span>文档</span></span></div>' +
+      '<div class="v-head"><h2>demo-app</h2><div class="v-sub">' + PROJECT_PATH + ' · engine-cli 1.1.4</div>' +
+      '<div class="v-chips"><span class="v-chip ok">doctor PASS</span><span class="v-chip plain">激活: <b>demo-app</b></span></div>' +
+      '<div class="v-tools"><span class="v-btn">备注</span><span class="v-btn">修改路径</span></div></div>' +
+      vuePipe(m) + vueSection(c.cand, m) +
+      '<div class="v-rest rest">' + REST_TEXT + '</div>' +
+      '</div></div>';
+  }
+
+  function winPipe(m) {
+    var track = '<span class="w-pipetrack">' + m.pipe.map(function (s, i) {
+      var g = s === 'complete' ? '&#xE930;' : s === 'in_progress' ? '&#xEA3B;' : '&#xEA3A;';
+      return '<span class="w-pipedot w-glyph ' + s + (i === m.first ? ' cur' : '') + '">' + g + '</span>';
+    }).join('') + '</span>';
+    if (m.first < 0) {
+      return '<div class="w-card"><div class="w-pipe"><span class="w-pipe-label">流水线</span>' + track + '<span class="w-chip ok">已交付</span></div></div>';
+    }
+    return '<div class="w-card"><div class="w-pipe"><span class="w-pipe-label">流水线</span>' + track +
+      '<span class="w-pipe-tail"><span class="w-chip plain">当前 ' + STAGES[m.first].title + '</span><span class="w-cmd">/design</span><span class="w-btn quiet">复制</span></span></div></div>';
+  }
+
+  function winList(rows) {
+    return '<div class="w-exps">' + rows.map(function (r) {
+      return '<div class="w-exp"><button type="button" class="w-exp-head" aria-expanded="false">' +
+        '<span class="w-exp-name">' + r.name + '</span>' +
+        '<span class="w-exp-domain">' + r.domain + '</span>' +
+        '<span class="w-exp-seg">' + segText(r) + '</span>' +
+        '<span class="w-chip ' + chipClass(r.status, 'attn') + '">' + LABEL[r.status] + '</span>' +
+        '<span class="w-exp-chev w-glyph">&#xE70D;</span>' +
+        '</button><div class="w-exp-body">' + detailText(r) + '</div></div>';
+    }).join('') + '</div>';
+  }
+
+  function winCells(r) {
+    return '<span class="w-track" aria-hidden="true">' + r.stages.map(function (s) {
+      return '<i class="w-cell ' + shapeClass(s) + '"></i>';
+    }).join('') + '</span>';
+  }
+
+  function winGrid(rows) {
+    return '<div class="w-grid">' + rows.map(function (r) {
+      var skipped = skippedText(r);
+      return '<div class="w-mcard">' +
+        '<div class="w-mcard-top"><span class="w-mcard-name">' + r.name + '</span><span class="w-chip ' + chipClass(r.status, 'attn') + '">' + LABEL[r.status] + '</span></div>' +
+        '<span class="w-exp-domain">' + r.domain + '</span>' + winCells(r) +
+        '<span class="w-exp-seg" style="margin-left:0">' + segText(r) + '</span>' +
+        (skipped ? '<span class="w-exp-seg" style="margin-left:0">' + skipped + '</span>' : '') +
+        '</div>';
+    }).join('') + '</div>';
+  }
+
+  function winDots(r) {
+    var dots = r.stages.filter(function (s) { return s !== null; }).map(function (s) {
+      return '<i class="w-dot ' + s + '"></i>';
+    });
+    return '<span class="w-dots" aria-hidden="true">' + dots.join('') + '</span>';
+  }
+
+  function winBoard(rows) {
+    return '<div class="w-board">' + ['in_progress', 'pending', 'complete'].map(function (st) {
+      var own = rows.filter(function (r) { return r.status === st; });
+      var tiles = own.map(function (r) {
+        return '<div class="w-tile"><span class="w-tile-name">' + r.name + '</span><span class="w-tile-sub">' + winDots(r) + '<span>' + segText(r) + '</span></span></div>';
+      }).join('');
+      return '<section class="w-col"><div class="w-col-head"><h4>' + LABEL[st] + '</h4><span class="w-col-count">' + own.length + '</span></div>' +
+        (tiles || '<p class="w-col-empty">' + COL_EMPTY[st] + '</p>') + '</section>';
+    }).join('') + '</div>';
+  }
+
+  function winSection(cand, m) {
+    var head = '<div class="w-sechead"><h3>功能模块</h3>' +
+      (m.rows.length ? '<p class="w-summary">' + summaryText(m.sum) + '</p>' : '') + '</div>';
+    var body;
+    if (!m.rows.length) { body = '<p class="w-empty">还没有登记功能模块（INDEX 的 modules 节为空；/design 推进后写入）</p>'; }
+    else if (cand === 'A') { body = winList(m.rows); }
+    else if (cand === 'B') { body = winGrid(m.rows); }
+    else { body = winBoard(m.rows); }
+    return '<section class="w-sec mod-sec">' + head + body + '</section>';
+  }
+
+  function winApp(c, m) {
+    var pills = ['领域', '状态与操作', '激活', '文档'].map(function (t) { return '<span class="w-pill"><span>' + t + '</span></span>'; }).join('');
+    return '<div class="w-titlebar"><span class="w-appname">demo-app — engine 工作台</span>' +
+      '<span class="w-caps"><span class="w-cap">&#xE921;</span><span class="w-cap">&#xE922;</span><span class="w-cap">&#xE8BB;</span></span></div>' +
+      '<div class="w-shell"><aside class="w-pane">' +
+      '<div class="w-pane-top"><span class="w-toggle w-glyph">&#xE700;</span></div>' +
+      '<div class="w-menu"><div class="w-item on"><span class="w-item-ic w-glyph">&#xE8B7;</span><span>项目</span></div>' +
+      '<div class="w-item"><span class="w-item-ic w-glyph">&#xE81E;</span><span>技术栈</span></div></div>' +
+      '<div class="w-menu w-menu-foot"><div class="w-item"><span class="w-item-ic w-glyph">&#xE713;</span><span>设置</span></div>' +
+      '<div class="w-item"><span class="w-item-ic w-glyph">&#xE946;</span><span>关于</span></div></div>' +
+      '<div class="w-pane-foot"><span class="w-badge"><span class="w-badge-text">engine-cli 1.1.4 · demo-engine（自动探测）</span></span>' +
+      '<span class="w-theme w-glyph"><span class="only-light">&#xE706;</span><span class="only-dark">&#xE708;</span></span></div>' +
+      '</aside>' +
+      '<div class="w-content"><div class="w-scroll"><div class="w-stack">' +
+      '<div class="w-top"><span class="w-link">← 项目列表</span><span class="w-pills">' + pills + '</span></div>' +
+      '<div class="w-card"><h2>demo-app</h2><div class="w-mono">' + PROJECT_PATH + ' · engine-cli 1.1.4</div>' +
+      '<div class="w-chiprow"><span class="w-chip ok">doctor PASS</span><span class="w-chip plain">激活: <b>demo-app</b></span></div>' +
+      '<div class="w-btnrow"><span class="w-btn">备注</span><span class="w-btn">修改路径</span></div></div>' +
+      winPipe(m) + winSection(c.cand, m) +
+      '<div class="w-rest rest">' + REST_TEXT + '</div>' +
+      '</div></div></div></div>';
+  }
+
+  function anchorOf(c) {
+    return c.client + '-' + c.cand + (c.state === 'normal' ? '' : '-' + c.state);
+  }
+
+  function parseHash() {
+    var h = location.hash.replace(/^#/, '').toLowerCase();
+    var keys = Object.keys(VIEWS);
+    for (var i = 0; i < keys.length; i++) {
+      if (keys[i].toLowerCase() === h) { return VIEWS[keys[i]]; }
+    }
+    return null;
+  }
+
+  function syncRadios() {
+    ['client', 'cand', 'state'].forEach(function (name) {
+      var inputs = document.querySelectorAll('input[name="' + name + '"]');
+      Array.prototype.forEach.call(inputs, function (el) { el.checked = el.value === current[name]; });
+    });
+  }
+
+  function syncPick() {
+    var isPicked = picked === current.cand;
+    pickBtn.textContent = isPicked ? '已选这个' : '选这个';
+    pickBtn.setAttribute('aria-pressed', isPicked ? 'true' : 'false');
+    pickBtn.classList.toggle('is-picked', isPicked);
+    pickedTags.forEach(function (t) { t.hidden = t.getAttribute('data-cand') !== picked; });
+    pickStatus.hidden = !picked;
+    pickStatus.textContent = picked ? '已选：' + picked + ' ' + CANDS[picked] : '';
+  }
+
+  function apply() {
+    var parsed = parseHash();
+    current = parsed || DEFAULT;
+    if (!parsed) { history.replaceState(null, '', '#' + anchorOf(current)); }
+    var m = model(DATA[current.state]);
+    stage.className = 'app ' + (current.client === 'vue' ? 'look-vue' : 'look-winui');
+    stage.innerHTML = current.client === 'vue' ? vueApp(current, m) : winApp(current, m);
+    pictureTitle.innerHTML = '<b>' + CLIENTS[current.client] + '</b> · 候选 <b>' + current.cand + ' ' + CANDS[current.cand] +
+      '</b> · <b>' + STATES[current.state] + '</b>';
+    syncRadios();
+    syncPick();
+  }
+
+  ['client', 'cand', 'state'].forEach(function (name) {
+    var inputs = document.querySelectorAll('input[name="' + name + '"]');
+    Array.prototype.forEach.call(inputs, function (el) {
+      el.addEventListener('change', function () {
+        if (!el.checked) { return; }
+        var next = { client: current.client, cand: current.cand, state: current.state };
+        next[name] = name === 'cand' ? el.value.toUpperCase() : el.value;
+        location.hash = anchorOf(next);
+      });
+    });
+  });
+
+  pickBtn.addEventListener('click', function () {
+    picked = picked === current.cand ? null : current.cand;
+    syncPick();
+  });
+
+  stage.addEventListener('click', function (e) {
+    var head = e.target.closest('.w-exp-head');
+    if (!head) { return; }
+    var box = head.parentNode;
+    var willOpen = !box.classList.contains('open');
+    var opened = stage.querySelectorAll('.w-exp.open');
+    Array.prototype.forEach.call(opened, function (other) {
+      other.classList.remove('open');
+      other.querySelector('.w-exp-head').setAttribute('aria-expanded', 'false');
+    });
+    if (willOpen) {
+      box.classList.add('open');
+      head.setAttribute('aria-expanded', 'true');
+    }
+  });
+
+  window.addEventListener('hashchange', apply);
+  apply();
+})();
+</script>
+</body>
+</html>

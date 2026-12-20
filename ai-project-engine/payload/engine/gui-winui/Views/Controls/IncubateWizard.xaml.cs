@@ -88,9 +88,7 @@ public event Action<InfoBarSeverity, string, bool>? MessageRequested;
     private void ShowMessage(InfoBarSeverity severity, string text, bool autoClose = false) =>        MessageRequested?.Invoke(severity, text, autoClose);
     // ---- 文案装配 ----    
 private void ApplyTexts()    {
-        StepText1.Text = S("AddWiz.StepBasic");
-        StepText2.Text = S("AddWiz.StepStacks");
-        StepText3.Text = S("AddWiz.StepPreview");
+        ApplyStepTexts();
         NameLabel.Text = S("AddWiz.ProjectName");
         NameHint.Text = S("AddWiz.ProjectNameHint");
         NameBox.PlaceholderText = S("AddWiz.NamePlaceholder");
@@ -110,9 +108,38 @@ private void ApplyTexts()    {
         NoteLabel.Text = S("AddWiz.NoteLabel");
         NoteHint.Text = S("AddWiz.NoteHint");
         NoteBox.PlaceholderText = S("AddWiz.NotePlaceholder");
+        OsCheck.Content = S("PageAdd.OsCheck");
+        OsHint.Text = S("AddWiz.OsHint");
+        LicenseLabel.Text = S("AddWiz.LicenseLabel");
+        MitDesc.Text = S("AddWiz.LicenseMitDesc");
+        ApacheDesc.Text = S("AddWiz.LicenseApacheDesc");
+        HolderLabel.Text = S("AddWiz.HolderLabel");
+        HolderHint.Text = S("AddWiz.HolderHint");
+        CopyrightBox.PlaceholderText = S("AddWiz.HolderPlaceholder");
+        GitNameMissing.Text = S("AddWiz.GitNameMissing");
+        CopyrightErr.Text = S("AddWiz.HolderRequired");
+        TaglineLabel.Text = S("AddWiz.TaglineLabel");
+        TaglineHint.Text = S("AddWiz.TaglineHint");
+        TaglineBox.PlaceholderText = S("AddWiz.TaglinePlaceholder");
         Step2Body.Text = FoldStep2Body(S("AddWiz.Step2Body"));
         PrevBtn.Content = S("Wizard.Prev");
         RefreshNextButton();
+    }
+    // 步骤条文字：开源开关关为三步（基本信息 / 选技术栈 / 预览确认），开为四步（多「选许可证」；D-OS-24）
+    private void ApplyStepTexts()
+    {
+        StepText1.Text = S("AddWiz.StepBasic");
+        if (_vm.OpenSource)
+        {
+            StepTextLicense.Text = S("AddWiz.Step2License");
+            StepText2.Text = S("AddWiz.Step3Stacks");
+            StepText3.Text = S("AddWiz.Step4Preview");
+        }
+        else
+        {
+            StepText2.Text = S("AddWiz.StepStacks");
+            StepText3.Text = S("AddWiz.StepPreview");
+        }
     }
     /// <summary>gui.wiz.step2Body 的值里有一个换行加 8 个空格（源文件排版遗留，逐字保留在串表里）；    /// 显示前做一次折叠：「换行后紧跟的空格或制表符」换成单个空格（14-design-p5.md §2.1 第 6 条）。</summary>    
 private static string FoldStep2Body(string text) =>        System.Text.RegularExpressions.Regex.Replace(text, @"\r?\n[ \t]+", " ");
@@ -127,6 +154,16 @@ var catalogTask = _vm.LoadCatalogAsync();
         RefreshCatalogUi();
         await catalogTask;
         RefreshCatalogUi();
+        // 引擎目录回来后回填默认版权人（本机 git 用户名）与一句话简介初值（D-OS-24）
+        if (CopyrightBox.Text.Trim().Length == 0 && !string.IsNullOrEmpty(_vm.GitUserName))
+        {
+            CopyrightBox.Text = _vm.GitUserName;
+        }
+        if (TaglineBox.Text.Trim().Length == 0)
+        {
+            TaglineBox.Text = _vm.TaglineFromIdea();
+        }
+        UpdateLicenseValidation();
  // 目录到达后刷新第 2 步（若已在该步，列表/空态即时上屏）
     }
 
@@ -143,9 +180,11 @@ private void OnPrevClick(object sender, RoutedEventArgs e)    {
         HideErr();
         if (_creating) return;
         if (_step == 1 && !_vm.Step1Ok) return;
-        if (_step < 3)        {
-            if (_step == 1) RefreshStep2();
-            if (_step == 2) RefreshPreview();
+        if (_vm.OpenSource && _step == 2 && !_vm.HolderOk) return;
+        if (_step < TotalSteps)        {
+            if (EnteringStacksStep()) RefreshStep2();
+            if (EnteringLicenseStep()) RefreshLicenseStep();
+            if (EnteringPreviewStep()) RefreshPreview();
             _step++;
             UpdateStep();
             UpdateButtons();
@@ -162,12 +201,15 @@ private void OnStep1EnterKey(object sender, KeyRoutedEventArgs e)    {
     }
     private void UpdateStep()    {
         Step1Panel.Visibility = _step == 1 ? Visibility.Visible : Visibility.Collapsed;
-        Step2Panel.Visibility = _step == 2 ? Visibility.Visible : Visibility.Collapsed;
-        Step3Panel.Visibility = _step == 3 ? Visibility.Visible : Visibility.Collapsed;
+        LicensePanel.Visibility = _vm.OpenSource && _step == 2 ? Visibility.Visible : Visibility.Collapsed;
+        Step2Panel.Visibility = _step == (_vm.OpenSource ? 3 : 2) ? Visibility.Visible : Visibility.Collapsed;
+        Step3Panel.Visibility = _step == TotalSteps ? Visibility.Visible : Visibility.Collapsed;
+        StepPillLicense.Visibility = _vm.OpenSource ? Visibility.Visible : Visibility.Collapsed;
         // 到达过的步骤（序号 ≤ 当前步）= on 态；样式切换走本控件资源（代码侧 Resources[key] 只查元素自己的资源）
             ApplyStepPill(StepPill1, StepText1, 1);
-            ApplyStepPill(StepPill2, StepText2, 2);
-            ApplyStepPill(StepPill3, StepText3, 3);
+            ApplyStepPill(StepPillLicense, StepTextLicense, 2);
+            ApplyStepPill(StepPill2, StepText2, _vm.OpenSource ? 3 : 2);
+            ApplyStepPill(StepPill3, StepText3, _vm.OpenSource ? 4 : 3);
 }
     private void ApplyStepPill(Border pill, TextBlock text, int index)    {
         var on = index <= _step;
@@ -186,6 +228,35 @@ private void OnNameChanged(object sender, TextChangedEventArgs e)    {
     }
     private void OnIdeaChanged(object sender, TextChangedEventArgs e) => _vm.Idea = IdeaBox.Text ?? "";
     private void OnNoteChanged(object sender, TextChangedEventArgs e) => _vm.Note = NoteBox.Text ?? "";
+
+    // ---- 开源开关与许可证步（D-OS-24）----
+    private void OnOsCheckChanged(object sender, RoutedEventArgs e)    {
+        _vm.OpenSource = OsCheck.IsChecked == true;
+        ApplyStepTexts();
+        UpdateStep();
+        UpdateButtons();
+    }
+    private void OnLicenseRadioChanged(object sender, RoutedEventArgs e)    {
+        _vm.License = ReferenceEquals(sender, ApacheRadio) && ApacheRadio.IsChecked == true ? "Apache-2.0" : "MIT";
+    }
+    private void OnCopyrightChanged(object sender, TextChangedEventArgs e)    {
+        _vm.CopyrightHolder = CopyrightBox.Text ?? "";
+        UpdateLicenseValidation();
+    }
+    private void OnTaglineChanged(object sender, TextChangedEventArgs e) => _vm.Tagline = TaglineBox.Text ?? "";
+    private void RefreshLicenseStep()    {
+        // 进入许可证步时若一句话简介为空，用想法描述的第一行回填（D-OS-24）
+        if (_vm.Tagline.Trim().Length == 0)        {
+            TaglineBox.Text = _vm.TaglineFromIdea();
+        }
+        UpdateLicenseValidation();
+    }
+    private void UpdateLicenseValidation()    {
+        var missing = string.IsNullOrEmpty(_vm.GitUserName) && _vm.CopyrightHolder.Trim().Length == 0;
+        GitNameMissing.Visibility = missing ? Visibility.Visible : Visibility.Collapsed;
+        CopyrightErr.Visibility = _vm.HolderOk ? Visibility.Collapsed : Visibility.Visible;
+        RefreshNextButton();
+    }
     private void UpdateValidation()    {
         // 错误行只在「非空且不合法」时显示（Vue v-if="name && !nameOk"，WizardSteps.vue:142）        
 var showErr = _vm.Name.Length > 0 && !_vm.NameOk;
@@ -200,9 +271,16 @@ var showErr = _vm.Name.Length > 0 && !_vm.NameOk;
             RefreshNextButton();
 }
     private void RefreshNextButton()    {
-        NextBtn.Content = _creating ? S("Wizard.Creating") : (_step < 3 ? S("Wizard.Next") : S("Wizard.ConfirmCreate"));
-        NextBtn.IsEnabled = !_creating && (_step == 2 || _vm.Step1Ok);
+        NextBtn.Content = _creating ? S("Wizard.Creating") : (_step < TotalSteps ? S("Wizard.Next") : S("Wizard.ConfirmCreate"));
+        var allowed = _vm.OpenSource && _step == 2
+            ? _vm.HolderOk
+            : (_step == (_vm.OpenSource ? 3 : 2) || _vm.Step1Ok);
+        NextBtn.IsEnabled = !_creating && allowed;
     }
+    private int TotalSteps => _vm.OpenSource ? 4 : 3;
+    private bool EnteringLicenseStep() => _vm.OpenSource && _step == 1;
+    private bool EnteringStacksStep() => _step == (_vm.OpenSource ? 2 : 1);
+    private bool EnteringPreviewStep() => _step == (_vm.OpenSource ? 3 : 2);
     // ---- 第 2 步：选栈目录 ----    
 private void RefreshStep2()    {
         RefreshCatalogUi();

@@ -6,7 +6,7 @@ import { t } from '../i18n';
 import { computed, ref } from 'vue';
 import { api } from '../api';
 import { store, setMsg, refreshOverview, confirmAction } from '../store';
-import { verdictClass, engineVersionLabel } from '../format';
+import { verdictClass, engineVersionLabel, openSourceTip } from '../format';
 
 const projects = computed(() => store.projects);
 const engineVer = computed(() => (store.engine && store.engine.engineVersion) || null);
@@ -119,6 +119,7 @@ function activeLabel(p) {
               <template v-else><span class="muted">{{ t('gui.list.inactive') }}</span></template>
             </span>
             <span v-if="p.stacks && p.stacks.length" class="chip plain" :title="t('gui.list.stacksTip')">{{ t('gui.list.stacksChips', { n1: p.stacks.join(', ') }) }}</span>
+            <span v-if="p.openSource && p.openSource.isOpen" class="chip plain os-chip" :title="openSourceTip(p.openSource)">{{ t('gui.list.osChip') }}</span>
           </div>
         </template>
         <button class="ghost card-remove" :title="t('gui.list.removeTip')" @click="removeProject(p, $event)">{{ t('gui.list.removeBtn') }}</button>

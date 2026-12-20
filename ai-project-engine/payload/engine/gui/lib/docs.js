@@ -1,7 +1,7 @@
 'use strict';
 const { t } = require('../../cli/lib/i18n');
 // 文档域：文档树 / 单篇读取 / INDEX 状态板 / 全文搜索。
-// 范围 = 树所列的 .md 文件（引擎手册 + 激活链 profiles + 根文档）；
+// 范围 = 树所列的 .md 文件（项目文档（根目录）一节 + 引擎手册 + 激活链 profiles）；
 // 一切路径经 within() 包含校验；渲染在服务端完成（lib/md.js，XSS 安全）。
 
 const fs = require('node:fs');
@@ -16,6 +16,8 @@ function bindCore(coreModule) { core = coreModule; }
 
 const MAX_FILES = 800;
 const MAX_RENDER_BYTES = 512 * 1024;
+// 仓根约定文档（D-OS-31）：固定次序、封闭名单；文档树第一节与搜索共用
+const ROOT_DOC_NAMES = ['README.md', 'CLAUDE.md', 'CONTRIBUTING.md', 'RELEASING.md'];
 
 // 收集某目录下的 .md 文件（相对路径，限深）
 function collectMd(root, relDir, depth, acc) {
@@ -57,6 +59,16 @@ function groupByDir(files) {
   return groups;
 }
 
+function rootDocFiles(root) {
+  const out = [];
+  for (const f of ROOT_DOC_NAMES) {
+    try {
+      if (fs.statSync(withinDir(root, f)).isFile()) out.push(f);
+    } catch { /* 不存在或非法路径 → 跳过 */ }
+  }
+  return out;
+}
+
 // 文档树：{sections: [{title, groups: [{name, files: [{path, title}]}]}]}
 function docTree(rootArg) {
   const root = core.validateRoot(rootArg);
@@ -66,10 +78,14 @@ function docTree(rootArg) {
 
   const tree = { active, sections: [] };
 
-  const engineFiles = [];
-  for (const f of ['README.md', 'CLAUDE.md']) {
-    if (fs.existsSync(withinDir(root, f))) engineFiles.push(f);
+  // 第一节：项目文档（根目录）——仓根实存的约定文档，固定次序；一个都没有时不出空节
+  const rootFiles = rootDocFiles(root);
+  if (rootFiles.length) {
+    tree.sections.push({ title: t('srv.docs.projectDocs'), files: rootFiles });
   }
+
+  // 引擎手册（engine/）：只放 engine/ 目录下收集到的文件
+  const engineFiles = [];
   collectMd(root, 'engine', 0, engineFiles);
   if (engineFiles.length) {
     tree.sections.push({ title: t('srv.docs.engineManual'), files: engineFiles });
@@ -181,10 +197,7 @@ function searchDocs(rootArg, query) {
   const root = core.validateRoot(rootArg);
   const q = String(query || '').trim().toLowerCase();
   if (q.length < 2) throw new Error(t('srv.docs.searchTooShort'));
-  const files = [];
-  for (const f of ['README.md', 'CLAUDE.md']) {
-    if (fs.existsSync(withinDir(root, f))) files.push(f);
-  }
+  const files = rootDocFiles(root);
   collectMd(root, 'engine', 0, files);
   collectMd(root, 'profiles', 0, files);
   const hits = [];

@@ -2,7 +2,7 @@
 // 添加项目页（engine-gui-addflow D-AF-4 → frontend-design 重设计 2026-11-14：双区并列 → 模式切换单列）——
 // 页首两张模式卡（单选：接入已有项目 / 从想法新建），下方只渲染选中模式的表单，消除双卡失衡；
 // 手动添加成功后回列表；从想法新建内嵌 WizardSteps（原弹窗流程页内化），创建成功跳新项目详情页。
-import { ref } from 'vue';
+import { ref, computed, watch, onBeforeUnmount } from 'vue';
 import { api } from '../api';
 import { setMsg, refreshOverview } from '../store';
 import { t } from '../i18n';
@@ -12,6 +12,70 @@ import WizardSteps from '../components/WizardSteps.vue';
 const mode = ref('wizard'); // 旗舰动线优先：默认「从想法新建」
 const addRoot = ref('');
 const addNote = ref('');
+
+// ---- 开源开关与自动识别预勾（engine-gui-project-opensource D-OS-18）：六态 + osTouched 口径 ----
+const addOsCheck = ref(false); // 复选框状态
+const osTouched = ref(false); // 本次路径下用户点过复选框
+const osDetected = ref(null); // 最近一次识别结果（boolean）；识别中 / 失败 / 空闲为 null
+const osPhase = ref('idle'); // idle | debounce | detecting | done | failed
+const osResult = ref(null); // 最近一次识别响应（{ isOpen, source, detail }）
+const osError = ref('');
+let osSeq = 0; // 竞态：每次请求递增序号，响应回来不相等就丢弃
+let osTimer = null;
+const osHint = computed(() => {
+  if (osPhase.value === 'detecting') return t('gui.add.osDetecting');
+  if (osPhase.value === 'done' && osResult.value) {
+    const r = osResult.value;
+    if (!r.isOpen) return t('gui.add.osHintNone');
+    if (r.source === 'license-file') return t('gui.add.osHintFile', { n1: r.detail ?? '' });
+    return t('gui.add.osHintPkg', { n1: r.detail ?? '' });
+  }
+  if (osPhase.value === 'failed') return t('gui.add.osHintFailed', { n1: osError.value });
+  return '';
+});
+
+function clearOsTimer() {
+  if (osTimer) { clearTimeout(osTimer); osTimer = null; }
+}
+
+async function detectOs(root, my) {
+  if (my !== osSeq) return;
+  osPhase.value = 'detecting';
+  try {
+    const r = await api('GET', '/api/projects/detect-open-source?root=' + encodeURIComponent(root));
+    if (my !== osSeq) return; // 竞态：过期响应丢弃
+    const os = r.openSource || { isOpen: false, source: null, detail: null };
+    osResult.value = os;
+    osDetected.value = !!os.isOpen;
+    if (!osTouched.value) addOsCheck.value = !!os.isOpen;
+    osPhase.value = 'done';
+  } catch (e) {
+    if (my !== osSeq) return;
+    osResult.value = null;
+    osDetected.value = null;
+    osError.value = e.message;
+    if (!osTouched.value) addOsCheck.value = false;
+    osPhase.value = 'failed';
+  }
+}
+
+watch(addRoot, (v) => {
+  clearOsTimer();
+  const my = ++osSeq; // 路径一变，在途响应作废；osTouched 与说明行一并清空
+  osTouched.value = false;
+  osResult.value = null;
+  osDetected.value = null;
+  osError.value = '';
+  const root = (v || '').trim();
+  if (!root) {
+    addOsCheck.value = false;
+    osPhase.value = 'idle';
+    return;
+  }
+  osPhase.value = 'debounce';
+  osTimer = setTimeout(() => { osTimer = null; detectOs(root, my); }, 400);
+});
+onBeforeUnmount(() => { clearOsTimer(); osSeq++; });
 
 async function pickDir() {
   const r = await pickDirectory('选择项目仓根目录');
@@ -26,10 +90,21 @@ async function addProject() {
   const root = addRoot.value.trim();
   const note = addNote.value.trim();
   if (!root) { setMsg('请输入项目文件夹路径（已初始化过引擎的项目）', true); return; }
+  const body = { root, note };
+  // 只有复选框状态不等于识别结果（null 按 false）才发 openSource——不碰开关 = 一直按自动识别
+  if (addOsCheck.value !== (osDetected.value ?? false)) body.openSource = addOsCheck.value;
   try {
-    await api('POST', '/api/projects', { root, note });
+    await api('POST', '/api/projects', body);
+    clearOsTimer();
+    osSeq++;
     addRoot.value = '';
     addNote.value = '';
+    addOsCheck.value = false;
+    osTouched.value = false;
+    osDetected.value = null;
+    osResult.value = null;
+    osError.value = '';
+    osPhase.value = 'idle';
     setMsg('已添加');
     await refreshOverview();
     location.hash = '#/'; // 添加完回到项目列表（D0 确认）；列表数据已随 refreshOverview 就绪
@@ -91,6 +166,10 @@ function onWizardCreated(projectId) {
         <label class="wiz-field"><span class="fld-label">备注 <span class="muted">（可选）</span></span>
           <input v-model="addNote" type="text" placeholder="工作台卡片备注" autocomplete="off">
         </label>
+        <div class="add-os-field">
+          <label class="check-item"><input id="add-os-check" v-model="addOsCheck" type="checkbox" @change="osTouched = true"><span>{{ t('gui.add.osCheck') }}</span></label>
+          <div v-if="osHint" id="add-os-hint" class="muted add-os-hint">{{ osHint }}</div>
+        </div>
         <div class="add-actions">
           <button type="submit" class="primary">添加项目</button>
         </div>

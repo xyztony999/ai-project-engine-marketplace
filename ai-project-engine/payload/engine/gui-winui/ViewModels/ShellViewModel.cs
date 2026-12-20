@@ -28,6 +28,12 @@ public partial class ShellViewModel : ObservableObject
     /// <summary>主题状态唯一事实源（dark|light；settings.theme 缺省 dark，server.js engine.js 实读）。</summary>
     public string CurrentTheme { get; private set; } = "dark";
 
+    /// <summary>功能模块显示形态已变化事件（参数 cards|list|board）——已打开的详情页分区就地换形态；设置页选中态联动。</summary>
+    public event EventHandler<string>? ModuleLayoutChanged;
+
+    /// <summary>显示形态唯一事实源（cards|list|board；settings.moduleLayout 缺省 cards，server.js / engine.js 实读）。</summary>
+    public string CurrentModuleLayout { get; private set; } = "cards";
+
     /// <summary>最近一次 GET/PUT /api/settings 的留存（导航条引擎信息、首启向导触发条件与预填）。</summary>
     public SettingsInfo? CurrentSettings { get; private set; }
 
@@ -96,11 +102,31 @@ public partial class ShellViewModel : ObservableObject
     /// <summary>首启向导完成后更新留存 settings（onboarded=true，向导完成即不再触发）。</summary>
     public void NoteOnboarded(SettingsInfo updated) => NoteSettings(updated);
 
-    /// <summary>页面每次取到/保存 settings 后回填（列表页刷新、设置页加载与保存）——导航条引擎信息跟着变。</summary>
+    /// <summary>页面每次取到/保存 settings 后回填（列表页刷新、详情页、设置页加载与保存）——导航条引擎信息跟着变；
+    /// 显示形态也在这里合流（D-PM-12，Gate 1 第二轮 I2-3）——传进来的永远是服务端当前值。</summary>
     public void NoteSettings(SettingsInfo updated)
     {
         CurrentSettings = updated;
+        ApplyModuleLayoutLocal(updated.ModuleLayoutOrCards);
         SettingsChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>形态即时应用（不落库）：值没变就不发事件——NoteSettings 每次取设置都会走到这里。壳事件从这里发出。</summary>
+    public void ApplyModuleLayoutLocal(string layout)
+    {
+        var next = layout is "list" or "board" ? layout : "cards";
+        if (next == CurrentModuleLayout) return;
+        CurrentModuleLayout = next;
+        ModuleLayoutChanged?.Invoke(this, CurrentModuleLayout);
+    }
+
+    /// <summary>先落库成功再应用（PUT /api/settings {moduleLayout}）——与 SetThemeAsync 的次序相反是有意的：
+    /// 本项要求失败有提示，所以异常原样抛给调用方；SetThemeAsync 的落盘失败只记日志（PersistThemeAsync）。
+    /// 「应用」落在 NoteSettings 里（它多了一句合流），这里不用再调 ApplyModuleLayoutLocal。</summary>
+    public async Task SetModuleLayoutAsync(string layout)
+    {
+        var r = await Services.Api.PutSettingsAsync(new { moduleLayout = layout });
+        NoteSettings(r);
     }
 
     /// <summary>主题应用 + 落库（PUT /api/settings {theme}，保留式写入——双客户端同键事实源）。</summary>

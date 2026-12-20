@@ -302,7 +302,7 @@ for (const file of codeFiles) {
 // ---------- R7/R8 键引用 ----------
 const usedKeys = new Set();
 const KEY_RE = new Set();
-const KEY_PREFIX = /^(Shell|Common|PageList|PageAdd|PageSettings|PageAbout|Onboard|Wizard|PageDetail|Ops|Activate|History|Pipeline|Report|Confirm|Docs|Domains|PageStacks|StackDetail|StackWiz|AddWiz)\.[A-Za-z0-9_]+$/;
+const KEY_PREFIX = /^(Shell|Common|PageList|PageAdd|PageSettings|PageAbout|Onboard|Wizard|PageDetail|Ops|Activate|History|Pipeline|Modules|Report|Confirm|Docs|Domains|PageStacks|StackDetail|StackWiz|AddWiz)\.[A-Za-z0-9_]+$/;
 for (const [rel, lits] of literalsPerFile) {
   const src = perFileKept.get(rel).map((k) => k.text).join('\n');
   // ① 显式取串/键字段

@@ -57,6 +57,51 @@ public bool CatalogLoaded {
  get;
  }
  = new(StringComparer.Ordinal);
+    /// <summary>这是开源项目（D-OS-24）：默认不勾；勾上后多一步选许可证。</summary>
+    public bool OpenSource {
+ get;
+ set;
+ }
+    /// <summary>所选许可证：MIT（缺省）或 Apache-2.0。</summary>
+    public string License {
+ get;
+ set;
+ }
+ = "MIT";
+    /// <summary>版权人（写进 LICENSE 版权行）；初值取引擎目录的 gitUserName。</summary>
+    public string CopyrightHolder {
+ get;
+ set;
+ }
+ = "";
+    /// <summary>一句话简介（写进 README 第一段；可选）。</summary>
+    public string Tagline {
+ get;
+ set;
+ }
+ = "";
+    /// <summary>引擎目录响应里的本机 git 用户名（读不到或未返回时为 null）。</summary>
+    public string? GitUserName {
+ get;
+ private set;
+ }
+    /// <summary>版权人合法：去首尾空白后非空、不超过 200 字、不含换行或控制字符（与 E-WIZ-8 同口径）。</summary>
+    public bool HolderOk {
+        get {
+            if (CopyrightHolder.Length == 0) return false;
+            foreach (var ch in CopyrightHolder) {
+                if (ch < 0x20 || ch == 0x7f || ch == '\u2028' || ch == '\u2029') return false;
+            }
+            var trimmed = CopyrightHolder.Trim();
+            return trimmed.Length > 0 && trimmed.Length <= 200;
+        }
+    }
+    /// <summary>一句话简介初值：想法描述的第一行（换行归一、去首尾空白、截到 120 字；与 Vue firstLine 同口径）。</summary>
+    public string TaglineFromIdea()
+    {
+        var first = (Idea ?? "").Replace("\r\n", "\n").Replace('\r', '\n').Split('\n')[0].Trim();
+        return first.Length > 120 ? first[..120] : first;
+    }
     /// <summary>项目名非空且合法；错误行只在「非空且不合法」时显示（WizardSteps.vue:30、:142）。</summary>    
 public bool NameOk => Name.Length > 0 && IdeaImport.NameRe.IsMatch(Name);
     public bool Step1Ok => NameOk && ParentDir.Trim().Length > 0;
@@ -79,15 +124,19 @@ public async Task LoadCatalogAsync()    {
         try        {
             var c = await Services.Api.GetEngineCatalogAsync();
             Catalog = c.Stacks ?? new List<CatalogStack>();
+            var gn = c.GitUserName?.Trim() ?? "";
+            GitUserName = gn.Length > 0 ? gn : null;
             CatalogError = null;
         }
         catch (EngineApiException ex)        {
             Catalog = new List<CatalogStack>();
+            GitUserName = null;
             CatalogError = S("AddWiz.CatalogFailed", ex.Message);
         }
         catch (Exception ex)        {
             FailureText.LogUnexpected(ex, "引擎目录读取"); // i18n-ignore: 诊断日志（不上屏）
             Catalog = new List<CatalogStack>();
+            GitUserName = null;
             CatalogError = S("AddWiz.CatalogFailed", S("Common.RequestFailed"));
         }
         finally        {
@@ -110,7 +159,7 @@ public string CatalogLine()    {
             ? S("AddWiz.ActivateCombo", Name.Trim(), string.Join(S("Common.ListSeparator"), SelectedStacks))
             : S("AddWiz.ActivateNone"); // 清单分隔符取串（P6 表 B-8）
         var register = S("AddWiz.RegisterValue", Note.Length > 0 ? S("AddWiz.NoteSuffix", Note) : "");
-        return new (string, string, bool)[]
+        var rows = new List<(string Key, string Value, bool Mono)>
         {
             (S("Wizard.WillCreate"), target, true),
             (S("AddWiz.Skeleton"), S("AddWiz.SkeletonValue", Name.Trim()), false),
@@ -118,6 +167,13 @@ public string CatalogLine()    {
             (S("AddWiz.WillRegister"), register, false),
             (S("AddWiz.EngineDir"), S("AddWiz.EngineDirNote"), false),
         };
+        // 开源开关打开时追加两行（D-OS-24）：开源文件、许可证 / 版权人
+        if (OpenSource)
+        {
+            rows.Add((S("AddWiz.OsFiles"), S("AddWiz.OsFilesValue"), false));
+            rows.Add((S("AddWiz.OsRow"), S("AddWiz.OsRowValue", License, CopyrightHolder.Trim()), false));
+        }
+        return rows;
     }
     // ---- 想法导入（D-P5-8；WizardSteps.vue:70-101 同构）----    
 // 流程编排（选择文件 → 读 → 校验 → 三选确认 → 应用 → 建议提示）在 IncubateWizard 控件——    // 三选要弹 ConfirmDialog（需要 XamlRoot），VM 只持数据；这里只提供应用与建议两个入口。    /
@@ -148,11 +204,13 @@ public string Suggest(string fileName, string text)    {
 // refused → CreatedRefused（Warning，手动关）；零栈 → Created 代 SkeletonOnly；有 report → AndActivated。</summary>    
 public async Task<CreateOutcome> CreateAsync(CancellationToken ct = default)    {
         try        {
-            var r = await Services.Api.RunWizardAsync(Name, Title, ParentDir, Idea, Note, SelectedStacks.ToList(), ct);
+            WizardOpenSource? os = OpenSource ? new WizardOpenSource(true, License, CopyrightHolder, Tagline) : null;
+            var r = await Services.Api.RunWizardAsync(Name, Title, ParentDir, Idea, Note, SelectedStacks.ToList(), os, ct);
             var refused = r.Report is {
  }
  rep && rep.TryGetProperty("status", out var st) && st.ValueKind == JsonValueKind.String && st.GetString() == "refused";
-            var notice = refused                ? S("AddWiz.CreatedRefused")                : S("AddWiz.Created", r.Report != null ? S("AddWiz.AndActivated") : S("AddWiz.SkeletonOnly"), r.Project?.Root ?? "");
+            // 开源开关打开时，成功与拒绝两个分支的提示后面都接「，已生成开源架子」（D-OS-24）
+            var notice = (refused                ? S("AddWiz.CreatedRefused")                : S("AddWiz.Created", r.Report != null ? S("AddWiz.AndActivated") : S("AddWiz.SkeletonOnly"), r.Project?.Root ?? "")) + (OpenSource ? S("AddWiz.CreatedOs") : "");
             return new CreateOutcome(true, r.Project?.Id, notice, refused ? InfoBarSeverity.Warning : InfoBarSeverity.Success, null);
         }
         catch (EngineApiException ex)        {

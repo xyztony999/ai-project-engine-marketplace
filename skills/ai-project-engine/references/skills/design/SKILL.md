@@ -146,7 +146,7 @@ D1-D4 各阶段方法论在本 skill 目录下的分册文件中，**进入某�
 
 每阶段产物归档后，按状态更新协议写回 `{ws.index}` 对应 stage 状态（断电安全）。
 
-**领域视图同步（doc-center.json，engine-rules DR-04）**：设计阶段架构发生改变——D1/D2 变更了领域划分（业务域清单、应用域 DDD 归类）或领域模型（聚合根/领域对象/库表映射）——时，归档后须在项目根运行 `node {engine.cli} doccenter`，再生成 `profiles/{ACTIVE_PROFILE}/doc-center.json`——GUI 领域视图/功能视图的数据源（文件已存在则原样使用，不同步会停在旧划分）。文件被手工编辑过（无 `_generated` 标记）时命令 WARN 跳过，确认覆盖加 `--force`。
+**领域视图同步（doc-center.json，engine-rules DR-04）**：设计阶段架构发生改变——D1/D2 变更了领域划分（业务域清单、应用域 DDD 归类）或领域模型（聚合根/领域对象/库表映射）——时，归档后须在项目根运行 `node {engine.cli} doccenter`，再生成 `profiles/{ACTIVE_PROFILE}/doc-center.json`——GUI 领域视图/功能视图的数据源（文件已存在则原样使用，不同步会停在旧划分）。文件被手工编辑过（无 `_generated` 标记）时命令 WARN 跳过——手工维护的文件（或生成器读不到本仓现行文档：源文档不在 `profiles/<激活>/` 下等）直接手工编辑该文件同步，不要用 `--force` 覆盖成降级结果。
 
 ## Gate 1: 设计→代码门控（阶段汇总预检）
 

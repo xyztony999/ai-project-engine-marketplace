@@ -68,6 +68,11 @@ public sealed partial class ProjectDetailPage : PageBase, IDetailSectionHost
         DetailRebindCancelBtn.Content = S("Common.Cancel");
         DetailNoteBox.PlaceholderText = S("PageDetail.NotePlaceholder");
         DetailRebindBox.PlaceholderText = S("PageDetail.RebindPlaceholder");
+        DetailOsAutoRadio.Content = S("PageDetail.OsOptAuto");
+        DetailOsOpenRadio.Content = S("PageDetail.OsOptOpen");
+        DetailOsClosedRadio.Content = S("PageDetail.OsOptClosed");
+        DetailOsSaveBtn.Content = S("Common.Save");
+        DetailOsCancelBtn.Content = S("Common.Cancel");
         BuildPills();
         Vm.ReapplyTexts();
     }
@@ -441,6 +446,58 @@ public sealed partial class ProjectDetailPage : PageBase, IDetailSectionHost
             return;
         }
         Vm.RebindOpen = false;
+        ShowMsg(DetailMsgBar, InfoBarSeverity.Success, outcome.OkMsg ?? "", autoClose: true);
+        RequestRefresh(ProjectChange.Overview);
+    }
+
+    // ---- 页头：开源标注（D-OS-23；结构照备注面板）----
+
+    // 面板未开：按当前生效的手动标注预选单选、展开；已开：收起（不保存）
+    private void OnOsToggleClick(object sender, RoutedEventArgs e)
+    {
+        if (Vm.OsEditing)
+        {
+            Vm.OsEditing = false;
+            return;
+        }
+        var current = Vm.OsManualValue;
+        if (current == true) DetailOsOpenRadio.IsChecked = true;
+        else if (current == false) DetailOsClosedRadio.IsChecked = true;
+        else DetailOsAutoRadio.IsChecked = true;
+        Vm.OsEditing = true;
+    }
+
+    private void OnOsSaveClick(object sender, RoutedEventArgs e) => _ = SaveOpenSourceAsync();
+
+    private void OnOsCancelClick(object sender, RoutedEventArgs e) => Vm.OsEditing = false;
+
+    // 面板内 Esc = 收起不保存（单选钮上按 Esc 同）
+    private void OnOsPanelKeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (e.Key != VirtualKey.Escape) return;
+        e.Handled = true;
+        if (!Vm.OsSaving) Vm.OsEditing = false;
+    }
+
+    private async Task SaveOpenSourceAsync()
+    {
+        if (!Vm.OsEditing || !Vm.ToolsEnabled) return;
+        bool? value = DetailOsOpenRadio.IsChecked == true ? true
+            : DetailOsClosedRadio.IsChecked == true ? false
+            : null;
+        if (value == Vm.OsManualValue)
+        {
+            Vm.OsEditing = false; // 选中的值与当前生效的手动标注相同：直接收起，不发请求
+            return;
+        }
+        var outcome = await Vm.SaveOpenSourceAsync(value);
+        if (!IsAlive) return;
+        if (outcome.ErrMsg != null)
+        {
+            ShowMsg(DetailMsgBar, InfoBarSeverity.Error, outcome.ErrMsg); // 失败：面板保持展开
+            return;
+        }
+        Vm.OsEditing = false;
         ShowMsg(DetailMsgBar, InfoBarSeverity.Success, outcome.OkMsg ?? "", autoClose: true);
         RequestRefresh(ProjectChange.Overview);
     }

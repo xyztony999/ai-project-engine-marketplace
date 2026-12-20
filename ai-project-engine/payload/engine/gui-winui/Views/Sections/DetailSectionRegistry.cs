@@ -71,6 +71,9 @@ public static class DetailSectionRegistry
     public static readonly IReadOnlyList<DetailSectionItem> Items = new DetailSectionItem[]
     {
         new("pipeline", TitleKey: null, PillKey: null, typeof(PipelineBarSection), InAnchorNav: false, "P2"),
+        // modules：功能模块（engine-gui-project-modules 00-decisions D-PM-8）。标题键 Modules.Title；
+        // 不进锚点导航（用户确认按默认，00-decisions §3 Q4）。
+        new("modules", "Modules.Title", PillKey: null, typeof(ModulesSection), InAnchorNav: false, "PM"),
         // domains：P4 领域视图（13-design-p4.md §3.1，登记在流水线条之后）。标题键 Domains.Title、胶囊键
         // PageDetail.NavDomains——两个键都由 P4 入表（只填标题键，胶囊就会显示成「领域视图」）。
         new("domains", "Domains.Title", "PageDetail.NavDomains", typeof(DomainsSection), InAnchorNav: true, "P4"),

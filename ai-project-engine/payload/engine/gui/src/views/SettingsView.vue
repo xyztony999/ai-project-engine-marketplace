@@ -2,12 +2,19 @@
 // 设置视图：全局引擎位置（显式保存——校验+落库+core 热更新一次完成，03 §4 交互）+ 界面语言（engine-i18n D-I2）
 import { ref, computed, onMounted } from 'vue';
 import { api } from '../api';
-import { store, setMsg, refreshOverview, applyTheme, applyLang } from '../store';
+import { store, setMsg, refreshOverview, applyTheme, applyLang, applyModuleLayout, saveModuleLayout } from '../store';
 import { isTauri, pickDirectory } from '../native';
 import { t, i18nState, resolvedLang } from '../i18n';
 
 // 选中态读响应式 store.theme（顶栏快捷切换即时反映，localStorage/current 非响应式源只作兜底）
 const theme = computed(() => store.theme || (current.value && current.value.theme) || 'dark');
+// 功能模块显示形态（engine-gui-project-modules D-PM-12）：选中态读同一个响应式 store（与详情页标题行同步）
+const moduleLayout = computed(() => store.moduleLayout || 'cards');
+async function pickModuleLayout(v) { // 参数名避让 i18n 的 t（engine-i18n）
+  if (v === moduleLayout.value) return;
+  const ok = await saveModuleLayout(v);
+  if (ok) setMsg(t('gui.settings.moduleLayoutSaved', { n1: v === 'cards' ? t('gui.modules.layoutCards') : v === 'list' ? t('gui.modules.layoutList') : t('gui.modules.layoutBoard') }));
+}
 async function saveTheme(v) { // 参数名避让 i18n 的 t（engine-i18n）
   try {
     const r = await api('PUT', '/api/settings', { theme: v });
@@ -52,6 +59,7 @@ async function load() {
   try {
     const s = (await api('GET', '/api/settings')).settings;
     current.value = s;
+    applyModuleLayout(s.moduleLayout); // 页面取到设置也合流（Gate 1 第二轮 I2-3）
     input.value = s.effectiveRoot || '';
     parentInput.value = s.defaultParentDir || '';
     verify.value = { text: '', err: false };
@@ -145,6 +153,16 @@ async function pickDir() {
         <button type="button" class="theme-card" :class="{ on: theme === 'light' }" @click="saveTheme('light')">
           <span class="theme-swatch light"></span>{{ t('gui.settings.themeLight') }}
         </button>
+      </div>
+    </div>
+
+    <div class="detail-section module-layout-pick">
+      <h3>{{ t('gui.modules.layoutLabel') }}</h3>
+      <p class="muted">{{ t('gui.settings.moduleLayoutHint') }}</p>
+      <div class="theme-pick" role="group" :aria-label="t('gui.modules.layoutLabel')">
+        <button type="button" class="theme-card" :class="{ on: moduleLayout === 'cards' }" :aria-pressed="moduleLayout === 'cards' ? 'true' : 'false'" @click="pickModuleLayout('cards')">{{ t('gui.settings.moduleLayoutCardsDefault') }}</button>
+        <button type="button" class="theme-card" :class="{ on: moduleLayout === 'list' }" :aria-pressed="moduleLayout === 'list' ? 'true' : 'false'" @click="pickModuleLayout('list')">{{ t('gui.modules.layoutList') }}</button>
+        <button type="button" class="theme-card" :class="{ on: moduleLayout === 'board' }" :aria-pressed="moduleLayout === 'board' ? 'true' : 'false'" @click="pickModuleLayout('board')">{{ t('gui.modules.layoutBoard') }}</button>
       </div>
     </div>
 

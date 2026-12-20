@@ -93,6 +93,11 @@ public sealed partial class ProjectDetailViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(RebindEditVis))]
     public partial bool RebindOpen { get; set; }
 
+    /// <summary>开源标注面板开着（默认折叠；D-OS-23）。</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(OsEditVis))]
+    public partial bool OsEditing { get; set; }
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ToolsEnabled))]
     public partial bool NoteSaving { get; set; }
@@ -106,6 +111,10 @@ public sealed partial class ProjectDetailViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(ReactivateLabel))]
     public partial bool Reactivating { get; set; }
 
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ToolsEnabled))]
+    public partial bool OsSaving { get; set; }
+
     // ---- x:Bind 显示投影 ----
 
     public Visibility NormalVis => HasRow ? Visibility.Visible : Visibility.Collapsed;
@@ -114,16 +123,41 @@ public sealed partial class ProjectDetailViewModel : ObservableObject
     public Visibility ReactivateVis => IsStale ? Visibility.Visible : Visibility.Collapsed;
     public Visibility NoteEditVis => NoteEditing ? Visibility.Visible : Visibility.Collapsed;
     public Visibility RebindEditVis => RebindOpen ? Visibility.Visible : Visibility.Collapsed;
+    public Visibility OsEditVis => OsEditing ? Visibility.Visible : Visibility.Collapsed;
 
-    /// <summary>页头的三个写操作任一进行中时，页头的其余工具钮一并禁用（D-WN-15.5）——
-    /// 含面板开关与取消钮：请求都很短，一并灰掉最不易出现「请求在途时面板被收起」的错位。</summary>
-    public bool ToolsEnabled => !NoteSaving && !RebindApplying && !Reactivating;
+    /// <summary>页头的四个写操作任一进行中时，页头的其余工具钮一并禁用（D-WN-15.5；D-OS-23 把 OsSaving
+    /// 一并算进去）——含面板开关与取消钮：请求都很短，一并灰掉最不易出现「请求在途时面板被收起」的错位。</summary>
+    public bool ToolsEnabled => !NoteSaving && !RebindApplying && !Reactivating && !OsSaving;
 
     /// <summary>备注钮文字：面板未开「备注」，已开「收起备注」。</summary>
     public string NoteBtnText => NoteEditing ? S("PageDetail.NoteCollapse") : S("PageDetail.NoteBtn");
 
     /// <summary>重新激活钮文字：进行中「重放中…」，否则「重新激活」。</summary>
     public string ReactivateLabel => Reactivating ? S("PageDetail.Replaying") : S("PageDetail.ReactivateBtn");
+
+    /// <summary>开源标注钮文字（D-OS-23）：当前有手动标注时「开源标注 · 手动」，否则「开源标注」。</summary>
+    public string OsBtnText => _row?.OpenSource is { Source: "manual" } ? S("PageDetail.OsBtnManual") : S("PageDetail.OsBtn");
+
+    /// <summary>当前生效的手动标注：true/false = 手动标注，null = 未手动标注（走自动识别）。</summary>
+    public bool? OsManualValue => _row?.OpenSource is { Source: "manual" } os ? os.IsOpen : null;
+
+    /// <summary>标注面板的当前状态说明行（D-OS-23 表）：手动标注 → OsStateManual 代选项名；
+    /// 自动识别开源 → OsStateAutoOpen 代依据值；其余（无信号 / 闭源声明）→ OsStateAutoNone。</summary>
+    public string OsStateText
+    {
+        get
+        {
+            var os = _row?.OpenSource;
+            if (os == null) return S("PageDetail.OsStateAutoNone");
+            if (os.Source == "manual")
+            {
+                return S("PageDetail.OsStateManual", os.IsOpen ? S("PageDetail.OsOptOpen") : S("PageDetail.OsOptClosed"));
+            }
+            return os.IsOpen
+                ? S("PageDetail.OsStateAutoOpen", os.Detail ?? "")
+                : S("PageDetail.OsStateAutoNone");
+        }
+    }
 
     /// <summary>当前备注（预填备注输入框用）。</summary>
     public string Note => _row?.Note ?? "";
@@ -151,6 +185,9 @@ public sealed partial class ProjectDetailViewModel : ObservableObject
         ErrorText = row.Error ?? "";
         // 详情页头的 doctor 芯片没有悬停提示（对齐 Vue 详情，V-13；列表卡才有）
         Chips = ProjectRowProjection.BuildChips(row, doctorTip: false);
+        OnPropertyChanged(nameof(OsBtnText));
+        OnPropertyChanged(nameof(OsStateText));
+        OnPropertyChanged(nameof(OsManualValue));
         HasRow = true;
     }
 
@@ -159,6 +196,8 @@ public sealed partial class ProjectDetailViewModel : ObservableObject
     {
         OnPropertyChanged(nameof(NoteBtnText));
         OnPropertyChanged(nameof(ReactivateLabel));
+        OnPropertyChanged(nameof(OsBtnText));
+        OnPropertyChanged(nameof(OsStateText));
         OnPropertyChanged(nameof(SubTipOrNull));
     }
 
@@ -202,6 +241,27 @@ public sealed partial class ProjectDetailViewModel : ObservableObject
         finally
         {
             RebindApplying = false;
+        }
+    }
+
+    /// <summary>保存开源手动标注（D-OS-23）：value=true/false 写入手动标注，null 清除回到自动识别。
+    /// 成功 → 需要重拉；失败 → 错误消息（面板保持展开）。</summary>
+    public async Task<HeadOutcome> SaveOpenSourceAsync(bool? value)
+    {
+        if (_row == null || !ToolsEnabled) return HeadOutcome.None;
+        OsSaving = true;
+        try
+        {
+            await Services.Api.PatchProjectOpenSourceAsync(_row.Id, value);
+            return new HeadOutcome(Refresh: true, OkMsg: S("PageDetail.OsSaved"));
+        }
+        catch (Exception e)
+        {
+            return new HeadOutcome(ErrMsg: S("PageDetail.OsFailed", FailureText.Short(e, "开源标注更新失败"))); // i18n-ignore: 诊断日志（不上屏）
+        }
+        finally
+        {
+            OsSaving = false;
         }
     }
 

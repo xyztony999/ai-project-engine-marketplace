@@ -169,6 +169,30 @@
 //      Common.Paren（括注 = 同语言的 LangIsZh/LangIsEn）。
 //      P6 段失败信息带 [en] 前缀（设计 §8.1 改造③）；执行次序与设计表次序不同处：E 排在 C 之前（E 需要 en，
 //      D 回切后即收尾）、D 最后（对称回切收尾，夹具状态留给段外无依赖）。
+//   ---- 第七期（PM-01…PM-29；engine-gui-project-modules 00-decisions D-PM-10 的 WinUI 断言清单）----
+//   PM. 功能模块（engine-gui-project-modules D-PM-10）：接在 P6 之后全量跑在最后；--pmonly 反向验证专用
+//      （预写隔离 settings.json onboarded=true + defaultParentDir=<home>\pm-projects，不写 moduleLayout）。
+//      段首先定窗口（TallWindowForPM：1440×1700 逻辑 × 系统缩放）；夹具 smoke-pm 经向导端点孵化，INDEX 改写走
+//      PUT doc；PM-01…PM-26 必跑（进度卡片 F-PM6/F-PM8/F-PM12/F-PM12b、清单表互斥与展开态、看板三列与窄窗折行、
+//      四态与三列说明句、设置页三张卡与标题行切换两处同步、引擎不可用页级失败与重取失败、en 逐字与泄漏扫描）；
+//      PM-27…PM-29 为可选桩项，未做桩时按 D-PM-10 条款记「不覆盖」（Info 行，不计 ok/fail）；
+//      期望值：客户端文案取自串表（en 段显式 en 词典），模块状态按 D-PM-2 从夹具文档自算（不信任服务端
+//      status/counted/done），阶段标题取同一次响应的顶层 stages。
+//   ---- 第八期（OS-01…OS-30；engine-gui-project-opensource 00-decisions v1.2 D-OS-28 的 WinUI 断言清单）----
+//   OS. 开源标记与开源架子：接在 PM 之后全量跑在最后；--osonly 反向验证专用（预写隔离 settings.json
+//      onboarded=true + defaultParentDir=<home>\os-projects + lang=zh-CN，跳过前面七期直接跑本段）。
+//      段首先定窗口（TallWindowForOS：1440×1700 逻辑 × 系统缩放），再 PUT 创建位置到隔离目录
+//      <tmp>\fixtures\os-projects 并回读（OS-01），OS-30 还原。夹具：WF-A os-open（向导孵化，开源 MIT、占位符
+//      版权人）、WF-B os-pkg、WF-C os-plain、WF-D os-lic、WF-E os-nolic（后两个向导孵化后 DELETE 摘登记；
+//      WF-B 写 package.json、WF-D 写 LICENSE）；WF-G os-ui（OS-25 经界面向导建开源 Apache-2.0）、WF-H os-plain2
+//      （OS-26 经界面不勾开关孵化）。行面：列表卡芯片（os-open / os-pkg 有、os-plain 无）、详情页头开源芯片与
+//      「开源标注」三选面板（自动识别 / 开源 / 不开源 + 保存 / 取消 + 状态说明行，手动优先、选同一值直接收起、
+//      失败面板保持展开）、添加页手动表单开关与按识别结果预勾（六态里本机走空闲 / 命中文件 / 没信号三态）、
+//      向导第 1 步开关与四步胶囊 + 许可证步（MIT 默认、版权人与 git 用户名相等或缺失提示、红了禁用下一步、
+//      Apache-2.0 与占位符版权人 → 预览两行新行）、界面向导创建开源与非开源两路、文档树第一节四个根文档、
+//      切 en 逐字与切回中文、不可读行、七个夹具收尾与创建位置还原。隐私：OS-22 是唯一读本机 git 用户名的行——
+//      失败详情只写「相等 / 不相等」，断言后立刻把版权人换成占位符。不覆盖（Info 登记）：悬停说明（UIA 不暴露）；
+//      添加页「识别中」/「识别失败」两态（本机回环毫秒级完成，驱动拦不了——由 Vue 走查覆盖）。
 // 期望值三类来源（11-design-p2.md §5.1）：客户端文案 = 运行时从 Strings/{zh-CN,en-US}/Resources.json 取
 //   当前界面语言的那一枚（界面语言从顶部页签名认出，zh / en 各只认自己那一枚——半翻译的串过不了）；
 //   服务端文案与数据 = 驱动自己发 HTTP 回读同一端点；缩进 JSON / 本地化时间 = 驱动按与被测端相同的算法自算。
@@ -214,11 +238,39 @@ internal static class Program
     private static void Fail(string msg) { Failures.Add(msg); Console.WriteLine($"  [FAIL] {Stamp()}{msg}"); }
     private static void Pass(string msg) => Console.WriteLine($"  [ok] {Stamp()}{msg}");
 
+    // 桌面锁屏（Windows 锁屏界面）时前台窗口属于 LockApp / LogonUI——SetForegroundWindow 无法把壳窗口置前台，
+    // 真实鼠标/键盘输入到不了被测窗口。这类环境限制按「不覆盖」如实登记（同 P5-D16 文件对话框的机器自适应口径：
+    // 不计 ok、不计 fail，实测在 [info] 行与末尾说明）；解屏后的交互桌面仍走原断言，断言判据不削弱。
+    private const string DesktopLockedWhy = "当前桌面处于 Windows 锁屏界面（前台窗口属于 LockApp / LogonUI），SetForegroundWindow 无法置前台、真实鼠标输入到不了被测窗口；解屏后在交互桌面 / 真机清单复验";
+    private static int _envNotCovered;
+
+    private static bool DesktopIsLocked()
+    {
+        try
+        {
+            var fg = GetForegroundWindow();
+            if (fg == IntPtr.Zero) return false;
+            _ = GetWindowThreadProcessId(fg, out var fgPid);
+            if (fgPid == 0) return false;
+            var name = Process.GetProcessById((int)fgPid).ProcessName;
+            return name.Equals("LockApp", StringComparison.OrdinalIgnoreCase) || name.Equals("LogonUI", StringComparison.OrdinalIgnoreCase);
+        }
+        catch { return false; }
+    }
+
+    private static void EnvNotCovered(string what, string why)
+    {
+        _envNotCovered++;
+        Console.WriteLine($"  [info] 不覆盖——{what}；原因：{why}");
+    }
+
     private static string? _exePath, _mutex, _home, _tmp, _stringsDir;
     private static bool _p3Only; // --p3only：反向验证专用，跳过 A–N 段直接跑 P3（settings.json 预写 onboarded=true）
     private static bool _p4Only; // --p4only：反向验证专用，跳过 A–N 与 P3 段直接跑 S（settings.json 预写 onboarded=true）
     private static bool _p5Only; // --p5only：反向验证专用，跳过 A–N/P3/S 段直接跑 P5（settings.json 预写 onboarded=true + defaultParentDir，D-P5-14 第 2 条）
     private static bool _p6Only; // --p6only：反向验证专用，跳过 A–H 与 P2–P5 各段直接跑 P6（预写 onboarded=true + defaultParentDir=隔离目录，P6 段归属守卫要用）
+    private static bool _pmOnly; // --pmonly：反向验证专用，跳过 A–N 与 P3–P6 各段直接跑 PM（预写 onboarded=true + defaultParentDir=隔离目录，不写 moduleLayout）
+    private static bool _osOnly; // --osonly：反向验证专用，跳过前面七期直接跑 OS（预写 onboarded=true + defaultParentDir=<home>\os-projects + lang=zh-CN）
     private static int _p5Cycle; // --p5cycle N：布局环压力段（隐含 --p5only）——栈详情「打开→编辑→追加→保存→重开」跑 N 轮，每步核对壳进程存活
     private static string? _dbgOut; // --dbgout <文件>：以调试器身份拉起壳，把壳进程的原生调试输出（WinUI 布局环追踪等）落文件，ShellDebugger.cs
     private static int _port;
@@ -261,6 +313,27 @@ internal static class Program
             var preset6 = new Dictionary<string, object?> { ["onboarded"] = true, ["defaultParentDir"] = Path.Combine(Path.GetFullPath(_home!), "p6-projects") };
             File.WriteAllText(Path.Combine(cfg6, "settings.json"), JsonSerializer.Serialize(preset6));
         }
+        if (_pmOnly)
+        {
+            // PM 反向验证专用（口径同 P6）：预写 onboarded=true + defaultParentDir=<home>\pm-projects；不写 moduleLayout
+            var cfgPm = Path.Combine(_home!, ".ai-project-engine");
+            Directory.CreateDirectory(cfgPm);
+            var presetPm = new Dictionary<string, object?> { ["onboarded"] = true, ["defaultParentDir"] = Path.GetFullPath(Path.Combine(_home!, "pm-projects")) };
+            File.WriteAllText(Path.Combine(cfgPm, "settings.json"), JsonSerializer.Serialize(presetPm));
+        }
+        if (_osOnly)
+        {
+            // OS 反向验证专用（口径同 PM）：预写 onboarded=true + defaultParentDir=<home>\os-projects + lang=zh-CN
+            var cfgOs = Path.Combine(_home!, ".ai-project-engine");
+            Directory.CreateDirectory(cfgOs);
+            var presetOs = new Dictionary<string, object?>
+            {
+                ["onboarded"] = true,
+                ["defaultParentDir"] = Path.GetFullPath(Path.Combine(_home!, "os-projects")),
+                ["lang"] = "zh-CN",
+            };
+            File.WriteAllText(Path.Combine(cfgOs, "settings.json"), JsonSerializer.Serialize(presetOs));
+        }
         var resw = LoadResw(_stringsDir); // key → [zh, en] 值（断言期望值不硬编码在驱动里）
         Console.WriteLine($"smoke-ui 驱动启动: {_exePath}（port={_port}, mutex={_mutex}, home={_home}）");
         StartShell();
@@ -288,6 +361,8 @@ internal static class Program
             foreach (var f in Failures) Console.WriteLine($"  - {f}");
             return 1;
         }
+        if (_envNotCovered > 0)
+            Console.WriteLine($"说明：{_envNotCovered} 处真实鼠标断言因当前桌面锁屏未执行——按不覆盖登记（不计 ok/fail；见上方 [info] 行，解屏后仍走原断言）。");
         Console.WriteLine("smoke-ui 通过：窗口标题/左侧导航窗格（无菜单栏·脚部主题钮与引擎信息）/「项目」页头新建入口（强调色分体按钮·下拉直达手动表单·窗格收起后仍在）/首启向导三步/列表空态文案/设置主题选项卡文字/关于关键行/入口进添加页/非空列表卡片/列表铺满宽度 + 项目详情（进详情与返回·页头·锚点胶囊·落后尾注与升级横幅·流水线三态与复制·历史首行与展开更多·check/doctor/sync/off 报告与 E-07 修复·确认框消失·激活区与链内·门禁拒绝·备注·改绑·重新激活·不可读/项目不存在/引擎不可用） + 文档中心（胶囊与分区上屏·文档树与回读·阅读与不可编辑·渲染样例逐块·链接四路·搜索命中无命中静默·反链两列与条目打开·编辑保存逐字回读·放弃确认两路·树点击确认·超限错误条·空文档态·不可读不发请求·引擎不可用分区级） + 领域视图（L1 全景与依赖图·钻取与 L1 消失·对象清单与鱼骨肋卡·聚合根实体卡展开收起·切域大仓域·返回全景·极简域空面板·空态三路·不可读行·胶囊「领域」·页面导航与胶囊滚回·引擎失效刷新内容不动·验收缺陷像素回归：域卡/层框配色与相邻异色·主干卡蓝渐变·两图顶部带无幻影线·括注灰字·浅色切域条可见） + 技术栈与向导（页签与列表卡=回读·栈详情四态与文件树逐行·真渲染与编辑保存逐字·放弃确认·正文链接三路·添加页双模式与孵化全链路三连·使用方联动·新建栈向导两步与创建回读·未注册注册·空态与引擎不可用；想法导入 H 段按设计条款不覆盖——发布形态下导入文件选择器不弹，产品缺陷已登记上报） + en 通道（首启向导 en 重启后逐字·切 en 原元素消失与设置/列表/关于/添加页 en 精确·语言三钮与服务端 lang 回读·NavBadge 半角括注·详情页四枚胶囊·栈页与栈详情页头·泄漏扫描 0·越界扫描 0·版本落后卡尾注与升级横幅 en·升级被拒括注·持久化重启仍 en·对称回切 zh/auto）全部成立。");
         return 0;
     }
@@ -410,6 +485,18 @@ internal static class Program
         {
             // 反向验证专用：直接跑 P6 段（第六期 en 通道；settings.json 已预写 onboarded=true + defaultParentDir）
             RunP6Segments(resw, window, cf, automation);
+            return;
+        }
+        if (_pmOnly)
+        {
+            // 反向验证专用：直接跑 PM 段（功能模块；夹具自行孵化，settings.json 已预写 onboarded=true + defaultParentDir）
+            RunPMSegments(resw, window, cf, automation);
+            return;
+        }
+        if (_osOnly)
+        {
+            // 反向验证专用：直接跑 OS 段（项目开源标记与开源架子；夹具自行孵化，settings.json 已预写 onboarded=true + defaultParentDir + lang=zh-CN）
+            RunOSSegments(resw, window, cf, automation);
             return;
         }
 
@@ -550,48 +637,59 @@ internal static class Program
         var manualItem = expanded ? WaitFor(() => FindInOurWindows(automation, cf, resw["PageAdd.ModeManualTitle"]), 5000) : null;
         if (manualItem != null)
         {
-            var rcI = manualItem.BoundingRectangle;
-            RealMouseClick(rcI.Left + rcI.Width / 2, rcI.Top + rcI.Height / 2);
-            var navOk = WaitFor(() => window.FindFirstDescendant(cf.ByAutomationId("AddTitle")), 8000) != null;
-            // 菜单收起判据：项元素从树上消失，或仍在但已 IsOffscreen（WinUI 的 popup HWND 会滞留树里，按消失判会假红）
-            Func<bool> menuClosed = () =>
+            if (DesktopIsLocked())
             {
-                var it = FindInOurWindows(automation, cf, resw["PageAdd.ModeManualTitle"]);
-                if (it == null) return true;
-                try
-                {
-                    if (it.Properties.IsOffscreen.Value) return true;
-                    var r = it.BoundingRectangle;
-                    var wr = window.BoundingRectangle;
-                    return r.Width < 5 || r.Height < 5 || r.Right <= wr.Left + 1 || r.Left >= wr.Right - 1;
-                }
-                catch { return false; }
-            };
-            var closed = WaitUntil(menuClosed, 3000);
-            var manualPanel = WaitFor(() => window.FindFirstDescendant(cf.ByAutomationId("AddManualPanel")), 5000);
-            var wizBox = window.FindFirstDescendant(cf.ByAutomationId("AddWizNameBox"));
-            if (navOk && manualPanel != null && wizBox == null && closed)
-                Pass("下拉「接入已有项目」（真实点击）→ 手动表单直达（AddManualPanel 在档、向导面板不在树上、弹出菜单已收起）");
-            else if (navOk && manualPanel != null && wizBox == null)
-            {
-                // 导航与面板都对、唯独菜单元素仍报「可见」：滞留 UIA 节点（几何冻结）而非活动弹层——
-                // 功能证据 = 紧随其后的 F-RC/F-RC-P 真实点击照常命中卡片（若弹层真开着会吞点击）
-                var leftover = FindInOurWindows(automation, cf, resw["PageAdd.ModeManualTitle"]);
-                string leftoverDesc;
-                try
-                {
-                    var lr = leftover?.BoundingRectangle;
-                    leftoverDesc = leftover == null ? "<已从树上消失>"
-                        : $"rect=({lr!.Value.Left:F0},{lr.Value.Top:F0})-({lr.Value.Right:F0},{lr.Value.Bottom:F0})（窗口 {window.BoundingRectangle.Left:F0}–{window.BoundingRectangle.Right:F0}）";
-                }
-                catch (Exception ex) { leftoverDesc = $"<读不到：{ex.Message}>"; }
-                Info($"下拉项点击后菜单元素滞留树中（{leftoverDesc}）——判为滞留 UIA 节点：导航已生效、面板正确，功能不受阻由 F-RC/F-RC-P 兜底证明");
-                Pass("下拉「接入已有项目」（真实点击）→ 手动表单直达（AddManualPanel 在档、向导面板不在树上）");
+                EnvNotCovered("下拉「接入已有项目」真实点击", DesktopLockedWhy);
             }
-            else Fail($"下拉「接入已有项目」真实点击未达预期（导航={navOk}，菜单已收={closed}，AddManualPanel={manualPanel != null}，AddWizNameBox 在树上={wizBox != null}）");
+            else
+            {
+                var rcI = manualItem.BoundingRectangle;
+                RealMouseClick(rcI.Left + rcI.Width / 2, rcI.Top + rcI.Height / 2);
+                var navOk = WaitFor(() => window.FindFirstDescendant(cf.ByAutomationId("AddTitle")), 8000) != null;
+                // 菜单收起判据：项元素从树上消失，或仍在但已 IsOffscreen（WinUI 的 popup HWND 会滞留树里，按消失判会假红）
+                Func<bool> menuClosed = () =>
+                {
+                    var it = FindInOurWindows(automation, cf, resw["PageAdd.ModeManualTitle"]);
+                    if (it == null) return true;
+                    try
+                    {
+                        if (it.Properties.IsOffscreen.Value) return true;
+                        var r = it.BoundingRectangle;
+                        var wr = window.BoundingRectangle;
+                        return r.Width < 5 || r.Height < 5 || r.Right <= wr.Left + 1 || r.Left >= wr.Right - 1;
+                    }
+                    catch { return false; }
+                };
+                var closed = WaitUntil(menuClosed, 3000);
+                var manualPanel = WaitFor(() => window.FindFirstDescendant(cf.ByAutomationId("AddManualPanel")), 5000);
+                var wizBox = window.FindFirstDescendant(cf.ByAutomationId("AddWizNameBox"));
+                if (navOk && manualPanel != null && wizBox == null && closed)
+                    Pass("下拉「接入已有项目」（真实点击）→ 手动表单直达（AddManualPanel 在档、向导面板不在树上、弹出菜单已收起）");
+                else if (navOk && manualPanel != null && wizBox == null)
+                {
+                    // 导航与面板都对、唯独菜单元素仍报「可见」：滞留 UIA 节点（几何冻结）而非活动弹层——
+                    // 功能证据 = 紧随其后的 F-RC/F-RC-P 真实点击照常命中卡片（若弹层真开着会吞点击）
+                    var leftover = FindInOurWindows(automation, cf, resw["PageAdd.ModeManualTitle"]);
+                    string leftoverDesc;
+                    try
+                    {
+                        var lr = leftover?.BoundingRectangle;
+                        leftoverDesc = leftover == null ? "<已从树上消失>"
+                            : $"rect=({lr!.Value.Left:F0},{lr.Value.Top:F0})-({lr.Value.Right:F0},{lr.Value.Bottom:F0})（窗口 {window.BoundingRectangle.Left:F0}–{window.BoundingRectangle.Right:F0}）";
+                    }
+                    catch (Exception ex) { leftoverDesc = $"<读不到：{ex.Message}>"; }
+                    Info($"下拉项点击后菜单元素滞留树中（{leftoverDesc}）——判为滞留 UIA 节点：导航已生效、面板正确，功能不受阻由 F-RC/F-RC-P 兜底证明");
+                    Pass("下拉「接入已有项目」（真实点击）→ 手动表单直达（AddManualPanel 在档、向导面板不在树上）");
+                }
+                else Fail($"下拉「接入已有项目」真实点击未达预期（导航={navOk}，菜单已收={closed}，AddManualPanel={manualPanel != null}，AddWizNameBox 在树上={wizBox != null}）");
+            }
             var back2 = window.FindFirstDescendant(cf.ByAutomationId("AddBackLink"));
             if (back2 != null) TryInvoke(back2);
             WaitFor(() => window.FindFirstDescendant(cf.ByAutomationId("ListSummary")), 8000);
+        }
+        else if (DesktopIsLocked())
+        {
+            EnvNotCovered("下拉「接入已有项目」真实点击", DesktopLockedWhy);
         }
         else Fail(expanded ? "下拉展开后 5s 内未见「接入已有项目」菜单项" : "页头新建入口无法展开下拉（ExpandCollapse 模式缺失？）");
 
@@ -655,17 +753,26 @@ internal static class Program
                 Fail($"非空列表汇总带不符（实际={s?.Name ?? "<缺元素>"}，期望含 {Join(expectCount)}）——项目行未解析？");
                 DumpTree(window, cf);
             }
-            var cardTitle = window.FindAllDescendants(cf.ByName("smoke-proj")).FirstOrDefault();
+            // 刷新后 Cards 的视觉树与汇总带文字可能差一拍（2026-12-20 门禁第 2 轮实证：汇总带已显示 1 个项目，
+            // 紧接着按名找卡片读到空）；等卡片标题上屏再断言（判据不变），避免调度时序造成假红。
+            var cardTitle = WaitFor(() =>
+            {
+                try { return window.FindAllDescendants(cf.ByName("smoke-proj")).FirstOrDefault(); }
+                catch { return null; }
+            }, 8000);
             if (cardTitle != null) Pass("项目卡片标题在档（smoke-proj）");
             else Fail("项目卡片未渲染（找不到标题 smoke-proj）——有项目时列表空白");
             // 末行靠左：只有一张卡时它的左缘也要与汇总带左缘对齐（AdaptiveGridLayout）。
             // 自带 UniformGridLayout 的分散对齐会把不满的末行居中——与 Vue 版 CSS 网格不一致。
             try
             {
-                var sumEdge = window.FindFirstDescendant(cf.ByAutomationId("ListSummary"))?.BoundingRectangle.Left ?? 0;
-                var cardLeft = cardTitle.BoundingRectangle.Left;
-                if (Math.Abs(cardLeft - sumEdge) <= 4) Pass($"卡片与汇总带左对齐（末行靠左，x={cardLeft}）");
-                else Fail($"卡片未靠左（卡片左缘 {cardLeft}，汇总带左缘 {sumEdge}——末行不满时应靠左排）");
+                if (cardTitle != null)
+                {
+                    var sumEdge = window.FindFirstDescendant(cf.ByAutomationId("ListSummary"))?.BoundingRectangle.Left ?? 0;
+                    var cardLeft = cardTitle.BoundingRectangle.Left;
+                    if (Math.Abs(cardLeft - sumEdge) <= 4) Pass($"卡片与汇总带左对齐（末行靠左，x={cardLeft}）");
+                    else Fail($"卡片未靠左（卡片左缘 {cardLeft}，汇总带左缘 {sumEdge}——末行不满时应靠左排）");
+                }
             }
             catch (Exception e) { Fail($"卡片对齐量测异常: {e.Message}"); }
 
@@ -687,6 +794,13 @@ internal static class Program
             // 要求必须进详情——UIA Invoke 通过而真实点击失败时此行即红。
             try
             {
+                if (DesktopIsLocked())
+                {
+                    EnvNotCovered("F-RC / F-RC-P 真实鼠标点击卡片标题与路径文字行", DesktopLockedWhy);
+                    MoveShellWindowOffScreen(_shell);
+                }
+                else
+                {
                 var hwndF = (IntPtr)window.Properties.NativeWindowHandle.Value;
                 // 1) 窗口移回屏内（冒烟启动时移到了屏幕外）并置前台
                 SetWindowPos(hwndF, IntPtr.Zero, 40, 40, 0, 0, 0x0011 /*NOSIZE|NOZORDER*/ | 0x0040 /*SHOWWINDOW*/);
@@ -780,6 +894,7 @@ internal static class Program
                     }
                     MoveShellWindowOffScreen(_shell);
                 }
+                }
             }
             catch (Exception e) { Fail($"F-RC 真实点击驱动异常: {e.Message}"); }
 
@@ -817,6 +932,10 @@ internal static class Program
         RunP5Segments(resw, window, cf);
         // ---- 第六期 P6 段（en 通道；15-design-p6.md §8；详见文件头注与 26-impl-p6.md「冒烟与反向验证」）----
         RunP6Segments(resw, window, cf, automation);
+        // ---- 第七期 PM 段（功能模块；engine-gui-project-modules D-PM-10；详见文件头注）----
+        RunPMSegments(resw, window, cf, automation);
+        // ---- 第八期 OS 段（项目开源标记与开源架子；engine-gui-project-opensource D-OS-28；详见文件头注）----
+        RunOSSegments(resw, window, cf, automation);
     }
 
     // 服务端 settings.theme（缺键=服务端缺省 dark）
@@ -1251,6 +1370,8 @@ internal static class Program
             if (args[i] == "--p4only") _p4Only = true;
             if (args[i] == "--p5only") _p5Only = true;
             if (args[i] == "--p6only") _p6Only = true;
+            if (args[i] == "--pmonly") _pmOnly = true;
+            if (args[i] == "--osonly") _osOnly = true;
         }
     }
 
@@ -1656,14 +1777,35 @@ internal static class Program
 
     private static AutomationElement? FindId(string id)
     {
-        try { return _window!.FindFirstDescendant(_cf.ByAutomationId(id)); }
-        catch { return null; }
+        // 2026-12-20：功能模块分区在详情页异步取数/重排时，UIA 树存在瞬时不可读窗口（M-8 首行曾单次读到
+        // null，下一行 ClickId 又读到同一元素）；未命中时隔一拍重探一次，不改变「确实不在树上」的判定。
+        for (var attempt = 0; attempt < 2; attempt++)
+        {
+            try
+            {
+                var el = _window!.FindFirstDescendant(_cf.ByAutomationId(id));
+                if (el != null) return el;
+            }
+            catch { /* 下一拍再试 */ }
+            if (attempt == 0) Thread.Sleep(60);
+        }
+        return null;
     }
 
     private static AutomationElement? FindTyped(ControlType type, string name, AutomationElement? scope = null)
     {
-        try { return (scope ?? _window)!.FindFirstDescendant(_cf.ByControlType(type).And(_cf.ByName(name))); }
-        catch { return null; }
+        // 同 FindId：UIA 树在界面异步刷新（列表重建 / 分区取数）时可能单拍读空，未命中隔一拍再探一次。
+        for (var attempt = 0; attempt < 2; attempt++)
+        {
+            try
+            {
+                var el = (scope ?? _window)!.FindFirstDescendant(_cf.ByControlType(type).And(_cf.ByName(name)));
+                if (el != null) return el;
+            }
+            catch { /* 下一拍再试 */ }
+            if (attempt == 0) Thread.Sleep(60);
+        }
+        return null;
     }
 
     // 左侧窗格壳（2026-12-13 方案 B）：窗格项 Top 时代按 TabItem 暴露，Left 窗格按 ListItem——按名找一律双查
@@ -2166,6 +2308,9 @@ internal static class Program
         var entries = HistEntries(20);
         var first = entries.Count > 0 ? entries[0] : default;
         _firstDetail = JGet(first, "detail");
+        // 2026-12-20：页面变长后历史列表落在首屏视口外（StackLayout 虚拟化零行）——先把历史标题带进视口
+        TryScrollIntoView(FindId("HistoryTitle") ?? FindId("HistoryList"));
+        Thread.Sleep(500);
         var rowReady = WaitUntil(() =>
         {
             var row = FindId("HistoryList")?.FindAllChildren().FirstOrDefault();
@@ -2213,8 +2358,8 @@ internal static class Program
             WaitFor(() => FindTyped(ControlType.Text, banner), 10000);
             {
                 var r = new Row("I-8", "F2 落后后回列表刷新：卡片副行尾注 = FmtStaleTitle（旧版本）；升级横幅文本 = UpgradeBanner（当前版本，1，旧版本）");
-                r.Is("卡片副行尾注", FindTyped(ControlType.Text, cardSub) != null, $"找不到文本「{cardSub}」");
-                r.Is("升级横幅文本", FindTyped(ControlType.Text, banner) != null, $"找不到文本「{banner}」");
+                r.Is("卡片副行尾注", WaitFor(() => FindTyped(ControlType.Text, cardSub), 4000) != null, $"找不到文本「{cardSub}」");
+                r.Is("升级横幅文本", WaitFor(() => FindTyped(ControlType.Text, banner), 4000) != null, $"找不到文本「{banner}」");
                 r.Done();
             }
             {
@@ -2300,8 +2445,12 @@ internal static class Program
             AbortFrom("J-7b", "F2 详情页未出现");
             return;
         }
+        // 2026-12-20：页面变长后历史列表落在首屏视口外（滚动位置 0 时 StackLayout 实体化 0 行）——
+        // 先把历史标题带进视口再断言行已上屏（断言面与行数口径不变）。
+        TryScrollIntoView(FindId("HistoryTitle") ?? FindId("HistoryList"));
+        Thread.Sleep(500);
         var rowsSeen = WaitUntil(() => Children("HistoryList").Count > 0 && FindId("HistoryLegend") != null, 10000);
-        Info($"进页时（滚动位置 0）历史已实体化 {Children("HistoryList").Count} 行（共取 {Math.Min(total, 20)} 条）");
+        Info($"滚到历史标题后历史已实体化 {Children("HistoryList").Count} 行（共取 {Math.Min(total, 20)} 条）");
         {
             var r = new Row("J-7", "历史 ≥ 55 条：先出 20 行——滚到底后已实体化的行与回读逐字对应、最后一行 = 第 20 条、第 21 条不在树上；「展开更多」文字 = History.More（50）");
             r.Is("回读条目数 ≥ 55", total >= 55, $"total={total}");
@@ -2439,8 +2588,15 @@ internal static class Program
         if (page == null) return false;
         try
         {
-            page.Patterns.Scroll.Pattern.SetScrollPercent(FlaUI.Core.Patterns.ScrollPatternConstants.NoScroll, 100);
+            // 2026-12-20：功能模块分区插在流水线条之后，页面变长——先经 ScrollItem 把历史标题带进视口让
+            // 虚拟化列表开始实体化，再把恒在树上的尾部图例滚到视口底缘（最小滚动），使尾部行实体化。
+            TryScrollIntoView(FindId("HistoryTitle") ?? FindId(listId));
             Thread.Sleep(500);
+            var tail = FindId("HistoryLegend");
+            if (tail != null) TryScrollIntoView(tail);
+            else
+                page.Patterns.Scroll.Pattern.SetScrollPercent(FlaUI.Core.Patterns.ScrollPatternConstants.NoScroll, 100);
+            Thread.Sleep(700);
             return true;
         }
         catch { return false; }
@@ -2916,7 +3072,7 @@ internal static class Program
         // M-8
         {
             var r = new Row("M-8", "点「重新激活」：按钮消失；消息 = ReactivatedToast；DetailSub 尾注回到「· engine-cli 当前版本」；回读 engineVersion");
-            r.Is("重新激活钮在树上", FindId("DetailReactivateBtn") != null, "DetailReactivateBtn 不在树上");
+            r.Is("重新激活钮在树上", WaitFor(() => FindId("DetailReactivateBtn"), 3000) != null, "DetailReactivateBtn 不在树上");
             var msg = CaptureMsg(() => ClickId("DetailReactivateBtn"), 6000);
             r.Is("DetailReactivateBtn 消失", WaitIdGone("DetailReactivateBtn", 8000), "仍在树上");
             r.Eq("消息", msg, L("PageDetail.ReactivatedToast"));
@@ -5837,6 +5993,18 @@ internal static class Program
     private static JsonElement FirstStack()
     {
         var arr = JArr(Api("GET", "api/stacks").Root, "stacks");
+        // 2026-12-20 随动：随发 9 栈（69ce81f）后按名排序的首个栈是 android-java（rules/android-rules.md，无
+        // backend-rules.md / skills/stack-specs 链接样例），P5-C7…C15 的夹具仍按标准栈资产布局取第一个满足的栈。
+        foreach (var st in arr)
+        {
+            var name = JStr(st, "name");
+            if (name.Length == 0) continue;
+            var files = JStrArr(JGet(Api("GET", $"api/stacks/{name}").Root, "stack"), "files");
+            if (files.Any(f => f.EndsWith("/rules/backend-rules.md", StringComparison.Ordinal))
+                && files.Any(f => f.EndsWith("/skills/stack-specs/SKILL.md", StringComparison.Ordinal))
+                && files.Any(f => f.EndsWith("/skills/stack-specs/backend-01-architecture.md", StringComparison.Ordinal)))
+                return st;
+        }
         return arr.Count > 0 ? arr[0] : default;
     }
 
@@ -7286,6 +7454,18 @@ internal static class Program
             var wWide = wizardW?.BoundingRectangle ?? default;
             var wideSideBySide = mWide.Width > 1 && wWide.Width > 1 && Math.Abs(wWide.Top - mWide.Top) < 40 && wWide.Left - mWide.Left > 100;
             SetWindowPos(_mainHwnd, IntPtr.Zero, 0, 0, 720, 1000, 0x0002 | 0x0004 | 0x0010); // 720×1000 物理，位置不动（窄态判据：任何缩放下逻辑宽 < 900 阈）
+            // 模式带的窄态切换在 SizeChanged 后经 DispatcherQueue 推迟一拍（README 布局约定）——SetWindowPos 后
+            // 立刻读矩形偶发读到切换前的旧并排（2026-12-20 门禁复跑实证：卡片宽已缩、列数还是 2）。等布局落位
+            // 再取矩形（判据不变），不让调度时序影响断言。
+            WaitUntil(() =>
+            {
+                var mW = FindId("AddModeManualBtn");
+                var wW = FindId("AddModeWizardBtn");
+                if (mW == null || wW == null) return false;
+                var mr = mW.BoundingRectangle;
+                var wr = wW.BoundingRectangle;
+                return mr.Width > 1 && wr.Width > 1 && Math.Abs(wr.Left - mr.Left) < 60 && (wr.Top - mr.Top) > 60;
+            }, 6000);
             var manual = WaitFor(() => FindId("AddModeManualBtn"), 8000);
             var wizard = WaitFor(() => FindId("AddModeWizardBtn"), 3000);
             var mN = manual?.BoundingRectangle ?? default;
@@ -8963,8 +9143,10 @@ internal static class Program
         "ListSummaryRoot",
         // 详情页头：标题=备注、副行=路径·版本、芯片行=业务/栈名；备注与改绑输入框=用户输入
         "DetailTitle", "DetailSub", "DetailChips", "DetailNoteBox", "DetailRebindBox",
-        // 流水线条：当前阶段（服务端恒中文）、下一步命令、阶段点列（阶段名恒中文）
+        // 流水线条：当前阶段、下一步命令、阶段点列（阶段名随服务端语言；命令与阶段名是数据，仍豁免）
         "PipelineCurrent", "PipelineCommand", "PipelineTrack",
+        // 功能模块：卡片网格 / 行清单 / 三列条目清单（模块名、域、备注是用户数据；纯文案元素不豁免——PM-26 逐字断言）
+        "ModulesGrid", "ModulesList", "ModulesColInProgress", "ModulesColPending", "ModulesColComplete",
         // 历史：行（时间·动作·摘要都是数据，摘要按当时的语言落盘）与展开明细（JSON 全文）
         "HistoryList", "HistoryDetailText",
         // 报告面板：元信息键值行 / 检查行 / 修复表单输入与错误 / E-07 缺失环境名 / 原始 JSON / 判定与状态芯片
@@ -8985,6 +9167,9 @@ internal static class Program
         "StackDetailUsedByText", "UsedByList", "UsedByRow", "GuideBtns",
         // 添加页/孵化向导：路径与备注/名称/标题/想法输入框（用户输入）、孵化预览（名称/位置代入）、目录行
         "AddRootBox", "AddNoteBox", "AddWizPreview", "AddWizParentBox", "AddWizIdeaBox", "AddWizNameBox", "AddWizTitleBox", "AddWizNoteBox", "AddWizCatalogEmptyText",
+        // 开源源码（第八期 D-OS-25）：添加页说明行（代入许可证文件名 / 服务端短句）、详情标注面板状态行（代入文件名
+        // 或 license 值）、向导版权人输入框（本机 git 用户名，可能是中文）、一句话简介输入框（用户输入）
+        "AddOsHint", "DetailOsStateText", "AddWizCopyrightBox", "AddWizTaglineBox",
         // 向导与设置的引擎位置/创建位置输入框与三行回显（路径=数据；B2–B4 已按串表+运行时值单独断言）
         "OnboardEngineBox", "OnboardParentBox", "SettingsEngineBox", "SettingsParentBox",
         "SettingsCurrentEffective", "SettingsSource", "SettingsParentEffective",
@@ -9109,5 +9294,2668 @@ internal static class Program
             r.Is("命中 0", _outHits.Count == 0, ListDesc("命中", _outHits));
             r.Done();
         }
+    }
+
+    // =====================================================================================================================
+    // 功能模块 PM 段（engine-gui-project-modules 00-decisions D-PM-10；PM-01…PM-26 必跑，PM-27…PM-29 可选按设计记不覆盖）。
+    // 接在 P6 之后全量跑在最后；--pmonly 反向验证专用（settings.json 预写 onboarded=true + defaultParentDir=<home>\pm-projects，
+    // 不预写 moduleLayout——缺省回读由 PM-01 断言）。段首先定窗口（TallWindowForPM：1440×1700 逻辑 × 系统缩放）。
+    // 夹具 smoke-pm 经向导端点孵化，INDEX 改写走 PUT doc；每次改写后回列表再进（GoList + EnterDetail）。
+    // 期望值：文案取自串表（当前界面语言 / en 段显式用 en 词典）；模块状态按 D-PM-2 从夹具文档自算（不信任服务端
+    // status/counted/done 字段——后端规则被改坏时目标行必须变红）；阶段标题取同一次响应的顶层 stages。
+    // =====================================================================================================================
+
+    private static readonly string[] PMRows =
+    {
+        "PM-01", "PM-02", "PM-03", "PM-04", "PM-05", "PM-06", "PM-07", "PM-08", "PM-09",
+        "PM-10", "PM-11", "PM-12", "PM-13", "PM-14", "PM-15", "PM-16", "PM-17", "PM-18",
+        "PM-19", "PM-20", "PM-21", "PM-22", "PM-23", "PM-24", "PM-25", "PM-26",
+        "PM-27", "PM-28", "PM-29",
+    };
+
+    private static int _pmNotCovered;
+
+    private sealed record PmStage(string Id, string? Status);
+    private sealed class PmModule
+    {
+        public string? Name { get; init; }
+        public string? Domain { get; init; }
+        public string Status { get; init; } = "pending";
+        public int Counted { get; init; }
+        public int Done { get; init; }
+        public List<PmStage> Stages { get; init; } = new();
+    }
+    private sealed class PmModel
+    {
+        public List<(string Id, string Title)> Stages { get; } = new();
+        public List<PmModule> Modules { get; } = new();
+        public List<PmModule> Sorted { get; set; } = new();
+        public int Total => Modules.Count;
+        public int Complete => Modules.Count(m => m.Status == "complete");
+        public int InProgress => Modules.Count(m => m.Status == "in_progress");
+        public int Pending => Modules.Count(m => m.Status == "pending");
+    }
+
+    private static string PmT(bool en, string key, params object?[] args) => en ? En(key, args) : L(key, args);
+
+    private static string? PmName(string id, int ms = 4000)
+    {
+        string? v = null;
+        var sw = Stopwatch.StartNew();
+        while (sw.ElapsedMilliseconds < ms)
+        {
+            v = Name(id);
+            if (v != null) return v;
+            Thread.Sleep(80);
+        }
+        return v;
+    }
+
+    // ---- 夹具文档（逐字照 D-PM-10 夹具节的 yaml 块；run 不含 BOM，行尾统一 LF） ----
+
+    private static string PmFpm6() => PmNorm("""
+        ---
+        # smoke-pm 工作区索引（schema 见 engine/01-pipeline-definition.md §2.5；由孵化向导初始化，
+        # 流水线阶段状态随 /design、/feature、/validate 推进更新）
+        pipeline: []
+        reference:
+          - { title: 枚举池, path: workspace/01-solution/04-business-enum.md }
+          - { title: 公共枚举, path: workspace/01-solution/03-common-enums.md }
+          - { title: 选择服务池, path: workspace/01-solution/05-select-service-pool.md }
+        modules:
+          - name: auth
+            domain: core
+            stages:
+              requirement:  { status: complete }
+              api:          { status: complete }
+              interaction:  { status: complete }
+              backend:      { status: complete }
+              frontend:     { status: complete }
+            gates:
+              gate1: { status: pass }
+              gate2: { status: pass }
+          - name: order-entry
+            domain: core
+            stages:
+              requirement:  { status: complete }
+              api:          { status: complete }
+              interaction:  { status: complete }
+              backend:      { status: in_progress }
+              frontend:     { status: todo }
+            gates:
+              gate1: { status: pass }
+              gate2: { status: pending }
+          - name: reports
+            domain: supporting
+            stages:
+              requirement:  { status: complete }
+              api:          { status: partial }
+              interaction:  { status: todo }
+              backend:      { status: todo }
+              frontend:     { status: todo }
+            gates:
+              gate1: { status: pending }
+              gate2: { status: pending }
+          - name: settings
+            domain: supporting
+            stages:
+              requirement:  { status: todo }
+              api:          { status: todo }
+              interaction:  { status: todo }
+              backend:      { status: todo }
+              frontend:     { status: todo }
+            gates:
+              gate1: { status: pending }
+              gate2: { status: pending }
+          - name: import-slice
+            domain: generic
+            stages:
+              requirement:  { status: complete }
+            gates:
+              gate1: { status: n/a }
+              gate2: { status: n/a }
+          - name: read-model
+            domain: core
+            stages:
+              requirement:  { status: complete }
+              api:          { status: complete }
+              interaction:  { status: complete }
+            gates:
+              gate1: { status: warn }
+              gate2: { status: pass }
+        ---
+        """) + "\n";
+
+    private static string PmFpm6D() => PmNorm("""
+        ---
+        # smoke-pm 工作区索引（F-PM6D：所有非 complete 的段改成 complete、所有非 pass 的门改成 pass，n/a 保持 n/a）
+        pipeline: []
+        reference:
+          - { title: 枚举池, path: workspace/01-solution/04-business-enum.md }
+          - { title: 公共枚举, path: workspace/01-solution/03-common-enums.md }
+          - { title: 选择服务池, path: workspace/01-solution/05-select-service-pool.md }
+        modules:
+          - name: auth
+            domain: core
+            stages:
+              requirement:  { status: complete }
+              api:          { status: complete }
+              interaction:  { status: complete }
+              backend:      { status: complete }
+              frontend:     { status: complete }
+            gates:
+              gate1: { status: pass }
+              gate2: { status: pass }
+          - name: order-entry
+            domain: core
+            stages:
+              requirement:  { status: complete }
+              api:          { status: complete }
+              interaction:  { status: complete }
+              backend:      { status: complete }
+              frontend:     { status: complete }
+            gates:
+              gate1: { status: pass }
+              gate2: { status: pass }
+          - name: reports
+            domain: supporting
+            stages:
+              requirement:  { status: complete }
+              api:          { status: complete }
+              interaction:  { status: complete }
+              backend:      { status: complete }
+              frontend:     { status: complete }
+            gates:
+              gate1: { status: pass }
+              gate2: { status: pass }
+          - name: settings
+            domain: supporting
+            stages:
+              requirement:  { status: complete }
+              api:          { status: complete }
+              interaction:  { status: complete }
+              backend:      { status: complete }
+              frontend:     { status: complete }
+            gates:
+              gate1: { status: pass }
+              gate2: { status: pass }
+          - name: import-slice
+            domain: generic
+            stages:
+              requirement:  { status: complete }
+            gates:
+              gate1: { status: n/a }
+              gate2: { status: n/a }
+          - name: read-model
+            domain: core
+            stages:
+              requirement:  { status: complete }
+              api:          { status: complete }
+              interaction:  { status: complete }
+            gates:
+              gate1: { status: pass }
+              gate2: { status: pass }
+        ---
+        """) + "\n";
+
+    private static string PmFpm8()
+    {
+        var s = PmFpm6();
+        var cut = s.LastIndexOf("---\n", StringComparison.Ordinal);
+        return s[..cut] + PmNorm("""
+              - name: audit-notes
+                domain: generic
+                stages:
+                  validation:   { status: complete }
+                gates:
+                  gate1: { status: n/a }
+                  gate2: { status: n/a }
+              - stages:
+                  backend:      { status: todo }
+                gates: {}
+            ---
+            """) + "\n";
+    }
+
+    private static string PmFpm12(string mod07Backend = "todo")
+    {
+        var s = PmFpm6();
+        var cut = s.LastIndexOf("---\n", StringComparison.Ordinal);
+        var sb = new StringBuilder(s[..cut]);
+        for (var i = 7; i <= 12; i++)
+        {
+            var backend = i == 7 ? mod07Backend : "todo";
+            sb.Append("  - name: mod-").Append(i.ToString("00")).Append('\n');
+            sb.Append("    domain: core\n");
+            sb.Append("    stages:\n");
+            sb.Append("      requirement:  { status: todo }\n");
+            sb.Append("      api:          { status: todo }\n");
+            sb.Append("      interaction:  { status: todo }\n");
+            sb.Append("      backend:      { status: ").Append(backend).Append(" }\n");
+            sb.Append("      frontend:     { status: todo }\n");
+            sb.Append("    gates:\n");
+            sb.Append("      gate1: { status: pending }\n");
+            sb.Append("      gate2: { status: pending }\n");
+        }
+        sb.Append("---\n");
+        return sb.ToString();
+    }
+
+    private const string PmBadEmpty = "---\nmodules: []\n---\n";
+    private const string PmBadYaml = "---\nmodules: [未闭合\n---\n";
+    private const string PmNoIndex = "smoke-pm workspace without index frontmatter\n";
+
+    private static string PmNorm(string s) => s.Replace("\r\n", "\n");
+    private static (int Status, JsonElement Root) PmPutIndex(string content) =>
+        Api("PUT", $"api/projects/{_f1Id}/doc", new { path = "profiles/smoke-pm/workspace/INDEX.md", content });
+    private static JsonElement PmApiPipe() => Result(Api("GET", $"api/projects/{_f1Id}/pipeline").Root);
+
+    private static string? PmStrOrNull(JsonElement el, string name)
+    {
+        var v = JGet(el, name);
+        return v.ValueKind == JsonValueKind.String ? v.GetString() : null;
+    }
+
+    // ---- 驱动自算（D-PM-2）：从夹具 YAML 自算模块状态，不信任服务端 status/counted/done ----
+
+    private sealed class PmRawModule
+    {
+        public string? Name;
+        public string? Domain;
+        public Dictionary<string, string> Stages = new(StringComparer.Ordinal);
+        public Dictionary<string, string> Gates = new(StringComparer.Ordinal);
+    }
+
+    private static string? PmYamlVal(string raw)
+    {
+        var v = raw.Trim();
+        if (v.Length >= 2 && ((v[0] == '"' && v[^1] == '"') || (v[0] == '\'' && v[^1] == '\''))) v = v[1..^1];
+        return v.Length == 0 ? null : v;
+    }
+
+    private static List<PmRawModule> PmParseModules(string yaml)
+    {
+        var list = new List<PmRawModule>();
+        var inModules = false;
+        PmRawModule? cur = null;
+        var section = "";
+        foreach (var rawLine in PmNorm(yaml).Split('\n'))
+        {
+            var line = rawLine.TrimEnd();
+            if (line == "modules:") { inModules = true; continue; }
+            if (line == "---")
+            {
+                if (inModules) break;
+                continue;
+            }
+            if (!inModules || line.Trim().Length == 0 || line.TrimStart().StartsWith("#", StringComparison.Ordinal)) continue;
+            if (line.StartsWith("  - ", StringComparison.Ordinal))
+            {
+                cur = new PmRawModule();
+                list.Add(cur);
+                section = "";
+                var rest = line[4..].Trim();
+                if (rest.StartsWith("name:", StringComparison.Ordinal)) cur.Name = PmYamlVal(rest[5..]);
+                else if (rest.StartsWith("domain:", StringComparison.Ordinal)) cur.Domain = PmYamlVal(rest[7..]);
+                else if (rest.StartsWith("stages:", StringComparison.Ordinal)) section = "stages";
+                else if (rest.StartsWith("gates:", StringComparison.Ordinal)) section = "gates";
+                continue;
+            }
+            if (cur == null) continue;
+            var t = line.Trim();
+            if (section.Length == 0 && t.StartsWith("name:", StringComparison.Ordinal)) { cur.Name = PmYamlVal(t[5..]); continue; }
+            if (section.Length == 0 && t.StartsWith("domain:", StringComparison.Ordinal)) { cur.Domain = PmYamlVal(t[7..]); continue; }
+            if (t.StartsWith("stages:", StringComparison.Ordinal)) { section = "stages"; continue; }
+            if (t.StartsWith("gates:", StringComparison.Ordinal)) { section = "gates"; continue; }
+            var m = Regex.Match(t, @"^([A-Za-z0-9_]+):\s*\{\s*status:\s*([^,}\s]+)");
+            if (!m.Success) continue;
+            var key = m.Groups[1].Value;
+            var val = m.Groups[2].Value;
+            if (section == "stages") cur.Stages[key] = val;
+            else if (section == "gates") cur.Gates[key] = val;
+        }
+        return list;
+    }
+
+    private static string? PmNormStatus(string? v)
+    {
+        var s = (v ?? "").ToLowerInvariant();
+        if (s is "n/a" or "na" or "not_applicable" or "not-applicable" or "skip" or "skipped") return null;
+        if (s is "complete" or "pass" or "passed" or "done") return "complete";
+        if (s is "partial" or "in_progress" or "designing" or "building" or "warn") return "in_progress";
+        return "pending";
+    }
+
+    private static string? PmThreeWay(List<string> parts) =>
+        parts.Count == 0 ? null
+        : parts.All(p => p == "complete") ? "complete"
+        : parts.All(p => p == "pending") ? "pending"
+        : "in_progress";
+
+    private static List<string> PmParts(Dictionary<string, string> dict, string key)
+    {
+        var parts = new List<string>();
+        if (dict.TryGetValue(key, out var raw))
+        {
+            var n = PmNormStatus(raw);
+            if (n != null) parts.Add(n);
+        }
+        return parts;
+    }
+
+    private static PmModule PmComputeModule(PmRawModule raw)
+    {
+        var designParts = new List<string>();
+        foreach (var k in new[] { "requirement", "api", "interaction" }) designParts.AddRange(PmParts(raw.Stages, k));
+        var st = new string?[]
+        {
+            PmThreeWay(designParts),
+            PmThreeWay(PmParts(raw.Gates, "gate1")),
+            PmThreeWay(PmParts(raw.Stages, "backend")),
+            PmThreeWay(PmParts(raw.Stages, "frontend")),
+            PmThreeWay(PmParts(raw.Gates, "gate2")),
+        };
+        var ids = new[] { "design", "gate1", "backend", "frontend", "gate2" };
+        var stages = new List<PmStage>();
+        for (var i = 0; i < ids.Length; i++) stages.Add(new PmStage(ids[i], st[i]));
+        var counted = stages.Where(x => x.Status != null).Select(x => x.Status!).ToList();
+        var status = counted.Count == 0 ? "pending" : PmThreeWay(counted)!;
+        return new PmModule
+        {
+            Name = raw.Name,
+            Domain = raw.Domain,
+            Status = status,
+            Counted = counted.Count,
+            Done = counted.Count(x => x == "complete"),
+            Stages = stages,
+        };
+    }
+
+    private static int PmSortOrder(PmModule m) => m.Status switch
+    {
+        "in_progress" => 0,
+        "pending" => 1,
+        "complete" => 2,
+        _ => 3,
+    };
+
+    private static PmModel PmModelFromFixture(string yaml, JsonElement pipe)
+    {
+        var model = new PmModel();
+        foreach (var raw in PmParseModules(yaml)) model.Modules.Add(PmComputeModule(raw));
+        foreach (var s in JArr(pipe, "stages")) model.Stages.Add((JStr(s, "id"), JStr(s, "title")));
+        if (model.Stages.Count == 0)
+            model.Stages.AddRange(new[] { ("design", "design"), ("gate1", "gate1"), ("backend", "backend"), ("frontend", "frontend"), ("gate2", "gate2") });
+        model.Sorted = model.Modules.OrderBy(PmSortOrder).ToList();
+        return model;
+    }
+
+    private static List<PmStage> PmParseStages(JsonElement el)
+    {
+        var list = new List<PmStage>();
+        foreach (var s in JArr(el, "stages")) list.Add(new PmStage(JStr(s, "id"), PmStrOrNull(s, "status")));
+        return list;
+    }
+
+    // ---- 期望值（串表 + 自算模型；en=true 时显式取 en 词典，否则取当前界面语言） ----
+
+    private static string PmWord(string? status, bool en) => status switch
+    {
+        "complete" => PmT(en, "Modules.StatusComplete"),
+        "in_progress" => PmT(en, "Modules.StatusInProgress"),
+        "pending" => PmT(en, "Modules.StatusPending"),
+        _ => PmT(en, "Modules.StageNotCounted"),
+    };
+
+    private static string? PmStageStatus(PmModule m, string stageId)
+    {
+        foreach (var st in m.Stages)
+            if (st.Id == stageId) return st.Status;
+        return null;
+    }
+
+    private static int PmSkippedN(PmModule m) => m.Stages.Count(s => s.Status == null);
+
+    private static string PmDisplayName(PmModule m, bool en) =>
+        string.IsNullOrEmpty(m.Name) ? PmT(en, "Modules.Unnamed") : m.Name!;
+    private static string? PmNameTip(PmModule m) => string.IsNullOrEmpty(m.Name) ? null : m.Name;
+
+    private static string PmJoin(params string[] parts) => string.Join(" ", parts.Where(p => p.Length > 0));
+
+    private static string PmCardName(PmModel model, PmModule m, bool en) =>
+        PmJoin(PmDisplayName(m, en), PmWord(m.Status, en), m.Domain ?? "",
+            m.Counted > 0 ? PmT(en, "Modules.SegCount", m.Done, m.Counted) : "",
+            PmSkippedN(m) > 0 ? PmT(en, "Modules.SegSkipped", PmSkippedN(m)) : "");
+
+    private static string PmRowName(PmModel model, PmModule m, bool en) =>
+        PmJoin(PmDisplayName(m, en), PmWord(m.Status, en), m.Domain ?? "",
+            m.Counted > 0 ? PmT(en, "Modules.SegCount", m.Done, m.Counted) : "");
+
+    private static string PmTileName(PmModel model, PmModule m, bool en) =>
+        PmJoin(PmDisplayName(m, en), PmWord(m.Status, en),
+            m.Counted > 0 ? PmT(en, "Modules.SegCount", m.Done, m.Counted) : "");
+
+    private static string PmTrackName(PmModel model, PmModule m, bool en) =>
+        string.Join(" · ", model.Stages.Select(s => PmT(en, "Pipeline.StageTip", s.Title, PmWord(PmStageStatus(m, s.Id), en))));
+
+    private static string PmDetailLine(PmModel model, PmModule m, bool en) =>
+        string.Join(" · ", model.Stages.Select(s => s.Title + " " + PmWord(PmStageStatus(m, s.Id), en)));
+
+    private static List<PmModule> PmVisible(PmModel model) => model.Sorted.Take(10).ToList();
+
+    // ---- 读取与操作小工具 ----
+
+    private static string? ItemStatus(AutomationElement? el)
+    {
+        if (el == null) return null;
+        try { return el.ItemStatus; } catch { return null; }
+    }
+
+    private static string? ExpandState(AutomationElement? el)
+    {
+        if (el == null) return null;
+        try { return el.Patterns.ExpandCollapse.Pattern.ExpandCollapseState.ToString(); } catch { return null; }
+    }
+
+    private static string PmTri(params string?[] vals) => string.Join("/", vals.Select(v => v ?? "<null>"));
+
+    private static string PmViewStatus() => PmTri(
+        ItemStatus(FindId("ModulesViewCardsBtn")),
+        ItemStatus(FindId("ModulesViewListBtn")),
+        ItemStatus(FindId("ModulesViewBoardBtn")));
+
+    private static string PmColCounts() => PmTri(
+        PmName("ModulesColInProgressCount"),
+        PmName("ModulesColPendingCount"),
+        PmName("ModulesColCompleteCount"));
+
+    private static string PmSettingsLayoutStatus() => PmTri(
+        ItemStatus(FindId("SettingsModuleLayoutCardsBtn")),
+        ItemStatus(FindId("SettingsModuleLayoutListBtn")),
+        ItemStatus(FindId("SettingsModuleLayoutBoardBtn")));
+
+    private static int PmCountId(string id)
+    {
+        var w = _window;
+        if (w == null) return 0;
+        try { return w.FindAllDescendants(_cf.ByAutomationId(id)).Count(); }
+        catch { return 0; }
+    }
+
+    private static bool PmWaitChildren(string id, int count, int ms = 12000) => PmEnsureChildren(id, count, ms);
+
+    private static bool PmHasNamedDescendant(AutomationElement scope, string name)
+    {
+        try
+        {
+            return scope.FindAllDescendants().Any(el =>
+            {
+                try { return el.Name == name; } catch { return false; }
+            });
+        }
+        catch { return false; }
+    }
+
+    private static bool PmEnsureChildren(string id, int expected, int ms = 12000)
+    {
+        var sw = Stopwatch.StartNew();
+        while (sw.Elapsed.TotalMilliseconds < ms)
+        {
+            if (Children(id).Count == expected) return true;
+            TryScrollIntoView(FindId(id));
+            Thread.Sleep(250);
+        }
+        return Children(id).Count == expected;
+    }
+
+    private static bool PmGoList()
+    {
+        for (var attempt = 0; attempt < 3; attempt++)
+        {
+            // 当前在详情页（两种页级状态都有返回链接）：先回列表
+            var back = WaitFor(() => FindId("DetailBackLink"), 800);
+            if (back != null)
+            {
+                if (BackToList()) return WaitFor(() => FindId(CardId(_f1Id)), 8000) != null;
+                continue;
+            }
+            if (FindId("ListSummary") != null)
+            {
+                if (FindId(CardId(_f1Id)) == null)
+                {
+                    ClickId("ListRefreshBtn");
+                    WaitFor(() => FindId(CardId(_f1Id)), 12000);
+                }
+                if (FindId(CardId(_f1Id)) != null) return true;
+            }
+            // 不在详情也不在列表（设置页等）：点「项目」页签
+            ClickNavTab(_window!, _cf, _resw["Shell.NavProjects"]);
+            WaitFor(() => FindId("ListSummary"), 10000);
+        }
+        return false;
+    }
+
+    private static bool PmReenter()
+    {
+        for (var attempt = 0; attempt < 3; attempt++)
+        {
+            if (PmGoList() && EnterDetail(CardId(_f1Id))) return true;
+            Thread.Sleep(600);
+        }
+        return false;
+    }
+
+    private static void PmAbort(string firstId, string why)
+    {
+        var from = Array.IndexOf(PMRows, firstId);
+        if (from < 0) { _aborted = true; return; }
+        foreach (var id in PMRows.Skip(from))
+            if (_rowsDone.Add(id)) { _newFail++; Fail($"[{id}] 未执行——{why}"); }
+        _aborted = true;
+    }
+
+    private static void PmNotCovered(string id, string what, string why)
+    {
+        if (_rowsDone.Add(id)) { _pmNotCovered++; Console.WriteLine($"  [info] [{id}] 不覆盖——{what}；原因：{why}"); }
+    }
+
+    private static string PmReadIndexText()
+    {
+        var path = Path.Combine(_f1Root, "profiles", "smoke-pm", "workspace", "INDEX.md");
+        return File.Exists(path) ? File.ReadAllText(path) : "";
+    }
+
+    // ---- 窗口尺寸（段首定尺寸；窄窗折行） ----
+
+    private static void TallWindowForPM()
+    {
+        try
+        {
+            if (_mainHwnd == IntPtr.Zero) return;
+            var s = DpiAware.SystemScale;
+            var w = (int)Math.Round(1440 * s);
+            var h = (int)Math.Round(1700 * s);
+            SetWindowPos(_mainHwnd, IntPtr.Zero, 0, 0, w, h, 0x0002 | 0x0004 | 0x0010); // SWP_NOMOVE | NOZORDER | NOACTIVATE
+            Thread.Sleep(600);
+            GetWindowRect(_mainHwnd, out var got);
+            var aw = got.Right - got.Left;
+            var ah = got.Bottom - got.Top;
+            Info($"PM 段：窗口尺寸请求 {w}×{h} 物理（1440×1700 逻辑 ×{s:0.##}），实际 {aw}×{ah} 物理（≈{aw / s:0}×{ah / s:0} 逻辑）");
+        }
+        catch (Exception e) { Info($"PM 段：窗口尺寸设置失败（{e.Message}）"); }
+    }
+
+    private static bool NarrowWindowForBoard(out double boardLogicalWidth, out string note)
+    {
+        boardLogicalWidth = 0;
+        note = "";
+        var s = DpiAware.SystemScale;
+        if (_mainHwnd == IntPtr.Zero) { note = "主窗口句柄不可读"; return false; }
+        GetWindowRect(_mainHwnd, out var cur);
+        var curH = cur.Bottom - cur.Top;
+        foreach (var logical in new[] { 1100, 1000, 900, 800 })
+        {
+            var physW = (int)Math.Round(logical * s);
+            SetWindowPos(_mainHwnd, IntPtr.Zero, 0, 0, physW, curH, 0x0002 | 0x0004 | 0x0010);
+            Thread.Sleep(1200);
+            GetWindowRect(_mainHwnd, out var after);
+            TryScrollIntoView(FindId("ModulesBoard"));
+            var board = FindId("ModulesBoard");
+            var bw = 0.0;
+            try { if (board != null) bw = board.BoundingRectangle.Width; } catch { /* 读不到按 0 算 */ }
+            var lw = bw / s;
+            Info($"PM-20 窄窗：请求逻辑宽 {logical}（窗口实际 {after.Right - after.Left} 物理）→ ModulesBoard {bw:F0} 物理 / {lw:F0} 逻辑");
+            if (bw > 0 && lw < 720)
+            {
+                boardLogicalWidth = lw;
+                note = $"逻辑宽 {logical} 档看板宽 {lw:F0} < 720";
+                return true;
+            }
+            boardLogicalWidth = lw;
+        }
+        note = $"收窄到逻辑宽 800 仍未见看板宽 < 720（实际 {boardLogicalWidth:F0} 逻辑）";
+        return false;
+    }
+
+    // ---- 卡片网格几何断言（PM-06 / PM-08） ----
+
+    private static void PmAssertGridGeometry(Row r, string tag)
+    {
+        TryScrollIntoView(FindId("ModulesGrid"));
+        Thread.Sleep(600);
+        var cards = Children("ModulesGrid");
+        var rects = new List<(double L, double T, double R, double B, double W)>();
+        foreach (var c in cards)
+        {
+            try
+            {
+                var b = c.BoundingRectangle;
+                if (b.Width <= 0 || b.Height <= 0) { r.Is($"{tag} 卡片矩形未退化", false, "矩形退化（元素被视口裁掉）"); return; }
+                rects.Add((b.Left, b.Top, b.Right, b.Bottom, b.Width));
+            }
+            catch { r.Is($"{tag} 读卡片矩形", false, "读矩形异常"); return; }
+        }
+        if (rects.Count == 0) { r.Is($"{tag} 有卡片", false, "ModulesGrid 无子项"); return; }
+        var scale = DpiAware.SystemScale;
+        var minW = 280 * scale - 2;
+        r.Is($"{tag} 每张卡宽 ≥ 280 逻辑像素（容差 2）", rects.All(x => x.W >= minW), $"最小宽={rects.Min(x => x.W):F1} 物理，阈值={minW:F1}（缩放 ×{scale:0.##}）");
+        var w0 = rects[0].W;
+        r.Is($"{tag} 所有卡等宽（±1）", rects.All(x => Math.Abs(x.W - w0) <= 1), $"宽度=[{string.Join(",", rects.Select(x => x.W.ToString("F0")))}]");
+        var titleLeft = FindId("ModulesTitle")?.BoundingRectangle.Left ?? double.NaN;
+        var rows = new List<List<(double L, double T, double R, double B, double W)>>();
+        foreach (var x in rects.OrderBy(x => x.T).ThenBy(x => x.L))
+        {
+            if (rows.Count == 0 || Math.Abs(x.T - rows[^1][0].T) > 2) rows.Add(new());
+            rows[^1].Add(x);
+        }
+        var columns = rows.Max(rr => rr.Count);
+        for (var ri = 0; ri < rows.Count; ri++)
+        {
+            var row = rows[ri].OrderBy(x => x.L).ToList();
+            r.Is($"{tag} 第 {ri + 1} 行首卡 Left = ModulesTitle Left（±1）", Math.Abs(row[0].L - titleLeft) <= 1, $"rowLeft={row[0].L:F1} titleLeft={titleLeft:F1}");
+            r.Is($"{tag} 第 {ri + 1} 行同行等高（Bottom ±1）", row.All(x => Math.Abs(x.B - row[0].B) <= 1), $"Bottom=[{string.Join(",", row.Select(x => x.B.ToString("F0")))}]");
+            var gaps = new List<double>();
+            for (var i = 1; i < row.Count; i++)
+            {
+                r.Is($"{tag} 第 {ri + 1} 行 Left 递增", row[i].L > row[i - 1].L, $"{row[i - 1].L:F1} → {row[i].L:F1}");
+                gaps.Add(row[i].L - row[i - 1].R);
+            }
+            if (gaps.Count > 1)
+            {
+                var gapMax = gaps.Max();
+                var gapMin = gaps.Min();
+                var gapStr = string.Join(",", gaps.Select(v => v.ToString("F1")));
+                r.Is($"{tag} 第 {ri + 1} 行相邻间距相等（±1）", gapMax - gapMin <= 1, $"间距=[{gapStr}]");
+            }
+        }
+        var last = rows[^1].OrderBy(x => x.L).ToList();
+        if (last.Count < columns)
+        {
+            r.Is($"{tag} 末行不满时首卡仍贴左（Left = ModulesTitle Left ±1）", Math.Abs(last[0].L - titleLeft) <= 1, $"lastLeft={last[0].L:F1} titleLeft={titleLeft:F1}");
+            r.Is($"{tag} 末行的卡不比首行宽", last.All(x => x.W <= rows[0].Max(y => y.W) + 1), $"末行宽={last.Max(x => x.W):F0} 首行宽={rows[0].Max(y => y.W):F0}");
+        }
+    }
+
+    // ---- 设置页消息条（SettingsPage.MsgBar 没有 AutomationId：InfoBar 打开的正文 Text 有 AutomationId=Message） ----
+
+    private static string? SettingsMsgText()
+    {
+        try
+        {
+            var msg = _window?.FindFirstDescendant(_cf.ByAutomationId("Message"));
+            var t = msg == null ? null : SafeName(msg);
+            return string.IsNullOrEmpty(t) ? null : t;
+        }
+        catch { return null; }
+    }
+
+    private static string? SettingsMsgAfter(Action act, int ms = 8000)
+    {
+        try { act(); } catch { /* 动作问题由断言报 */ }
+        var sw = Stopwatch.StartNew();
+        while (sw.Elapsed.TotalMilliseconds < ms)
+        {
+            var t = SettingsMsgText();
+            if (!string.IsNullOrEmpty(t)) return t;
+            Thread.Sleep(60);
+        }
+        return null;
+    }
+
+    // ---- 泄漏扫描（en 纯文案元素；数据容器在 LeakDataIds 里整棵豁免） ----
+
+    private static List<string> PmLeakHits(params string[] ids)
+    {
+        var hits = new List<string>();
+        foreach (var id in ids)
+        {
+            var root = FindId(id);
+            if (root == null) continue;
+            void Add(AutomationElement el)
+            {
+                ControlType t;
+                try { t = el.ControlType; } catch { return; }
+                if (!LeakScanTypes.Contains(t)) return;
+                string nm;
+                try { nm = el.Name; } catch { return; }
+                if (nm.Length == 0) return;
+                var why = LeakWhy(nm);
+                if (why.Length > 0) hits.Add($"{id}: [{t}] {why}，name=「{Vis(nm)}」");
+            }
+            Add(root);
+            try { foreach (var d in root.FindAllDescendants()) Add(d); } catch { /* 读不到的枝按已扫 */ }
+        }
+        return hits;
+    }
+
+    private static readonly string[] PmPureCopyIds =
+    {
+        "ModulesTitle", "ModulesSummary", "ModulesViewSwitch", "ModulesShowAllBtn",
+        "ModulesColInProgressTitle", "ModulesColPendingTitle", "ModulesColCompleteTitle",
+        "ModulesColInProgressCount", "ModulesColPendingCount", "ModulesColCompleteCount",
+        "ModulesColInProgressEmpty", "ModulesColPendingEmpty", "ModulesColCompleteEmpty",
+        "ModulesColInProgressFolded", "ModulesColPendingFolded", "ModulesColCompleteFolded",
+        "ModulesStateText",
+    };
+
+    // ---- 引擎不可用四步（D-PM-10 PM-24 / PM-25；同 N-3 / S21 的做法：复制 → PUT → 删副本 → 再 PUT 一次） ----
+
+    private static (bool Ok, int S1, int S4) PmEngineDown(string tag)
+    {
+        var tmpEngine = Path.Combine(_fixturesDir, "engine-pm-" + tag);
+        try
+        {
+            if (Directory.Exists(tmpEngine)) Directory.Delete(tmpEngine, true);
+            CopyDir(Path.Combine(Path.GetDirectoryName(_exePath!)!, "engine-root"), tmpEngine);
+        }
+        catch (Exception e) { Info($"PM 夹具：复制 engine-root 失败：{e.Message}"); return (false, 0, 0); }
+        var s1 = Api("PUT", "api/settings", new { engineRoot = tmpEngine });
+        try { Directory.Delete(tmpEngine, true); } catch { /* 删不掉也会因路径不存在而 load 失败 */ }
+        var theme = JStr(JGet(s1.Root, "settings"), "theme");
+        if (theme.Length == 0) theme = "dark";
+        var s4 = Api("PUT", "api/settings", new { theme });
+        return (true, s1.Status, s4.Status);
+    }
+
+    // ---- 段本体 ----
+
+    private static void RunPMSegments(Dictionary<string, List<string>> resw, AutomationElement window, ConditionFactory cf, UIA3Automation automation)
+    {
+        _resw = resw;
+        // 全量跑里 P6 会多次重启壳并更新字段 _window（当前主窗口）——不能拿 RunAssertions 开头捕获的旧 window 覆盖它；
+        // --pmonly 分发前 RunAssertions 已把字段 _window 设成本次窗口。_mainHwnd 同样必须每次重取（旧 HWND 会让
+        // TallWindowForPM 的 SetWindowPos 静默失败、GetWindowRect 读回 0×0）。
+        if (_window == null) _window = window;
+        _cf = cf;
+        try { _mainHwnd = _window!.Properties.NativeWindowHandle.Value; } catch { /* 读不到就靠现值 */ }
+        _engineRootDir = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(_exePath!)!, "engine-root"));
+        _fixturesDir = Path.Combine(_tmp!, "fixtures");
+        Directory.CreateDirectory(_fixturesDir);
+        var sw = Stopwatch.StartNew();
+        var ok0 = _newOk;
+        var fail0 = _newFail;
+        Info("PM 段开始（功能模块，engine-gui-project-modules D-PM-10）…");
+        if (_aborted)
+        {
+            foreach (var id in PMRows)
+                if (_rowsDone.Add(id)) { _newFail++; Fail($"[{id}] 未执行——前面的段中断，环境不可信"); }
+            return;
+        }
+        _lang = DetectLang();
+        TallWindowForPM();
+        Guard("PM-01 守卫与夹具", SegPm01);
+        Guard("PM-02 / PM-03 首次进项目详情", SegPm02And03);
+        Guard("PM-04 / PM-05 / PM-06 进度卡片（F-PM6）", SegPm04To06);
+        Guard("PM-07 进度卡片（F-PM8）", SegPm07);
+        Guard("PM-08 / PM-09 折叠与展开全部（F-PM12）", SegPm08And09);
+        Guard("PM-10 总览重拉（F-PM12b）", SegPm10);
+        Guard("PM-11 / PM-12 设置页与清单形态", SegPm11And12);
+        Guard("PM-13 / PM-14 / PM-15 清单表（F-PM12）", SegPm13To15);
+        Guard("PM-16 标题行切换 / 设置同步 / 页面取设置合流", SegPm16);
+        Guard("PM-17 / PM-18 / PM-19 状态看板", SegPm17To19);
+        Guard("PM-20 看板窄窗折行", SegPm20);
+        Guard("PM-21 / PM-22 / PM-23 空与读不到", SegPm21To23);
+        Guard("PM-24 / PM-25 引擎不可用", SegPm24And25);
+        Guard("PM-26 en 精确与泄漏扫描", SegPm26);
+        Guard("PM-27…PM-29 可选桩项", SegPmOptional);
+        Info($"PM 段结束：{PMRows.Length} 行，过 {_newOk - ok0}，败 {_newFail - fail0}，不覆盖 {_pmNotCovered}，用时 {sw.Elapsed.TotalSeconds:F0}s");
+    }
+
+    private static void SegPm01()
+    {
+        var r = new Row("PM-01", "段首守卫与夹具：effectiveRoot=发布 engine-root；孵化 smoke-pm；回读 /pipeline 与 /api/settings（缺省 moduleLayout=cards；modules 长度 1；moduleSummary={1,0,0,1}；modules[0] 与向导模板自算逐项相等；老字段形状不变）");
+        var s = Settings();
+        var eff = JStr(s, "effectiveRoot");
+        var effN = eff.Length > 0 ? Path.GetFullPath(eff).TrimEnd('\\', '/').ToLowerInvariant() : "";
+        var wantRoot = _engineRootDir.TrimEnd('\\', '/').ToLowerInvariant();
+        r.Is("effectiveRoot = 本次发布目录的 engine-root", effN == wantRoot, $"实际=「{eff}」期望=「{_engineRootDir}」");
+        r.Is("settings.ok = true", JBool(s, "ok"), $"ok={JBool(s, "ok")}，error={Vis(JStr(s, "error"))}");
+        r.Eq("settings.moduleLayout 缺省回读", JStr(s, "moduleLayout"), "cards");
+        var parent = Path.Combine(_fixturesDir, "pm-parent");
+        Directory.CreateDirectory(parent);
+        var wiz = Api("POST", "api/projects/wizard",
+            new { name = "smoke-pm", parentDir = parent, note = "smoke-pm", stacks = new[] { "node-nestjs-mongo" } });
+        var proj = JGet(wiz.Root, "project");
+        var id = JStr(proj, "id");
+        var root = JStr(proj, "root");
+        r.Is("孵化 smoke-pm 成功", wiz.Status == 200 && id.Length > 0 && root.Length > 0, $"HTTP {wiz.Status} {Err(wiz.Root)}");
+        if (id.Length == 0)
+        {
+            r.Done();
+            PmAbort("PM-02", "夹具 smoke-pm 未孵化成功");
+            return;
+        }
+        _f1Id = id;
+        _f1Root = root;
+        Roots[id] = root;
+        Info($"PM 夹具 smoke-pm：id={id} root={root}");
+        var pipeResp = Api("GET", $"api/projects/{id}/pipeline");
+        var pipe = Result(pipeResp.Root);
+        var modulesEl = JGet(pipe, "modules");
+        r.Is("/pipeline HTTP 200 且 modules 是数组", pipeResp.Status == 200 && modulesEl.ValueKind == JsonValueKind.Array, $"HTTP {pipeResp.Status}，modules={modulesEl.ValueKind}");
+        var mods = modulesEl.ValueKind == JsonValueKind.Array ? modulesEl.EnumerateArray().ToList() : new List<JsonElement>();
+        r.Is("modules 长度 1", mods.Count == 1, $"实际 {mods.Count}");
+        var sum = JGet(pipe, "moduleSummary");
+        r.Is("moduleSummary = {1,0,0,1}",
+            JInt(sum, "total") == 1 && JInt(sum, "complete") == 0 && JInt(sum, "inProgress") == 0 && JInt(sum, "pending") == 1,
+            $"total={JInt(sum, "total")} complete={JInt(sum, "complete")} inProgress={JInt(sum, "inProgress")} pending={JInt(sum, "pending")}");
+        var expected = PmModelFromFixture(PmReadIndexText(), pipe);
+        r.Is("向导生成的 INDEX 可读且模块期望可自算", expected.Modules.Count == 1, $"自算模块数={expected.Modules.Count}");
+        if (mods.Count == 1 && expected.Modules.Count == 1)
+        {
+            var m0 = mods[0];
+            var exp = expected.Modules[0];
+            r.Eq("modules[0].name", PmStrOrNull(m0, "name"), "smoke-pm");
+            r.Eq("modules[0].domain", PmStrOrNull(m0, "domain"), "core");
+            r.Eq("modules[0].status", JStr(m0, "status"), exp.Status);
+            r.Is("modules[0].counted", JInt(m0, "counted") == exp.Counted, $"实际={JInt(m0, "counted")} 期望={exp.Counted}");
+            r.Is("modules[0].done", JInt(m0, "done") == exp.Done, $"实际={JInt(m0, "done")} 期望={exp.Done}");
+            var gotStages = PmParseStages(m0);
+            r.Is("modules[0].stages 五项 id/status = 自算",
+                gotStages.Count == 5 && gotStages.Zip(exp.Stages).All(p => p.First.Id == p.Second.Id && p.First.Status == p.Second.Status),
+                $"实际=[{string.Join("｜", gotStages.Select(x => x.Id + ":" + (x.Status ?? "null")))}] 期望=[{string.Join("｜", exp.Stages.Select(x => x.Id + ":" + (x.Status ?? "null")))}]");
+            r.Is("向导模板自算：五段全 pending / counted 5 / done 0",
+                exp.Status == "pending" && exp.Counted == 5 && exp.Done == 0 && exp.Stages.All(x => x.Status == "pending"),
+                $"status={exp.Status} counted={exp.Counted} done={exp.Done}");
+        }
+        r.Eq("current", PmStrOrNull(pipe, "current"), "design");
+        r.Eq("nextCommand", PmStrOrNull(pipe, "nextCommand"), "/design");
+        r.Is("stages 五项", JArr(pipe, "stages").Count == 5, $"实际={JArr(pipe, "stages").Count}");
+        r.Is("reason = null", PmStrOrNull(pipe, "reason") == null, $"实际=「{Vis(PmStrOrNull(pipe, "reason"))}」");
+        r.Done();
+        if (wiz.Status != 200 || modulesEl.ValueKind != JsonValueKind.Array || mods.Count == 0)
+            PmAbort("PM-02", "PM-01 夹具/回读不成立");
+    }
+
+    private static void SegPm02And03()
+    {
+        if (_aborted) return;
+        if (!PmGoList() || !EnterDetail(CardId(_f1Id)))
+        {
+            Check("PM-02", "进入 smoke-pm 详情", false, "回不到列表或详情页未出现");
+            PmAbort("PM-03", "详情页未出现");
+            return;
+        }
+        var model = PmModelFromFixture(PmReadIndexText(), PmApiPipe());
+        var summary = L("Modules.Summary", 1, 0, 0, 1);
+        WaitUntil(() => PmName("ModulesSummary") == summary, 15000);
+        {
+            var r = new Row("PM-02", "全新项目（单模块、全未开始）进详情：标题；形态 B（ModulesGrid 在，List/Board/State/ShowAll 不在）；汇总 (1,0,0,1)；恰 1 张卡可读名自算；切换条三钮名与 ItemStatus on/off/off");
+            r.Eq("ModulesTitle", PmName("ModulesTitle"), L("Modules.Title"));
+            r.Is("ModulesGrid 在", FindId("ModulesGrid") != null, "不在树上");
+            r.Is("ModulesList 不在", FindId("ModulesList") == null, "仍在树上");
+            r.Is("ModulesBoard 不在", FindId("ModulesBoard") == null, "仍在树上");
+            r.Is("ModulesState 不在", FindId("ModulesState") == null, "仍在树上");
+            r.Eq("ModulesSummary", PmName("ModulesSummary"), summary);
+            var cards = Children("ModulesGrid");
+            r.Is("ModulesGrid 恰 1 张卡", cards.Count == 1, $"实际 {cards.Count}");
+            if (cards.Count == 1 && model.Sorted.Count > 0)
+                r.Eq("卡可读名", SafeName(cards[0]), PmCardName(model, model.Sorted[0], false));
+            r.Is("ModulesViewSwitch 在", FindId("ModulesViewSwitch") != null, "不在树上");
+            r.Eq("ModulesViewCardsBtn 名", PmName("ModulesViewCardsBtn"), L("Modules.LayoutCards"));
+            r.Eq("ModulesViewListBtn 名", PmName("ModulesViewListBtn"), L("Modules.LayoutList"));
+            r.Eq("ModulesViewBoardBtn 名", PmName("ModulesViewBoardBtn"), L("Modules.LayoutBoard"));
+            r.Eq("三钮 ItemStatus", PmViewStatus(), "on/off/off");
+            r.Is("ModulesShowAllBtn 不在", FindId("ModulesShowAllBtn") == null, "仍在树上");
+            r.Done();
+        }
+        {
+            var r = new Row("PM-03", "堆叠次序：ModulesSection Top 在流水线条之后、DomainsSection 之前；锚点胶囊仍恰 4 枚且逐枚 = ExpectedPills()");
+            WaitFor(() => FindId("PipelineBar") ?? FindId("PipelineNoIndexText"), 10000);
+            var modTop = FindId("ModulesSection")?.BoundingRectangle.Top ?? double.NaN;
+            var pipeEl = FindId("PipelineBar") ?? FindId("PipelineNoIndexText");
+            var pipeTop = pipeEl?.BoundingRectangle.Top ?? double.NaN;
+            var domTop = (FindId("DomSection") ?? FindId("DomainsSection"))?.BoundingRectangle.Top ?? double.NaN;
+            r.Is("堆叠次序正确", !double.IsNaN(modTop) && !double.IsNaN(pipeTop) && !double.IsNaN(domTop) && modTop > pipeTop && modTop < domTop,
+                $"pipe={pipeTop:F0} modules={modTop:F0} domains={domTop:F0}");
+            var pills = ChildNames(FindId("DetailNavPills")).ToList();
+            var expectPills = ExpectedPills();
+            r.Is("DetailNavPills 恰 4 枚且逐枚 = ExpectedPills()", pills.Count == 4 && pills.SequenceEqual(expectPills),
+                $"实际({pills.Count})=[{string.Join("｜", pills)}] 期望(4)=[{string.Join("｜", expectPills)}]");
+            r.Done();
+        }
+    }
+
+    private static void SegPm04To06()
+    {
+        if (_aborted) return;
+        var put = PmPutIndex(PmFpm6());
+        if (put.Status != 200) { Check("PM-04", "PUT doc F-PM6", false, $"HTTP {put.Status} {Err(put.Root)}"); PmAbort("PM-05", "F-PM6 写入失败"); return; }
+        var model = PmModelFromFixture(PmFpm6(), PmApiPipe());
+        if (!PmReenter())
+        {
+            Check("PM-04", "回列表再进 smoke-pm", false, "回不到列表或详情页未出现");
+            PmAbort("PM-05", "详情页未出现");
+            return;
+        }
+        var summary = L("Modules.Summary", 6, 2, 3, 1);
+        WaitUntil(() => PmName("ModulesSummary") == summary, 15000);
+        PmWaitChildren("ModulesGrid", 6);
+        var visible = PmVisible(model);
+        {
+            var r = new Row("PM-04", "F-PM6 进度卡片：恰 6 张卡、可读名逐张 = 驱动自算（含排序）、卡内文本含芯片与域、汇总 (6,2,3,1)、ModulesState 不在");
+            var cards = Children("ModulesGrid");
+            r.Is("恰 6 张卡", cards.Count == 6, $"实际 {cards.Count}");
+            r.Is("可读名逐张 = 驱动自算（含次序）", cards.Select(SafeName).SequenceEqual(visible.Select(m => PmCardName(model, m, false))),
+                $"实际=[{string.Join("｜", cards.Select(SafeName))}] 期望=[{string.Join("｜", visible.Select(m => PmCardName(model, m, false)))}]");
+            for (var i = 0; i < cards.Count && i < visible.Count; i++)
+            {
+                var texts = TextsUnder(cards[i]);
+                var m = visible[i];
+                r.Is($"第 {i + 1} 张卡含状态词", texts.Contains(PmWord(m.Status, false)), ListDesc("卡内文本", texts));
+                r.Is($"第 {i + 1} 张卡含域", m.Domain == null || texts.Contains(m.Domain), $"域=「{Vis(m.Domain)}」 " + ListDesc("卡内文本", texts));
+            }
+            r.Eq("ModulesSummary", PmName("ModulesSummary"), summary);
+            r.Is("ModulesState 不在", FindId("ModulesState") == null, "仍在树上");
+            r.Done();
+        }
+        {
+            var r = new Row("PM-05", "F-PM6 每张卡：进度条可读名 = 五段「标题 · 状态词/不计入」用「 · 」连接（逐张相等）；卡内文本含 SegCount；有 skipped 的含 SegSkipped");
+            var cards = Children("ModulesGrid");
+            for (var i = 0; i < visible.Count; i++)
+            {
+                var m = visible[i];
+                var card = i < cards.Count ? cards[i] : null;
+                var track = PmTrackName(model, m, false);
+                r.Is($"第 {i + 1} 张卡有可读名 = TrackName 的分组", card != null && PmHasNamedDescendant(card, track), card == null ? "卡不在树上" : $"期望可读名=「{Vis(track)}」");
+                var texts = TextsUnder(card);
+                if (m.Counted > 0)
+                    r.Is($"第 {i + 1} 张卡文本含段完成数", texts.Contains(PmT(false, "Modules.SegCount", m.Done, m.Counted)), $"期望=「{Vis(PmT(false, "Modules.SegCount", m.Done, m.Counted))}」 " + ListDesc("卡内文本", texts));
+                var skippedN = PmSkippedN(m);
+                if (skippedN > 0)
+                    r.Is($"第 {i + 1} 张卡文本含不计入句", texts.Contains(PmT(false, "Modules.SegSkipped", skippedN)), $"期望=「{Vis(PmT(false, "Modules.SegSkipped", skippedN))}」 " + ListDesc("卡内文本", texts));
+            }
+            r.Done();
+        }
+        {
+            var r = new Row("PM-06", "F-PM6 卡片网格几何：卡宽 ≥280 逻辑像素、等宽、同行等高、同行左递增且间距相等、每行首卡 Left=ModulesTitle Left、末行规则");
+            PmAssertGridGeometry(r, "PM-06");
+            r.Done();
+        }
+    }
+
+    private static void SegPm07()
+    {
+        if (_aborted) return;
+        var put = PmPutIndex(PmFpm8());
+        if (put.Status != 200) { Check("PM-07", "PUT doc F-PM8", false, $"HTTP {put.Status} {Err(put.Root)}"); PmAbort("PM-08", "F-PM8 写入失败"); return; }
+        var model = PmModelFromFixture(PmFpm8(), PmApiPipe());
+        if (!PmReenter()) { Check("PM-07", "回列表再进 smoke-pm", false, "回不到列表或详情页未出现"); PmAbort("PM-08", "详情页未出现"); return; }
+        var summary = L("Modules.Summary", 8, 2, 3, 3);
+        WaitUntil(() => PmName("ModulesSummary") == summary, 15000);
+        PmWaitChildren("ModulesGrid", 8);
+        var visible = PmVisible(model);
+        var r = new Row("PM-07", "F-PM8 进度卡片：恰 8 张卡、次序与可读名自算；audit-notes 不出段完成数且含 SegSkipped(5) 芯片未开始；未命名卡含 Unnamed、无域值；汇总 (8,2,3,3)");
+        var cards = Children("ModulesGrid");
+        r.Is("恰 8 张卡", cards.Count == 8, $"实际 {cards.Count}");
+        r.Is("可读名逐张 = 驱动自算", cards.Select(SafeName).SequenceEqual(visible.Select(m => PmCardName(model, m, false))),
+            $"实际=[{string.Join("｜", cards.Select(SafeName))}] 期望=[{string.Join("｜", visible.Select(m => PmCardName(model, m, false)))}]");
+        var auditIdx = visible.FindIndex(m => m.Name == "audit-notes");
+        var unnamedIdx = visible.FindIndex(m => string.IsNullOrEmpty(m.Name));
+        if (auditIdx >= 0 && auditIdx < cards.Count)
+        {
+            var card = cards[auditIdx];
+            var name = SafeName(card);
+            var texts = TextsUnder(card);
+            r.Is("audit-notes 可读名不含 x/y 段完成片段", !Regex.IsMatch(name, @"\d+\s*/\s*\d+"), $"可读名=「{Vis(name)}」");
+            r.Is("audit-notes 卡文本不含段完成数行", !texts.Any(t => Regex.IsMatch(t, @"\d+\s*/\s*\d+")), ListDesc("卡内文本", texts));
+            r.Is("audit-notes 含 SegSkipped(5)", texts.Contains(L("Modules.SegSkipped", 5)), ListDesc("卡内文本", texts));
+            r.Is("audit-notes 芯片 = 未开始", texts.Contains(L("Modules.StatusPending")), ListDesc("卡内文本", texts));
+        }
+        else r.Is("找到 audit-notes 卡", false, "自算次序里没有 audit-notes");
+        if (unnamedIdx >= 0 && unnamedIdx < cards.Count)
+        {
+            var texts = TextsUnder(cards[unnamedIdx]);
+            r.Is("未命名卡文本含 Modules.Unnamed", texts.Contains(L("Modules.Unnamed")), ListDesc("卡内文本", texts));
+            var domains = model.Modules.Select(m => m.Domain).Where(d => !string.IsNullOrEmpty(d)).Select(d => d!).Distinct().ToList();
+            r.Is("未命名卡不含任何域值", !texts.Any(t => domains.Contains(t)), $"域值=[{string.Join(",", domains)}] " + ListDesc("卡内文本", texts));
+            var unnamedModel = visible[unnamedIdx];
+            r.Is("未命名卡含 SegCount(0,1)", texts.Contains(L("Modules.SegCount", unnamedModel.Done, unnamedModel.Counted)), $"期望=「{Vis(L("Modules.SegCount", unnamedModel.Done, unnamedModel.Counted))}」 " + ListDesc("卡内文本", texts));
+            r.Is("未命名卡含 SegSkipped(4)", texts.Contains(L("Modules.SegSkipped", PmSkippedN(unnamedModel))), $"期望=「{Vis(L("Modules.SegSkipped", PmSkippedN(unnamedModel)))}」 " + ListDesc("卡内文本", texts));
+        }
+        else r.Is("找到未命名卡", false, "自算次序里没有未命名卡");
+        r.Eq("ModulesSummary", PmName("ModulesSummary"), summary);
+        r.Done();
+    }
+
+    private static void SegPm08And09()
+    {
+        if (_aborted) return;
+        var put = PmPutIndex(PmFpm12());
+        if (put.Status != 200) { Check("PM-08", "PUT doc F-PM12", false, $"HTTP {put.Status} {Err(put.Root)}"); PmAbort("PM-09", "F-PM12 写入失败"); return; }
+        var model = PmModelFromFixture(PmFpm12(), PmApiPipe());
+        if (!PmReenter()) { Check("PM-08", "回列表再进 smoke-pm", false, "回不到列表或详情页未出现"); PmAbort("PM-09", "详情页未出现"); return; }
+        var summary = L("Modules.Summary", 12, 2, 3, 7);
+        var showAllText = L("Modules.ShowAll", 12);
+        WaitUntil(() => PmName("ModulesSummary") == summary, 15000);
+        PmWaitChildren("ModulesGrid", 10);
+        var visible = PmVisible(model);
+        {
+            var r = new Row("PM-08", "F-PM12 进度卡片折叠：恰 10 张卡（次序与可读名自算）、汇总 (12,2,3,7)、ShowAllBtn 在且文字 = ShowAll(12)、10 张卡几何复核（末行贴左/等宽）");
+            var cards = Children("ModulesGrid");
+            r.Is("恰 10 张卡", cards.Count == 10, $"实际 {cards.Count}");
+            r.Is("可读名逐张 = 驱动自算（前 10 个）", cards.Select(SafeName).SequenceEqual(visible.Select(m => PmCardName(model, m, false))),
+                $"实际=[{string.Join("｜", cards.Select(SafeName))}] 期望=[{string.Join("｜", visible.Select(m => PmCardName(model, m, false)))}]");
+            r.Eq("ModulesSummary", PmName("ModulesSummary"), summary);
+            r.Eq("ModulesShowAllBtn", PmName("ModulesShowAllBtn"), showAllText);
+            PmAssertGridGeometry(r, "PM-08");
+            r.Done();
+        }
+        {
+            var r = new Row("PM-09", "点 ShowAllBtn：恰 12 张卡、次序 = 全量（末两张 auth、import-slice）、钮消失；回列表重进：回到 10 张卡、钮回来");
+            r.Is("按钮可点", ClickId("ModulesShowAllBtn"), "找不到 ShowAllBtn 或点不动");
+            WaitUntil(() => Children("ModulesGrid").Count == 12, 8000);
+            r.Is("12 张卡", Children("ModulesGrid").Count == 12, $"实际 {Children("ModulesGrid").Count}");
+            r.Is("全量可读名逐张 = 自算", Children("ModulesGrid").Select(SafeName).SequenceEqual(model.Sorted.Select(m => PmCardName(model, m, false))),
+                $"实际=[{string.Join("｜", Children("ModulesGrid").Select(SafeName))}] 期望=[{string.Join("｜", model.Sorted.Select(m => PmCardName(model, m, false)))}]");
+            r.Is("ShowAllBtn 消失", WaitIdGone("ModulesShowAllBtn", 5000), "仍在树上");
+            if (!PmReenter())
+            {
+                r.Is("回列表重进", false, "回不到列表或详情页未出现");
+                r.Done();
+                PmAbort("PM-10", "详情页未出现");
+                return;
+            }
+            WaitUntil(() => PmName("ModulesSummary") == summary, 15000);
+            PmWaitChildren("ModulesGrid", 10);
+            r.Is("重进后 10 张卡", Children("ModulesGrid").Count == 10, $"实际 {Children("ModulesGrid").Count}");
+            r.Eq("重进后 ShowAllBtn 回来", PmName("ModulesShowAllBtn"), showAllText);
+            r.Done();
+        }
+    }
+
+    private static void SegPm10()
+    {
+        if (_aborted) return;
+        var put = PmPutIndex(PmFpm12("in_progress"));
+        if (put.Status != 200) { Check("PM-10", "PUT doc F-PM12b", false, $"HTTP {put.Status} {Err(put.Root)}"); PmAbort("PM-11", "F-PM12b 写入失败"); return; }
+        var model = PmModelFromFixture(PmFpm12("in_progress"), PmApiPipe());
+        var expected = PmVisible(model).Select(m => PmCardName(model, m, false)).ToList();
+        var summary = L("Modules.Summary", 12, 2, 4, 6);
+        WaitFor(() => FindId("OpsDoctorBtn"), 10000);
+        CloseMsgIfOpen();
+        var sawState = false;
+        ClickId("OpsDoctorBtn");
+        var sw = Stopwatch.StartNew();
+        while (sw.Elapsed.TotalMilliseconds < 20000)
+        {
+            if (FindId("ModulesState") != null) sawState = true;
+            if (Children("ModulesGrid").Select(SafeName).SequenceEqual(expected)) break;
+            Thread.Sleep(150);
+        }
+        var r = new Row("PM-10", "已有 10 张卡时 PUT doc 换 F-PM12b、不重进、点 OpsDoctorBtn 触发总览重拉：10 张卡次序就地换新、汇总 (12,2,4,6)、全程不进加载态");
+        var cards = Children("ModulesGrid");
+        r.Is("卡片次序就地换新（10 张，自算）", cards.Select(SafeName).SequenceEqual(expected),
+            $"实际=[{string.Join("｜", cards.Select(SafeName))}] 期望=[{string.Join("｜", expected)}]");
+        r.Eq("ModulesSummary", PmName("ModulesSummary"), summary);
+        r.Is("ModulesState 全程不在", !sawState && FindId("ModulesState") == null, sawState ? "观察期间出现过 ModulesState" : "现在在树上");
+        r.Is("仍在详情页（未重进）", FindId("DetailTitle") != null, "DetailTitle 不在");
+        r.Done();
+    }
+
+    private static void SegPm11And12()
+    {
+        if (_aborted) return;
+        var put = PmPutIndex(PmFpm12());
+        if (put.Status != 200) Info($"PM-11 夹具：PUT doc F-PM12 HTTP {put.Status} {Err(put.Root)}");
+        ClickNavTab(_window!, _cf, _resw["Shell.NavSettings"]);
+        if (WaitFor(() => FindId("SettingsModuleLayoutHead") ?? FindId("SettingsEngineBox"), 10000) == null)
+        {
+            Check("PM-11", "进设置页", false, "设置页未出现");
+            PmAbort("PM-12", "设置页没进");
+            return;
+        }
+        WaitFor(() => FindId("SettingsModuleLayoutHead"), 8000);
+        {
+            var r = new Row("PM-11", "设置页第三节：标题 = LayoutLabel、说明 = ModuleLayoutHint、三卡名与 ItemStatus（cards on / 另两张 off）、位置在样式风格之后语言之前");
+            r.Eq("SettingsModuleLayoutHead", PmName("SettingsModuleLayoutHead"), L("Modules.LayoutLabel"));
+            r.Eq("SettingsModuleLayoutHint", PmName("SettingsModuleLayoutHint"), L("PageSettings.ModuleLayoutHint"));
+            r.Eq("SettingsModuleLayoutCardsBtn", PmName("SettingsModuleLayoutCardsBtn"), L("PageSettings.ModuleLayoutCardsDefault"));
+            r.Eq("SettingsModuleLayoutListBtn", PmName("SettingsModuleLayoutListBtn"), L("Modules.LayoutList"));
+            r.Eq("SettingsModuleLayoutBoardBtn", PmName("SettingsModuleLayoutBoardBtn"), L("Modules.LayoutBoard"));
+            r.Eq("三张卡 ItemStatus", PmSettingsLayoutStatus(), "on/off/off");
+            var tStyle = FindId("SettingsStyleHead")?.BoundingRectangle.Top ?? double.NaN;
+            var tMod = FindId("SettingsModuleLayoutHead")?.BoundingRectangle.Top ?? double.NaN;
+            var tLang = FindId("SettingsLangHead")?.BoundingRectangle.Top ?? double.NaN;
+            r.Is("本节在样式风格之后、语言之前（头元素 Top 递增）", !double.IsNaN(tStyle) && !double.IsNaN(tMod) && !double.IsNaN(tLang) && tStyle < tMod && tMod < tLang,
+                $"style={tStyle:F0} modules={tMod:F0} lang={tLang:F0}");
+            r.Done();
+        }
+        {
+            var r = new Row("PM-12", "设置页点清单表卡：消息 = ModuleLayoutSaved(清单表)；回读 list；三卡 off/on/off；进详情 ModulesList 在（Grid/Board 不在）、ViewListBtn on、10 行 + ShowAllBtn(12)");
+            var msg = SettingsMsgAfter(() => ClickId("SettingsModuleLayoutListBtn"), 8000);
+            r.Eq("消息条", msg, L("PageSettings.ModuleLayoutSaved", L("Modules.LayoutList")));
+            WaitUntil(() => JStr(Settings(), "moduleLayout") == "list", 8000);
+            r.Eq("回读 settings.moduleLayout", JStr(Settings(), "moduleLayout"), "list");
+            WaitUntil(() => ItemStatus(FindId("SettingsModuleLayoutListBtn")) == "on", 5000);
+            r.Eq("三张卡 ItemStatus", PmSettingsLayoutStatus(), "off/on/off");
+            if (!PmReenter())
+            {
+                r.Is("进 smoke-pm 详情", false, "回不到列表或详情页未出现");
+                r.Done();
+                PmAbort("PM-13", "详情页未出现");
+                return;
+            }
+            WaitFor(() => FindId("ModulesList"), 15000);
+            var summary = L("Modules.Summary", 12, 2, 3, 7);
+            WaitUntil(() => PmName("ModulesSummary") == summary, 12000);
+            r.Is("ModulesList 在", FindId("ModulesList") != null, "不在树上");
+            r.Is("ModulesGrid 不在", FindId("ModulesGrid") == null, "仍在树上");
+            r.Is("ModulesBoard 不在", FindId("ModulesBoard") == null, "仍在树上");
+            r.Eq("ModulesViewListBtn ItemStatus", ItemStatus(FindId("ModulesViewListBtn")), "on");
+            r.Eq("ModulesShowAllBtn", PmName("ModulesShowAllBtn"), L("Modules.ShowAll", 12));
+            PmEnsureChildren("ModulesList", 10, 8000);
+            r.Is("10 行", Children("ModulesList").Count == 10, $"实际 {Children("ModulesList").Count}");
+            r.Done();
+        }
+    }
+
+    private static void SegPm13To15()
+    {
+        if (_aborted) return;
+        var model = PmModelFromFixture(PmFpm12(), PmApiPipe());
+        var visible = PmVisible(model);
+        WaitFor(() => FindId("ModulesList"), 12000);
+        TryScrollIntoView(FindId("ModulesList"));
+        Thread.Sleep(500);
+        PmEnsureChildren("ModulesList", 10, 10000);
+        if (Children("ModulesList").Count < 4)
+        {
+            Check("PM-13", "清单表行数不足", false, $"实际 {Children("ModulesList").Count}");
+            PmAbort("PM-14", "清单表没有行");
+            return;
+        }
+        {
+            var r = new Row("PM-13", "清单表（F-PM12 折叠）：ModulesList 恰 10 行、可读名逐行 = 驱动自算、行文本含芯片与域、ModulesDetailText 不在、汇总 (12,2,3,7)");
+            var rows = Children("ModulesList");
+            r.Is("ModulesList 恰 10 行", rows.Count == 10, $"实际 {rows.Count}");
+            r.Is("可读名逐行 = 驱动自算（含次序）", rows.Select(SafeName).SequenceEqual(visible.Select(m => PmRowName(model, m, false))),
+                $"实际=[{string.Join("｜", rows.Select(SafeName))}] 期望=[{string.Join("｜", visible.Select(m => PmRowName(model, m, false)))}]");
+            for (var i = 0; i < rows.Count && i < visible.Count; i++)
+            {
+                var texts = TextsUnder(rows[i]);
+                var m = visible[i];
+                r.Is($"第 {i + 1} 行头文本含状态词", texts.Contains(PmWord(m.Status, false)), ListDesc("行文本", texts));
+                r.Is($"第 {i + 1} 行头文本含域", m.Domain == null || texts.Contains(m.Domain), $"域=「{Vis(m.Domain)}」 " + ListDesc("行文本", texts));
+            }
+            r.Is("ModulesDetailText 不在树上", FindId("ModulesDetailText") == null, "仍在树上");
+            r.Eq("ModulesSummary", PmName("ModulesSummary"), L("Modules.Summary", 12, 2, 3, 7));
+            r.Done();
+        }
+        {
+            var r = new Row("PM-14", "清单表·互斥：Expand 第 2 行 → ModulesDetailText 恰 1 个 = 第 2 行明细句；Expand 第 4 行 → 第 2 行 Collapsed / 第 4 行 Expanded / 明细句换成第 4 行；Collapse 第 4 行 → 明细消失");
+            r.Is("第 2 行可展开", Expand(Children("ModulesList").ElementAtOrDefault(1)), "Expand 失败");
+            var d2 = WaitFor(() => FindId("ModulesDetailText"), 5000);
+            r.Is("Expand 第 2 行后恰 1 个明细", PmCountId("ModulesDetailText") == 1, $"实际 {PmCountId("ModulesDetailText")}");
+            r.Eq("第 2 行明细句", d2 == null ? null : SafeName(d2), PmDetailLine(model, visible[1], false));
+            r.Is("第 4 行可展开", Expand(Children("ModulesList").ElementAtOrDefault(3)), "Expand 失败");
+            WaitUntil(() =>
+            {
+                var list = Children("ModulesList");
+                return list.Count > 3 && ExpandState(list[1]) == "Collapsed" && ExpandState(list[3]) == "Expanded"
+                    && FindId("ModulesDetailText") is { } dt && SafeName(dt) == PmDetailLine(model, visible[3], false);
+            }, 6000);
+            var listNow = Children("ModulesList");
+            r.Eq("第 2 行 ExpandState", ExpandState(listNow.ElementAtOrDefault(1)), "Collapsed");
+            r.Eq("第 4 行 ExpandState", ExpandState(listNow.ElementAtOrDefault(3)), "Expanded");
+            r.Is("ModulesDetailText 仍恰 1 个", PmCountId("ModulesDetailText") == 1, $"实际 {PmCountId("ModulesDetailText")}");
+            r.Eq("第 4 行明细句", PmName("ModulesDetailText"), PmDetailLine(model, visible[3], false));
+            r.Is("第 4 行可收起", Collapse(Children("ModulesList").ElementAtOrDefault(3)), "Collapse 失败");
+            r.Is("收起后 ModulesDetailText 消失", WaitIdGone("ModulesDetailText", 5000), "仍在树上");
+            r.Done();
+        }
+        {
+            var r = new Row("PM-15", "清单表·折叠与展开态保持：Expand 第 2 行 → 点 ShowAllBtn → 12 行、钮消失、第 2 行仍展开且明细句不变；回列表重进 → 10 行、钮回来、没有展开的行");
+            r.Is("第 2 行可展开", Expand(Children("ModulesList").ElementAtOrDefault(1)), "Expand 失败");
+            var detailBefore = WaitFor(() => FindId("ModulesDetailText"), 5000);
+            var beforeText = detailBefore == null ? null : SafeName(detailBefore);
+            r.Eq("展开后第 2 行明细句", beforeText, PmDetailLine(model, visible[1], false));
+            r.Is("ShowAllBtn 可点", ClickId("ModulesShowAllBtn"), "找不到或点不动");
+            WaitUntil(() => Children("ModulesList").Count == 12, 8000);
+            r.Is("12 行", Children("ModulesList").Count == 12, $"实际 {Children("ModulesList").Count}");
+            r.Is("钮消失", WaitIdGone("ModulesShowAllBtn", 5000), "仍在树上");
+            r.Is("第 2 行仍展开（ModulesDetailText 恰 1 个）", PmCountId("ModulesDetailText") == 1, $"实际 {PmCountId("ModulesDetailText")}");
+            r.Eq("第 2 行明细句不变", PmName("ModulesDetailText"), beforeText);
+            if (!PmReenter())
+            {
+                r.Is("回列表重进", false, "回不到列表或详情页未出现");
+                r.Done();
+                PmAbort("PM-16", "详情页未出现");
+                return;
+            }
+            WaitFor(() => FindId("ModulesList"), 15000);
+            var summary = L("Modules.Summary", 12, 2, 3, 7);
+            WaitUntil(() => PmName("ModulesSummary") == summary, 12000);
+            PmEnsureChildren("ModulesList", 10, 8000);
+            r.Is("重进后 10 行", Children("ModulesList").Count == 10, $"实际 {Children("ModulesList").Count}");
+            r.Eq("重进后 ShowAllBtn 回来", PmName("ModulesShowAllBtn"), L("Modules.ShowAll", 12));
+            r.Is("重进后没有展开的行", FindId("ModulesDetailText") == null, "仍在树上");
+            r.Done();
+        }
+    }
+
+    private static void SegPm16()
+    {
+        if (_aborted) return;
+        var model = PmModelFromFixture(PmFpm12(), PmApiPipe());
+        var visible = PmVisible(model);
+        WaitFor(() => FindId("ModulesList"), 12000);
+        TryScrollIntoView(FindId("ModulesList"));
+        Thread.Sleep(400);
+        PmEnsureChildren("ModulesList", 10, 8000);
+        if (Children("ModulesList").Count < 3)
+        {
+            Check("PM-16", "清单表行数不足", false, $"实际 {Children("ModulesList").Count}");
+            PmAbort("PM-17", "清单表没有行");
+            return;
+        }
+        var r = new Row("PM-16", "清单表里 Expand 第 3 行 → 点看板钮：Board 在/List 不在、ItemStatus off/off/on、回读 board、汇总与钮保持；点清单表钮：第 3 行仍展开；再点看板钮回到 board；设置页 ItemStatus 同步；页面取设置合流（API 改 cards 后重进设置页第一张 on）；点第三张切回 board");
+        r.Is("第 3 行可展开", Expand(Children("ModulesList").ElementAtOrDefault(2)), "Expand 失败");
+        var detail = WaitFor(() => FindId("ModulesDetailText"), 5000);
+        var detailLine3 = PmDetailLine(model, visible[2], false);
+        r.Eq("第 3 行明细句", detail == null ? null : SafeName(detail), detailLine3);
+        r.Is("点看板钮", ClickId("ModulesViewBoardBtn"), "点不动");
+        r.Is("ModulesBoard 在", WaitFor(() => FindId("ModulesBoard"), 6000) != null, "未出现");
+        r.Is("ModulesList 不在（同实例切换）", WaitGone(() => FindId("ModulesList"), 4000), "仍在树上");
+        WaitUntil(() => PmViewStatus() == "off/off/on", 5000);
+        r.Eq("三钮 ItemStatus", PmViewStatus(), "off/off/on");
+        WaitUntil(() => JStr(Settings(), "moduleLayout") == "board", 6000);
+        r.Eq("回读 settings.moduleLayout", JStr(Settings(), "moduleLayout"), "board");
+        r.Eq("ModulesSummary 不变", PmName("ModulesSummary"), L("Modules.Summary", 12, 2, 3, 7));
+        r.Eq("ShowAllBtn 仍在", PmName("ModulesShowAllBtn"), L("Modules.ShowAll", 12));
+        r.Is("点清单表钮", ClickId("ModulesViewListBtn"), "点不动");
+        r.Is("ModulesList 回来", WaitFor(() => FindId("ModulesList"), 6000) != null, "未出现");
+        WaitUntil(() => PmCountId("ModulesDetailText") == 1 && PmName("ModulesDetailText") == detailLine3, 6000);
+        r.Is("切回清单表后第 3 行仍展开（恰 1 个明细）", PmCountId("ModulesDetailText") == 1, $"实际 {PmCountId("ModulesDetailText")}");
+        r.Eq("第 3 行明细句不变", PmName("ModulesDetailText"), detailLine3);
+        r.Is("再点看板钮", ClickId("ModulesViewBoardBtn"), "点不动");
+        r.Is("停在 Board", WaitFor(() => FindId("ModulesBoard"), 6000) != null && WaitGone(() => FindId("ModulesList"), 4000), "Board 未出现或 List 仍在");
+        ClickNavTab(_window!, _cf, _resw["Shell.NavSettings"]);
+        WaitFor(() => FindId("SettingsModuleLayoutHead"), 10000);
+        WaitUntil(() => PmSettingsLayoutStatus() == "off/off/on", 5000);
+        r.Eq("回到设置页：三卡 ItemStatus", PmSettingsLayoutStatus(), "off/off/on");
+        var apiPut = Api("PUT", "api/settings", new { moduleLayout = "cards" });
+        r.Is("API 直接 PUT cards 成功", apiPut.Status == 200, $"HTTP {apiPut.Status} {Err(apiPut.Root)}");
+        ClickNavTab(_window!, _cf, _resw["Shell.NavProjects"]);
+        WaitFor(() => FindId("ListSummary"), 10000);
+        ClickNavTab(_window!, _cf, _resw["Shell.NavSettings"]);
+        WaitFor(() => FindId("SettingsModuleLayoutHead"), 10000);
+        WaitUntil(() => PmSettingsLayoutStatus() == "on/off/off", 10000);
+        r.Eq("页面取到设置也合流：第一张 on", PmSettingsLayoutStatus(), "on/off/off");
+        r.Is("点第三张（切回 board）", ClickId("SettingsModuleLayoutBoardBtn"), "点不动");
+        WaitUntil(() => JStr(Settings(), "moduleLayout") == "board", 8000);
+        WaitUntil(() => PmSettingsLayoutStatus() == "off/off/on", 5000);
+        r.Eq("回读 settings.moduleLayout", JStr(Settings(), "moduleLayout"), "board");
+        r.Eq("三卡 ItemStatus", PmSettingsLayoutStatus(), "off/off/on");
+        r.Done();
+    }
+
+    private static (double L, double T, double R, double B)? PmRectOfId(string id)
+    {
+        var el = FindId(id);
+        if (el == null) return null;
+        try { var r = el.BoundingRectangle; return (r.Left, r.Top, r.Right, r.Bottom); } catch { return null; }
+    }
+
+    private static void SegPm17To19()
+    {
+        if (_aborted) return;
+        // PM-17 回详情页（仍是 F-PM12、board）
+        if (!PmReenter()) { Check("PM-17", "回详情页", false, "回不到列表或详情页未出现"); PmAbort("PM-18", "详情页未出现"); return; }
+        var model = PmModelFromFixture(PmFpm12(), PmApiPipe());
+        var visible = PmVisible(model);
+        WaitFor(() => FindId("ModulesBoard"), 15000);
+        WaitUntil(() => PmName("ModulesSummary") == L("Modules.Summary", 12, 2, 3, 7), 12000);
+        TryScrollIntoView(FindId("ModulesBoard"));
+        Thread.Sleep(600);
+        WaitUntil(() => FindId("ModulesColCompleteFolded") != null, 6000);
+        {
+            var r = new Row("PM-17", "F-PM12 状态看板（折叠 10 条）：列头状态词与全量计数 3/7/2；进行中 3 条 / 未开始 7 条可读名自算、含 TrackName 分组与 SegCount；已完成列折叠句 ColFolded(2) 且空列句不在；另两列无说明句；宽态列 Left 递增 Top 相等");
+            r.Eq("三列列头", $"{PmName("ModulesColInProgressTitle")}/{PmName("ModulesColPendingTitle")}/{PmName("ModulesColCompleteTitle")}",
+                $"{L("Modules.StatusInProgress")}/{L("Modules.StatusPending")}/{L("Modules.StatusComplete")}");
+            r.Eq("三列计数", $"{PmName("ModulesColInProgressCount")}/{PmName("ModulesColPendingCount")}/{PmName("ModulesColCompleteCount")}", "3/7/2");
+            PmEnsureChildren("ModulesColInProgress", 3, 8000);
+            PmEnsureChildren("ModulesColPending", 7, 10000);
+            var expIn = visible.Where(m => m.Status == "in_progress").ToList();
+            var expPen = visible.Where(m => m.Status == "pending").ToList();
+            r.Is("进行中列 3 条可读名 = 自算", Children("ModulesColInProgress").Select(SafeName).SequenceEqual(expIn.Select(m => PmTileName(model, m, false))),
+                $"实际=[{string.Join("｜", Children("ModulesColInProgress").Select(SafeName))}] 期望=[{string.Join("｜", expIn.Select(m => PmTileName(model, m, false)))}]");
+            r.Is("未开始列 7 条可读名 = 自算", Children("ModulesColPending").Select(SafeName).SequenceEqual(expPen.Select(m => PmTileName(model, m, false))),
+                $"实际=[{string.Join("｜", Children("ModulesColPending").Select(SafeName))}] 期望=[{string.Join("｜", expPen.Select(m => PmTileName(model, m, false)))}]");
+            r.Is("已完成列 0 条可见（折叠截空）", FindId("ModulesColComplete") == null || Children("ModulesColComplete").Count == 0,
+                $"实际 {(FindId("ModulesColComplete") == null ? "清单不在树上" : Children("ModulesColComplete").Count.ToString())}");
+            r.Eq("已完成列折叠句", PmName("ModulesColCompleteFolded"), L("Modules.ColFolded", 2));
+            r.Is("已完成列空列句不在", FindId("ModulesColCompleteEmpty") == null, "仍在树上");
+            r.Is("进行中 / 未开始两列说明句不在", FindId("ModulesColInProgressEmpty") == null && FindId("ModulesColInProgressFolded") == null && FindId("ModulesColPendingEmpty") == null && FindId("ModulesColPendingFolded") == null,
+                $"inEmpty={FindId("ModulesColInProgressEmpty") != null} inFolded={FindId("ModulesColInProgressFolded") != null} penEmpty={FindId("ModulesColPendingEmpty") != null} penFolded={FindId("ModulesColPendingFolded") != null}");
+            foreach (var (id, list) in new[] { ("ModulesColInProgress", expIn), ("ModulesColPending", expPen) })
+            {
+                var tiles = Children(id);
+                for (var i = 0; i < tiles.Count && i < list.Count; i++)
+                {
+                    var m = list[i];
+                    r.Is($"{id} 第 {i + 1} 条有可读名 = TrackName 的分组", PmHasNamedDescendant(tiles[i], PmTrackName(model, m, false)), $"期望=「{Vis(PmTrackName(model, m, false))}」");
+                    if (m.Counted > 0)
+                        r.Is($"{id} 第 {i + 1} 条文本含 SegCount", TextsUnder(tiles[i]).Contains(L("Modules.SegCount", m.Done, m.Counted)), ListDesc("条目文本", TextsUnder(tiles[i])));
+                }
+            }
+            var rectI = PmRectOfId("ModulesColInProgressTitle");
+            var rectP = PmRectOfId("ModulesColPendingTitle");
+            var rectC = PmRectOfId("ModulesColCompleteTitle");
+            var wideOk = rectI != null && rectP != null && rectC != null
+                && rectI.Value.L < rectP.Value.L && rectP.Value.L < rectC.Value.L
+                && Math.Abs(rectI.Value.T - rectP.Value.T) <= 1 && Math.Abs(rectP.Value.T - rectC.Value.T) <= 1;
+            r.Is("宽态三列 Left 递增、Top 相等（±1）", wideOk,
+                $"in=({rectI?.L:F0},{rectI?.T:F0}) pending=({rectP?.L:F0},{rectP?.T:F0}) complete=({rectC?.L:F0},{rectC?.T:F0})");
+            r.Done();
+        }
+        // PM-18 F-PM6D
+        var put18 = PmPutIndex(PmFpm6D());
+        if (put18.Status != 200) { Check("PM-18", "PUT doc F-PM6D", false, $"HTTP {put18.Status} {Err(put18.Root)}"); PmAbort("PM-19", "F-PM6D 写入失败"); return; }
+        var model18 = PmModelFromFixture(PmFpm6D(), PmApiPipe());
+        if (!PmReenter()) { Check("PM-18", "回列表再进", false, "回不到列表或详情页未出现"); PmAbort("PM-19", "详情页未出现"); return; }
+        WaitFor(() => FindId("ModulesBoard"), 15000);
+        WaitUntil(() => PmName("ModulesSummary") == L("Modules.Summary", 6, 6, 0, 0), 12000);
+        WaitUntil(() => FindId("ModulesColInProgressEmpty") != null && FindId("ModulesColPendingEmpty") != null, 6000);
+        {
+            var r = new Row("PM-18", "F-PM6D 看板空列：进行中/未开始空列句各就位、已完成为空列句不在；三列折叠句都不在；计数 0/0/6；已完成列 6 条（声明次序）可读名自算；汇总 (6,6,0,0)");
+            r.Eq("ModulesColInProgressEmpty", PmName("ModulesColInProgressEmpty"), L("Modules.ColEmptyInProgress"));
+            r.Eq("ModulesColPendingEmpty", PmName("ModulesColPendingEmpty"), L("Modules.ColEmptyPending"));
+            r.Is("ModulesColCompleteEmpty 不在树上", FindId("ModulesColCompleteEmpty") == null, "仍在树上");
+            r.Is("三个折叠句都不在树上", FindId("ModulesColInProgressFolded") == null && FindId("ModulesColPendingFolded") == null && FindId("ModulesColCompleteFolded") == null,
+                $"in={FindId("ModulesColInProgressFolded") != null} pen={FindId("ModulesColPendingFolded") != null} comp={FindId("ModulesColCompleteFolded") != null}");
+            r.Eq("三列计数", $"{PmName("ModulesColInProgressCount")}/{PmName("ModulesColPendingCount")}/{PmName("ModulesColCompleteCount")}", "0/0/6");
+            PmEnsureChildren("ModulesColComplete", 6, 10000);
+            r.Is("已完成列 6 条可读名 = 声明次序自算", Children("ModulesColComplete").Select(SafeName).SequenceEqual(model18.Sorted.Select(m => PmTileName(model18, m, false))),
+                $"实际=[{string.Join("｜", Children("ModulesColComplete").Select(SafeName))}] 期望=[{string.Join("｜", model18.Sorted.Select(m => PmTileName(model18, m, false)))}]");
+            r.Eq("ModulesSummary", PmName("ModulesSummary"), L("Modules.Summary", 6, 6, 0, 0));
+            r.Done();
+        }
+        // PM-19 F-PM12 看板折叠
+        var put19 = PmPutIndex(PmFpm12());
+        if (put19.Status != 200) { Check("PM-19", "PUT doc F-PM12", false, $"HTTP {put19.Status} {Err(put19.Root)}"); PmAbort("PM-20", "F-PM12 写入失败"); return; }
+        var model19 = PmModelFromFixture(PmFpm12(), PmApiPipe());
+        if (!PmReenter()) { Check("PM-19", "回列表再进", false, "回不到列表或详情页未出现"); PmAbort("PM-20", "详情页未出现"); return; }
+        WaitFor(() => FindId("ModulesBoard"), 15000);
+        WaitUntil(() => PmName("ModulesSummary") == L("Modules.Summary", 12, 2, 3, 7), 12000);
+        WaitUntil(() => FindId("ModulesColCompleteFolded") != null, 6000);
+        {
+            var r = new Row("PM-19", "F-PM12 看板折叠：可见条目 3+7+0=10、计数 3/7/2、已完成列 ColFolded(2) 且空列句不在、另两列无说明句、ShowAllBtn(12)；点它 → 12 条（3/7/2，已完成 auth、import-slice）、折叠句与钮消失；回列表重进 → 回到 10 条 + 折叠句 + 钮");
+            PmEnsureChildren("ModulesColInProgress", 3, 8000);
+            PmEnsureChildren("ModulesColPending", 7, 10000);
+            r.Is("进行中列 3 条 + 未开始列 7 条 + 已完成列 0 条 = 10",
+                Children("ModulesColInProgress").Count == 3 && Children("ModulesColPending").Count == 7
+                && (FindId("ModulesColComplete") == null || Children("ModulesColComplete").Count == 0),
+                $"in={Children("ModulesColInProgress").Count} pending={Children("ModulesColPending").Count} complete={(FindId("ModulesColComplete") == null ? "不在" : Children("ModulesColComplete").Count.ToString())}");
+            r.Eq("三列计数", $"{PmName("ModulesColInProgressCount")}/{PmName("ModulesColPendingCount")}/{PmName("ModulesColCompleteCount")}", "3/7/2");
+            r.Eq("已完成列折叠句", PmName("ModulesColCompleteFolded"), L("Modules.ColFolded", 2));
+            r.Is("已完成列空列句不在", FindId("ModulesColCompleteEmpty") == null, "仍在树上");
+            r.Is("进行中 / 未开始两列说明句不在", FindId("ModulesColInProgressEmpty") == null && FindId("ModulesColInProgressFolded") == null && FindId("ModulesColPendingEmpty") == null && FindId("ModulesColPendingFolded") == null, "有说明句在树上");
+            r.Eq("ShowAllBtn", PmName("ModulesShowAllBtn"), L("Modules.ShowAll", 12));
+            r.Is("ShowAllBtn 可点", ClickId("ModulesShowAllBtn"), "找不到或点不动");
+            WaitUntil(() => Children("ModulesColComplete").Count == 2, 8000);
+            r.Is("点后 12 条（3/7/2）", Children("ModulesColInProgress").Count == 3 && Children("ModulesColPending").Count == 7 && Children("ModulesColComplete").Count == 2,
+                $"in={Children("ModulesColInProgress").Count} pending={Children("ModulesColPending").Count} complete={Children("ModulesColComplete").Count}");
+            var compAll = model19.Sorted.Where(m => m.Status == "complete").ToList();
+            r.Is("已完成列末两条可读名 = auth、import-slice（自算）", Children("ModulesColComplete").Select(SafeName).SequenceEqual(compAll.Select(m => PmTileName(model19, m, false))),
+                $"实际=[{string.Join("｜", Children("ModulesColComplete").Select(SafeName))}] 期望=[{string.Join("｜", compAll.Select(m => PmTileName(model19, m, false)))}]");
+            r.Is("折叠句消失", WaitIdGone("ModulesColCompleteFolded", 5000), "仍在树上");
+            r.Is("钮消失", WaitIdGone("ModulesShowAllBtn", 5000), "仍在树上");
+            if (!PmReenter())
+            {
+                r.Is("回列表重进", false, "回不到列表或详情页未出现");
+                r.Done();
+                PmAbort("PM-20", "详情页未出现");
+                return;
+            }
+            WaitFor(() => FindId("ModulesBoard"), 15000);
+            WaitUntil(() => PmName("ModulesSummary") == L("Modules.Summary", 12, 2, 3, 7), 12000);
+            WaitUntil(() => FindId("ModulesColCompleteFolded") != null, 6000);
+            PmEnsureChildren("ModulesColInProgress", 3, 8000);
+            PmEnsureChildren("ModulesColPending", 7, 10000);
+            r.Is("重进后回到 10 条 + 已完成列 0 条",
+                Children("ModulesColInProgress").Count == 3 && Children("ModulesColPending").Count == 7
+                && (FindId("ModulesColComplete") == null || Children("ModulesColComplete").Count == 0),
+                $"in={Children("ModulesColInProgress").Count} pending={Children("ModulesColPending").Count} complete={(FindId("ModulesColComplete") == null ? "不在" : Children("ModulesColComplete").Count.ToString())}");
+            r.Eq("重进后折叠句", PmName("ModulesColCompleteFolded"), L("Modules.ColFolded", 2));
+            r.Eq("重进后 ShowAllBtn", PmName("ModulesShowAllBtn"), L("Modules.ShowAll", 12));
+            r.Done();
+        }
+    }
+
+    private static void SegPm20()
+    {
+        if (_aborted) return;
+        var r = new Row("PM-20", "看板窄窗折行：逐档收窄到看板宽 <720 逻辑像素（≤800 档必达），此时三列 Left 相等（±1）、Top 递增（上下排，次序进行中→未开始→已完成）；TallWindowForPM 恢复后三列 Left 递增、Top 相等");
+        var found = NarrowWindowForBoard(out var bw, out var note);
+        r.Is("停在使看板宽 < 720 逻辑像素的一档", found, note);
+        var inNarrow = PmRectOfId("ModulesColInProgressTitle");
+        var penNarrow = PmRectOfId("ModulesColPendingTitle");
+        var comNarrow = PmRectOfId("ModulesColCompleteTitle");
+        var narrowOk = inNarrow != null && penNarrow != null && comNarrow != null
+            && Math.Abs(inNarrow.Value.L - penNarrow.Value.L) <= 1 && Math.Abs(penNarrow.Value.L - comNarrow.Value.L) <= 1
+            && inNarrow.Value.T < penNarrow.Value.T && penNarrow.Value.T < comNarrow.Value.T;
+        r.Is("窄态三列 Left 相等（±1）、Top 递增（上下排）", narrowOk,
+            $"in=({inNarrow?.L:F0},{inNarrow?.T:F0}) pending=({penNarrow?.L:F0},{penNarrow?.T:F0}) complete=({comNarrow?.L:F0},{comNarrow?.T:F0}) 看板宽={bw:F0}");
+        TallWindowForPM();
+        Thread.Sleep(1200);
+        TryScrollIntoView(FindId("ModulesBoard"));
+        Thread.Sleep(500);
+        var inWide = PmRectOfId("ModulesColInProgressTitle");
+        var penWide = PmRectOfId("ModulesColPendingTitle");
+        var comWide = PmRectOfId("ModulesColCompleteTitle");
+        var wideOk = inWide != null && penWide != null && comWide != null
+            && inWide.Value.L < penWide.Value.L && penWide.Value.L < comWide.Value.L
+            && Math.Abs(inWide.Value.T - penWide.Value.T) <= 1 && Math.Abs(penWide.Value.T - comWide.Value.T) <= 1;
+        r.Is("恢复后三列 Left 递增、Top 相等（±1）", wideOk,
+            $"in=({inWide?.L:F0},{inWide?.T:F0}) pending=({penWide?.L:F0},{penWide?.T:F0}) complete=({comWide?.L:F0},{comWide?.T:F0})");
+        r.Done();
+    }
+
+    private static void SegPm21To23()
+    {
+        if (_aborted) return;
+        var put21 = PmPutIndex(PmBadEmpty);
+        if (put21.Status != 200) { Check("PM-21", "PUT doc 空 modules", false, $"HTTP {put21.Status} {Err(put21.Root)}"); PmAbort("PM-22", "写入失败"); return; }
+        if (!PmReenter()) { Check("PM-21", "回列表再进", false, "回不到列表或详情页未出现"); PmAbort("PM-22", "详情页未出现"); return; }
+        WaitUntil(() => PmName("ModulesStateText") == L("Modules.Empty"), 12000);
+        {
+            var r = new Row("PM-21", "INDEX 空 modules：ModulesTitle 在、ModulesStateText = Modules.Empty、三种容器 / 汇总 / ShowAllBtn 不在、切换条三钮仍在且 ItemStatus 仍是 board on");
+            r.Eq("ModulesTitle", PmName("ModulesTitle"), L("Modules.Title"));
+            r.Eq("ModulesStateText", PmName("ModulesStateText"), L("Modules.Empty"));
+            r.Is("ModulesGrid / List / Board 不在", FindId("ModulesGrid") == null && FindId("ModulesList") == null && FindId("ModulesBoard") == null,
+                $"grid={FindId("ModulesGrid") != null} list={FindId("ModulesList") != null} board={FindId("ModulesBoard") != null}");
+            r.Is("ModulesSummary / ShowAllBtn 不在", FindId("ModulesSummary") == null && FindId("ModulesShowAllBtn") == null,
+                $"summary={FindId("ModulesSummary") != null} showAll={FindId("ModulesShowAllBtn") != null}");
+            r.Is("切换条三钮仍在", FindId("ModulesViewCardsBtn") != null && FindId("ModulesViewListBtn") != null && FindId("ModulesViewBoardBtn") != null, "有按钮不在树上");
+            r.Eq("三钮 ItemStatus", PmViewStatus(), "off/off/on");
+            r.Done();
+        }
+        var put22 = PmPutIndex(PmBadYaml);
+        if (put22.Status != 200) { Check("PM-22", "PUT doc 坏 YAML", false, $"HTTP {put22.Status} {Err(put22.Root)}"); PmAbort("PM-23", "写入失败"); return; }
+        if (!PmReenter()) { Check("PM-22", "回列表再进", false, "回不到列表或详情页未出现"); PmAbort("PM-23", "详情页未出现"); return; }
+        var badWant = L("Modules.Unreadable", L("Pipeline.BadYaml"));
+        WaitUntil(() => PmName("ModulesStateText") == badWant, 12000);
+        {
+            var r = new Row("PM-22", "INDEX 无法解析：ModulesStateText = Modules.Unreadable(Pipeline.BadYaml)；同页 PipelineNoIndexText 以 Pipeline.BadYaml 结尾");
+            r.Eq("ModulesStateText", PmName("ModulesStateText"), badWant);
+            WaitUntil(() => (PmName("PipelineNoIndexText") ?? "").EndsWith(L("Pipeline.BadYaml"), StringComparison.Ordinal), 8000);
+            var ptext = PmName("PipelineNoIndexText") ?? "";
+            r.Is("PipelineNoIndexText 以 Pipeline.BadYaml 结尾", ptext.EndsWith(L("Pipeline.BadYaml"), StringComparison.Ordinal), $"实际=「{Vis(ptext)}」");
+            r.Done();
+        }
+        var put23 = PmPutIndex(PmNoIndex);
+        if (put23.Status != 200) { Check("PM-23", "PUT doc 无索引", false, $"HTTP {put23.Status} {Err(put23.Root)}"); PmAbort("PM-24", "写入失败"); return; }
+        if (!PmReenter()) { Check("PM-23", "回列表再进", false, "回不到列表或详情页未出现"); PmAbort("PM-24", "详情页未出现"); return; }
+        var noIdxWant = L("Modules.Unreadable", L("Pipeline.NoIndex"));
+        WaitUntil(() => PmName("ModulesStateText") == noIdxWant, 12000);
+        {
+            var r = new Row("PM-23", "INDEX 无 frontmatter：ModulesStateText = Modules.Unreadable(Pipeline.NoIndex)");
+            r.Eq("ModulesStateText", PmName("ModulesStateText"), noIdxWant);
+            r.Done();
+        }
+    }
+
+    private static void SegPm24And25()
+    {
+        if (_aborted) return;
+        var back = PmGoList();
+        var down = PmEngineDown("pm24");
+        var settingsDown = Settings();
+        var overviewDown = Api("GET", "api/overview");
+        {
+            var r = new Row("PM-24", "引擎不可用页级失败：不刷新直接点 smoke-pm 卡 → 页级失败态（DetailStateText=引擎不可用、SubText=直接请求 overview 短句）、ModulesSection 不在、DetailBackLink 仍在；恢复并 PUT doc F-PM6 重进 → board 有内容（6 条，3/1/2）");
+            r.Is("回列表成功", back, "回不到列表");
+            r.Is("四步生效（两次 PUT 200）", down.Ok && down.S1 == 200 && down.S4 == 200, $"ok={down.Ok} s1={down.S1} s4={down.S4}");
+            r.Is("回读 settings.ok=false", !JBool(settingsDown, "ok"), $"ok={JBool(settingsDown, "ok")}");
+            r.Is("回读 /api/overview 503", overviewDown.Status == 503, $"HTTP {overviewDown.Status}");
+            var entered = EnterDetail(CardId(_f1Id));
+            WaitName("DetailStateText", L("PageList.EngineDown"), 10000);
+            r.Is("直接点卡片进详情（页级失败态）", entered, "详情页未出现");
+            r.Eq("DetailStateText", PmName("DetailStateText"), L("PageList.EngineDown"));
+            r.Eq("DetailStateSubText", PmName("DetailStateSubText"), Err(overviewDown.Root));
+            r.Is("ModulesSection 不在树上", FindId("ModulesSection") == null, "仍在树上");
+            r.Is("DetailBackLink 仍在", FindId("DetailBackLink") != null, "不在树上");
+            var restore = Api("PUT", "api/settings", new { engineRoot = (string?)null });
+            r.Is("PUT engineRoot:null 成功", restore.Status == 200, $"HTTP {restore.Status} {Err(restore.Root)}");
+            var put6 = PmPutIndex(PmFpm6());
+            r.Is("PUT doc 还原 F-PM6 成功", put6.Status == 200, $"HTTP {put6.Status} {Err(put6.Root)}");
+            if (!PmReenter())
+            {
+                r.Is("恢复后回列表再进", false, "回不到列表或详情页未出现");
+                r.Done();
+                PmAbort("PM-25", "详情页未出现");
+                return;
+            }
+            WaitFor(() => FindId("ModulesBoard"), 15000);
+            WaitUntil(() => PmName("ModulesSummary") == L("Modules.Summary", 6, 2, 3, 1), 12000);
+            WaitUntil(() => FindId("ModulesColInProgressCount") is { } ci && SafeName(ci) == "3", 8000);
+            PmEnsureChildren("ModulesColInProgress", 3, 8000);
+            PmEnsureChildren("ModulesColPending", 1, 8000);
+            PmEnsureChildren("ModulesColComplete", 2, 8000);
+            r.Is("恢复后回到 board 形态", FindId("ModulesBoard") != null && FindId("ModulesGrid") == null && FindId("ModulesList") == null,
+                $"board={FindId("ModulesBoard") != null} grid={FindId("ModulesGrid") != null} list={FindId("ModulesList") != null}");
+            r.Is("恢复后有内容 6 条（进行中 3 / 未开始 1 / 已完成 2）",
+                Children("ModulesColInProgress").Count == 3 && Children("ModulesColPending").Count == 1 && Children("ModulesColComplete").Count == 2,
+                $"in={Children("ModulesColInProgress").Count} pending={Children("ModulesColPending").Count} complete={Children("ModulesColComplete").Count}");
+            r.Eq("三列计数", $"{PmName("ModulesColInProgressCount")}/{PmName("ModulesColPendingCount")}/{PmName("ModulesColCompleteCount")}", "3/1/2");
+            r.Eq("ModulesSummary", PmName("ModulesSummary"), L("Modules.Summary", 6, 2, 3, 1));
+            r.Done();
+        }
+        var down25 = PmEngineDown("pm25");
+        WaitFor(() => FindId("DetailTitle"), 5000);
+        {
+            var r = new Row("PM-25", "详情页内总览重拉失败（备注保存触发）：看板三列仍在且条目数不变（3/1/2）；页面消息条文字 = PageList.EngineDown（不是 Modules.LoadFailed）；复原后 /pipeline 200");
+            r.Is("四步生效（两次 PUT 200）", down25.Ok && down25.S1 == 200 && down25.S4 == 200, $"ok={down25.Ok} s1={down25.S1} s4={down25.S4}");
+            var opened = ClickId("DetailNoteBtn") && WaitFor(() => FindId("DetailNoteEdit"), 4000) != null;
+            r.Is("备注面板展开", opened, "DetailNoteEdit 未出现");
+            r.Is("备注输入可写", SetText("DetailNoteBox", "smoke-pm"), "SetText 失败");
+            CloseMsgIfOpen();
+            ClickId("DetailNoteSaveBtn");
+            string? msg = null;
+            var sw = Stopwatch.StartNew();
+            while (sw.Elapsed.TotalMilliseconds < 12000)
+            {
+                var t = MsgText();
+                if (t == L("PageList.EngineDown")) { msg = t; break; }
+                if (!string.IsNullOrEmpty(t)) msg = t;
+                Thread.Sleep(80);
+            }
+            r.Eq("页面消息条 = PageList.EngineDown", msg, L("PageList.EngineDown"));
+            WaitUntil(() => FindId("ModulesBoard") != null && PmColCounts() == "3/1/2", 6000);
+            r.Is("看板三列仍在", FindId("ModulesBoard") != null && FindId("ModulesColInProgressCount") != null && FindId("ModulesColPendingCount") != null && FindId("ModulesColCompleteCount") != null,
+                $"board={FindId("ModulesBoard") != null} counts={Vis(PmColCounts())}");
+            r.Eq("三列计数不变", PmColCounts(), "3/1/2");
+            WaitUntil(() => Children("ModulesColInProgress").Count == 3 && Children("ModulesColPending").Count == 1 && Children("ModulesColComplete").Count == 2, 4000);
+            r.Is("条目数不变（3/1/2）", Children("ModulesColInProgress").Count == 3 && Children("ModulesColPending").Count == 1 && Children("ModulesColComplete").Count == 2,
+                $"in={Children("ModulesColInProgress").Count} pending={Children("ModulesColPending").Count} complete={Children("ModulesColComplete").Count}");
+            r.Is("ModulesState 不在", FindId("ModulesState") == null, "仍在树上");
+            var restore = Api("PUT", "api/settings", new { engineRoot = (string?)null });
+            WaitUntil(() => JBool(Settings(), "ok"), 6000);
+            var pBack = Api("GET", $"api/projects/{_f1Id}/pipeline");
+            r.Is("复原后回读 /pipeline = 200", restore.Status == 200 && pBack.Status == 200, $"restore={restore.Status} pipeline={pBack.Status}");
+            r.Done();
+            CloseMsgIfOpen();
+        }
+    }
+
+    private static void SegPm26()
+    {
+        if (_aborted) return;
+        var put = PmPutIndex(PmFpm12());
+        if (put.Status != 200) { Check("PM-26", "PUT doc F-PM12", false, $"HTTP {put.Status} {Err(put.Root)}"); return; }
+        ClickNavTab(_window!, _cf, _resw["Shell.NavSettings"]);
+        WaitFor(() => FindId("SettingsEngineBox"), 10000);
+        var clickedEn = ClickId("SettingsLangEnBtn");
+        var enHead = En("PageSettings.EngineTitle");
+        WaitFor(() => PmName("SettingsEngineHead") == enHead ? FindId("SettingsEngineHead") : null, 12000);
+        if (!clickedEn || PmName("SettingsEngineHead") != enHead)
+        {
+            Check("PM-26", "[en] 切英文", false, $"clicked={clickedEn} head=「{Vis(PmName("SettingsEngineHead"))}」");
+            return;
+        }
+        if (!PmReenter())
+        {
+            Check("PM-26", "[en] 回列表再进 smoke-pm 详情", false, "回不到列表或详情页未出现");
+            return;
+        }
+        WaitFor(() => FindId("ModulesBoard"), 15000);
+        var model = PmModelFromFixture(PmFpm12(), PmApiPipe());
+        var visible = PmVisible(model);
+        WaitUntil(() => PmName("ModulesSummary") == En("Modules.Summary", 12, 2, 3, 7), 15000);
+        var r = new Row("PM-26", "[en] 三种形态与设置页逐字 = en 串表 + en 段标题；纯文案元素 LeakWhy 0 命中");
+        var stageTitles = model.Stages.Select(s => s.Title).ToList();
+        var wantTitles = new[] { "Design D0-D4", "Gate 1", "Backend B1-B7", "Frontend F1-F4", "Gate 2" };
+        r.Is("en 段标题 = Design D0-D4 / Gate 1 / Backend B1-B7 / Frontend F1-F4 / Gate 2", stageTitles.Count == 5 && stageTitles.SequenceEqual(wantTitles), $"[{string.Join("｜", stageTitles)}]");
+        var leakHits = new List<string>();
+        // board
+        r.Eq("ModulesTitle", PmName("ModulesTitle"), En("Modules.Title"));
+        r.Eq("ModulesSummary", PmName("ModulesSummary"), En("Modules.Summary", 12, 2, 3, 7));
+        r.Eq("切换钮名", $"{PmName("ModulesViewCardsBtn")}/{PmName("ModulesViewListBtn")}/{PmName("ModulesViewBoardBtn")}", $"{En("Modules.LayoutCards")}/{En("Modules.LayoutList")}/{En("Modules.LayoutBoard")}");
+        r.Eq("三钮 ItemStatus", PmViewStatus(), "off/off/on");
+        r.Eq("ModulesShowAllBtn", PmName("ModulesShowAllBtn"), En("Modules.ShowAll", 12));
+        r.Eq("列头标题", $"{PmName("ModulesColInProgressTitle")}/{PmName("ModulesColPendingTitle")}/{PmName("ModulesColCompleteTitle")}", $"{En("Modules.StatusInProgress")}/{En("Modules.StatusPending")}/{En("Modules.StatusComplete")}");
+        r.Eq("列头计数", $"{PmName("ModulesColInProgressCount")}/{PmName("ModulesColPendingCount")}/{PmName("ModulesColCompleteCount")}", "3/7/2");
+        r.Eq("已完成列折叠句", PmName("ModulesColCompleteFolded"), En("Modules.ColFolded", 2));
+        r.Is("已完成列空列句不在 / 另两列说明句不在",
+            FindId("ModulesColCompleteEmpty") == null && FindId("ModulesColInProgressEmpty") == null && FindId("ModulesColInProgressFolded") == null
+            && FindId("ModulesColPendingEmpty") == null && FindId("ModulesColPendingFolded") == null,
+            $"compEmpty={FindId("ModulesColCompleteEmpty") != null} inEmpty={FindId("ModulesColInProgressEmpty") != null} penEmpty={FindId("ModulesColPendingEmpty") != null}");
+        PmEnsureChildren("ModulesColInProgress", 3, 8000);
+        PmEnsureChildren("ModulesColPending", 7, 10000);
+        r.Is("看板进行中条目可读名 = en 自算", Children("ModulesColInProgress").Select(SafeName).SequenceEqual(visible.Where(m => m.Status == "in_progress").Select(m => PmTileName(model, m, true))),
+            $"实际=[{string.Join("｜", Children("ModulesColInProgress").Select(SafeName))}] 期望=[{string.Join("｜", visible.Where(m => m.Status == "in_progress").Select(m => PmTileName(model, m, true)))}]");
+        r.Is("看板未开始条目可读名 = en 自算", Children("ModulesColPending").Select(SafeName).SequenceEqual(visible.Where(m => m.Status == "pending").Select(m => PmTileName(model, m, true))),
+            $"实际=[{string.Join("｜", Children("ModulesColPending").Select(SafeName))}] 期望=[{string.Join("｜", visible.Where(m => m.Status == "pending").Select(m => PmTileName(model, m, true)))}]");
+        leakHits.AddRange(PmLeakHits(PmPureCopyIds));
+        // list
+        r.Is("点清单表钮", ClickId("ModulesViewListBtn"), "点不动");
+        WaitFor(() => FindId("ModulesList"), 10000);
+        PmEnsureChildren("ModulesList", 10, 10000);
+        var rows = Children("ModulesList");
+        r.Is("list 恰 10 行可读名 = en 自算", rows.Count == 10 && rows.Select(SafeName).SequenceEqual(visible.Select(m => PmRowName(model, m, true))),
+            $"实际({rows.Count})=[{string.Join("｜", rows.Select(SafeName))}] 期望=[{string.Join("｜", visible.Select(m => PmRowName(model, m, true)))}]");
+        r.Is("第 1 行可展开", Expand(Children("ModulesList").ElementAtOrDefault(0)), "Expand 失败");
+        var detailEl = WaitFor(() => FindId("ModulesDetailText"), 5000);
+        r.Eq("行头明细 = en 自算 detailLine（第 1 行）", detailEl == null ? null : SafeName(detailEl), PmDetailLine(model, visible[0], true));
+        Collapse(Children("ModulesList").ElementAtOrDefault(0));
+        WaitIdGone("ModulesDetailText", 4000);
+        leakHits.AddRange(PmLeakHits(PmPureCopyIds));
+        // cards
+        r.Is("点进度卡片钮", ClickId("ModulesViewCardsBtn"), "点不动");
+        WaitFor(() => FindId("ModulesGrid"), 10000);
+        PmEnsureChildren("ModulesGrid", 10, 8000);
+        var cards = Children("ModulesGrid");
+        r.Is("cards 恰 10 张可读名 = en 自算", cards.Count == 10 && cards.Select(SafeName).SequenceEqual(visible.Select(m => PmCardName(model, m, true))),
+            $"实际({cards.Count})=[{string.Join("｜", cards.Select(SafeName))}] 期望=[{string.Join("｜", visible.Select(m => PmCardName(model, m, true)))}]");
+        for (var i = 0; i < cards.Count && i < visible.Count; i++)
+        {
+            var m = visible[i];
+            r.Is($"第 {i + 1} 张卡有可读名 = TrackName（en）", PmHasNamedDescendant(cards[i], PmTrackName(model, m, true)), $"期望=「{Vis(PmTrackName(model, m, true))}」");
+            var texts = TextsUnder(cards[i]);
+            if (m.Counted > 0)
+                r.Is($"第 {i + 1} 张卡文本含 SegCount（en）", texts.Contains(En("Modules.SegCount", m.Done, m.Counted)), $"期望=「{Vis(En("Modules.SegCount", m.Done, m.Counted))}」 " + ListDesc("卡内文本", texts));
+            var skippedN = PmSkippedN(m);
+            if (skippedN > 0)
+                r.Is($"第 {i + 1} 张卡文本含 SegSkipped（en）", texts.Contains(En("Modules.SegSkipped", skippedN)), $"期望=「{Vis(En("Modules.SegSkipped", skippedN))}」 " + ListDesc("卡内文本", texts));
+        }
+        leakHits.AddRange(PmLeakHits(PmPureCopyIds));
+        // 设置页 en
+        ClickNavTab(_window!, _cf, _resw["Shell.NavSettings"]);
+        WaitFor(() => FindId("SettingsModuleLayoutHead"), 10000);
+        WaitFor(() => PmName("SettingsEngineHead") == enHead ? FindId("SettingsEngineHead") : null, 8000);
+        r.Eq("设置页节标题", PmName("SettingsModuleLayoutHead"), En("Modules.LayoutLabel"));
+        r.Eq("设置页节说明", PmName("SettingsModuleLayoutHint"), En("PageSettings.ModuleLayoutHint"));
+        r.Eq("设置页三卡名", $"{PmName("SettingsModuleLayoutCardsBtn")}/{PmName("SettingsModuleLayoutListBtn")}/{PmName("SettingsModuleLayoutBoardBtn")}",
+            $"{En("PageSettings.ModuleLayoutCardsDefault")}/{En("Modules.LayoutList")}/{En("Modules.LayoutBoard")}");
+        leakHits.AddRange(PmLeakHits("SettingsModuleLayoutHead", "SettingsModuleLayoutHint", "SettingsModuleLayoutCardsBtn", "SettingsModuleLayoutListBtn", "SettingsModuleLayoutBoardBtn"));
+        r.Is("纯文案元素 LeakWhy 0 命中（board / list / cards / 设置页）", leakHits.Count == 0, ListDesc("命中", leakHits));
+        r.Done();
+        // 回切 zh → auto（P6-D 手法）
+        var zhHead = Zh("PageSettings.EngineTitle");
+        ClickId("SettingsLangZhBtn");
+        WaitFor(() => PmName("SettingsEngineHead") == zhHead ? FindId("SettingsEngineHead") : null, 12000);
+        ClickId("SettingsLangAutoBtn");
+        var normalizedZh = P6SysLangPrefersZh();
+        var zhAutoWant = Zh("PageSettings.LangAuto") + Zh("Common.Paren", Zh("PageSettings.LangIsZh"));
+        var enAutoWant = En("PageSettings.LangAuto") + En("Common.Paren", En("PageSettings.LangIsEn"));
+        var candidates = normalizedZh == null ? new[] { zhAutoWant, enAutoWant } : normalizedZh.Value ? new[] { zhAutoWant } : new[] { enAutoWant };
+        WaitUntil(() => PmName("SettingsLangAutoBtn") is { } an && candidates.Contains(an), 12000);
+        _lang = DetectLang();
+    }
+
+    private static void SegPmOptional()
+    {
+        if (_aborted) return;
+        PmNotCovered("PM-27", "加载态（桩代理拖住 /pipeline 响应）", "本轮未做桩代理——按 D-PM-10 记不覆盖（由代码走查覆盖）");
+        PmNotCovered("PM-28", "老服务端（桩代理删 modules / moduleSummary）", "本轮未做桩代理——按 D-PM-10 记不覆盖（由代码走查覆盖）");
+        PmNotCovered("PM-29", "切换失败（桩代理 PUT /api/settings 回 500）", "本轮未做桩代理——按 D-PM-10 记不覆盖（由代码走查覆盖）");
+    }
+
+    // =====================================================================================================================
+    // 第八期 OS 段（engine-gui-project-opensource 00-decisions v1.2 D-OS-28：开源标记 / 添加页开关 / 孵化向导开源步骤 /
+    // 文档树第一节）。接在 PM 之后全量跑在最后；--osonly 反向验证专用（settings.json 预写 onboarded=true +
+    // defaultParentDir=<home>\os-projects + lang=zh-CN，跳过 A–N / P3 / S / P5 / P6 / PM）。
+    // 段首先定窗口（TallWindowForOS：1440×1700 逻辑 × 系统缩放），再把服务端创建位置 PUT 到隔离目录
+    // <tmp>\fixtures\os-projects 并回读（OS-01）；OS-30 还原创建位置。
+    // 夹具（全部在隔离创建位置下）：WF-A os-open、WF-B os-pkg、WF-C os-plain、WF-D os-lic、WF-E os-nolic
+    // 经服务端向导孵化（D/E 随后 DELETE 摘登记并写盘补信号）；WF-G os-ui、WF-H os-plain2 经界面向导孵化。
+    // 隐私：OS-22 是唯一读本机 git 用户名的行——失败详情只写「相等 / 不相等」，不回显输入框文本；断言后先把
+    // 版权人换成占位符再往下走。不覆盖：悬停说明（ToolTipService 不经 UIA 暴露）；添加页「识别中」/「识别失败」
+    // 两态（本机回环请求毫秒级完成，驱动拦不了——同一逻辑由 Vue 走查 OSV-12 / OSV-13 覆盖）。
+    // 期望值：文案取当前语言串表（en 段显式用 En()/Zh()），数据由驱动回读同一端点/登记表文件。
+    // 结果记在 12-impl-winui.md。
+    // =====================================================================================================================
+
+    private static readonly string[] OSRows =
+    {
+        "OS-01", "OS-02", "OS-03", "OS-04", "OS-05", "OS-06", "OS-07", "OS-08", "OS-09", "OS-10",
+        "OS-11", "OS-12", "OS-13", "OS-14", "OS-15", "OS-16", "OS-17", "OS-18", "OS-19", "OS-20",
+        "OS-21", "OS-22", "OS-23", "OS-24", "OS-25", "OS-26", "OS-27", "OS-28", "OS-29", "OS-30",
+    };
+
+    private const string OsHolderPlaceholder = "Example Holder"; // 中性占位符版权人（ER-05）
+    private const string OsUiTagline = "Demo one-line summary";
+    private const string OsApacheSha256 = "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30";
+
+    private static string _osParentDir = "";
+    private static string _osOrigParentDir = "";
+    private static bool _osOrigParentCaptured;
+    private static string _osOpenId = "", _osOpenRoot = "";
+    private static string _osPkgId = "", _osPkgRoot = "";
+    private static string _osPlainId = "", _osPlainRoot = "";
+    private static string _osLicId = "", _osLicRoot = "";
+    private static string _osNolicId = "", _osNolicRoot = "";
+    private static string _osUiId = "", _osUiRoot = "";
+    private static string _osPlain2Id = "", _osPlain2Root = "";
+
+    private static string OsNormPath(string p) =>
+        string.IsNullOrEmpty(p) ? "" : Path.GetFullPath(p).TrimEnd('\\', '/').ToLowerInvariant();
+
+    private static void OsAbort(string firstId, string why)
+    {
+        var from = Array.IndexOf(OSRows, firstId);
+        if (from < 0) { _aborted = true; return; }
+        foreach (var id in OSRows.Skip(from))
+            if (_rowsDone.Add(id)) { _newFail++; Fail($"[{id}] 未执行——{why}"); }
+        _aborted = true;
+    }
+
+    private static void TallWindowForOS()
+    {
+        try
+        {
+            if (_mainHwnd == IntPtr.Zero) return;
+            var s = DpiAware.SystemScale;
+            var w = (int)Math.Round(1440 * s);
+            var h = (int)Math.Round(1700 * s);
+            SetWindowPos(_mainHwnd, IntPtr.Zero, 0, 0, w, h, 0x0002 | 0x0004 | 0x0010); // SWP_NOMOVE | NOZORDER | NOACTIVATE
+            Thread.Sleep(600);
+            GetWindowRect(_mainHwnd, out var got);
+            var aw = got.Right - got.Left;
+            var ah = got.Bottom - got.Top;
+            Info($"OS 段：窗口尺寸请求 {w}×{h} 物理（1440×1700 逻辑 ×{s:0.##}），实际 {aw}×{ah} 物理（≈{aw / s:0}×{ah / s:0} 逻辑）");
+        }
+        catch (Exception e) { Info($"OS 段：窗口尺寸设置失败（{e.Message}）"); }
+    }
+
+    private static void RunOSSegments(Dictionary<string, List<string>> resw, AutomationElement window, ConditionFactory cf, UIA3Automation automation)
+    {
+        _resw = resw;
+        if (_window == null) _window = window;
+        _cf = cf;
+        try { _mainHwnd = _window!.Properties.NativeWindowHandle.Value; } catch { /* 读不到就靠现值 */ }
+        _engineRootDir = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(_exePath!)!, "engine-root"));
+        _fixturesDir = Path.Combine(_tmp!, "fixtures");
+        Directory.CreateDirectory(_fixturesDir);
+        _osParentDir = Path.GetFullPath(Path.Combine(_fixturesDir, "os-projects"));
+        Directory.CreateDirectory(_osParentDir);
+        _workDir = Path.GetFullPath(Path.GetDirectoryName(Path.GetFullPath(_home!))!);
+        var sw = Stopwatch.StartNew();
+        var ok0 = _newOk;
+        var fail0 = _newFail;
+        Info("OS 段开始（项目开源标记与开源架子，engine-gui-project-opensource D-OS-28）…");
+        if (_aborted)
+        {
+            foreach (var id in OSRows)
+                if (_rowsDone.Add(id)) { _newFail++; Fail($"[{id}] 未执行——前面的段中断，环境不可信"); }
+            return;
+        }
+        TallWindowForOS();
+        Guard("OS-01 守卫与创建位置", SegOs01);
+        Guard("OS-02 夹具回读", SegOs02);
+        Guard("OS-03 / OS-04 列表卡芯片", SegOs03And04);
+        Guard("OS-05 / OS-06 详情页头与标注面板", SegOs05And06);
+        Guard("OS-07 / OS-08 手动标不开源与列表刷新", SegOs07And08);
+        Guard("OS-09 / OS-10 / OS-11 / OS-12 手动开 / 清除标注 / 取消 / 保存失败", SegOs09To12);
+        Guard("OS-13…OS-19 添加页开关与预勾", SegOs13To19);
+        Guard("OS-20…OS-24 向导开源开关与许可证步", SegOs20To24);
+        Guard("OS-25 / OS-26 界面向导创建开源 / 非开源", SegOs25And26);
+        Guard("OS-27 文档树", SegOs27);
+        Guard("OS-28 en 切换", SegOs28);
+        Guard("OS-29 不可读行", SegOs29);
+        Guard("OS-30 收尾", SegOs30);
+        Info("OS 段不覆盖：悬停说明（ToolTipService 不经 UIA 暴露）；添加页「识别中」/「识别失败」两态（本机回环请求毫秒级完成，驱动拦不了——由 Vue 走查 OSV-12 / OSV-13 覆盖）");
+        Info($"OS 段结束：{OSRows.Length} 行，过 {_newOk - ok0}，败 {_newFail - fail0}，用时 {sw.Elapsed.TotalSeconds:F0}s");
+    }
+
+    private static void SegOs01()
+    {
+        var r = new Row("OS-01", "守卫：实例归属（effectiveRoot = 发布闭包引擎根）、创建位置已指向隔离目录、界面语言回读为中文");
+        var why = GuardInstanceWhy();
+        r.Is("effectiveRoot = 发布闭包引擎根", why.Length == 0, why);
+        var s0 = Settings();
+        r.Is("settings.ok = true", JBool(s0, "ok"), $"ok={JBool(s0, "ok")}，error={Vis(JStr(s0, "error"))}");
+        _osOrigParentDir = JStr(s0, "defaultParentDir");
+        _osOrigParentCaptured = true;
+        var put = Api("PUT", "api/settings", new { defaultParentDir = _osParentDir });
+        var got = JStr(Settings(), "defaultParentDirEffective");
+        var parentOk = got.Length > 0 && OsNormPath(got) == OsNormPath(_osParentDir);
+        r.Is("PUT defaultParentDir=隔离目录 200", put.Status == 200, $"HTTP {put.Status} {Err(put.Root)}");
+        r.Is("defaultParentDirEffective = 隔离目录", parentOk, $"实际=「{got}」期望=「{_osParentDir}」");
+        _lang = DetectLang();
+        r.Is("界面语言回读为中文", _lang == 0, $"DetectLang={_lang}");
+        r.Done();
+        Info($"OS 段：创建位置 = {_osParentDir}；原 defaultParentDir = 「{(_osOrigParentDir.Length > 0 ? _osOrigParentDir : "<未设>")}」");
+        if (why.Length > 0 || !parentOk || _lang != 0)
+        {
+            OsAbort("OS-02", "实例归属 / 创建位置 / 界面语言守卫未过——按设计中止本段");
+        }
+    }
+
+    private static void SegOs02()
+    {
+        if (_aborted) return;
+        var r = new Row("OS-02", "夹具回读：经服务端孵化 WF-A~E 五个——os-open 落盘四文件且总览行 openSource 形状正确；os-pkg 来源 package-json；os-plain 无信号；os-lic / os-nolic 已摘登记且目录还在，os-lic 根目录有 LICENSE");
+
+        static (bool Ok, string Id, string Root, string Error) Wizard(string name, bool osEnabled)
+        {
+            var body = new Dictionary<string, object?>
+            {
+                ["name"] = name,
+                ["parentDir"] = _osParentDir,
+                ["note"] = name,
+                ["stacks"] = Array.Empty<string>(),
+            };
+            if (osEnabled)
+            {
+                body["openSource"] = true;
+                body["license"] = "MIT";
+                body["copyrightHolder"] = OsHolderPlaceholder;
+                body["tagline"] = "";
+            }
+            var wiz = Api("POST", "api/projects/wizard", body);
+            var proj = JGet(wiz.Root, "project");
+            var id = JStr(proj, "id");
+            var root = JStr(proj, "root");
+            return (wiz.Status == 200 && id.Length > 0 && root.Length > 0, id, root, Err(wiz.Root));
+        }
+
+        var a = Wizard("os-open", true);
+        var b = Wizard("os-pkg", false);
+        var c = Wizard("os-plain", false);
+        var d = Wizard("os-lic", false);
+        var e = Wizard("os-nolic", false);
+        if (a.Ok) { _osOpenId = a.Id; _osOpenRoot = a.Root; Roots[a.Id] = a.Root; }
+        if (b.Ok) { _osPkgId = b.Id; _osPkgRoot = b.Root; Roots[b.Id] = b.Root; }
+        if (c.Ok) { _osPlainId = c.Id; _osPlainRoot = c.Root; Roots[c.Id] = c.Root; }
+        if (d.Ok) { _osLicRoot = d.Root; Roots[d.Id] = d.Root; }
+        if (e.Ok) { _osNolicRoot = e.Root; Roots[e.Id] = e.Root; }
+        r.Is("WF-A os-open 孵化", a.Ok, $"error=「{Vis(a.Error)}」");
+        r.Is("WF-B os-pkg 孵化", b.Ok, $"error=「{Vis(b.Error)}」");
+        r.Is("WF-C os-plain 孵化", c.Ok, $"error=「{Vis(c.Error)}」");
+        r.Is("WF-D os-lic 孵化", d.Ok, $"error=「{Vis(d.Error)}」");
+        r.Is("WF-E os-nolic 孵化", e.Ok, $"error=「{Vis(e.Error)}」");
+        if (!a.Ok || !b.Ok || !c.Ok || !d.Ok || !e.Ok)
+        {
+            r.Done();
+            OsAbort("OS-03", "夹具孵化失败");
+            return;
+        }
+
+        // 写盘补信号（WF-B / WF-D）
+        try { File.WriteAllText(Path.Combine(_osPkgRoot, "package.json"), "{\"license\": \"Apache-2.0\"}"); } catch (Exception ex) { Info($"OS 夹具：写 os-pkg/package.json 失败：{ex.Message}"); }
+        try { File.WriteAllText(Path.Combine(_osLicRoot, "LICENSE"), "placeholder license text\n"); } catch (Exception ex) { Info($"OS 夹具：写 os-lic/LICENSE 失败：{ex.Message}"); }
+        var delD = Api("DELETE", $"api/projects/{d.Id}");
+        var delE = Api("DELETE", $"api/projects/{e.Id}");
+        r.Is("os-lic 摘掉登记 DELETE 200", delD.Status == 200 && JBool(delD.Root, "removed"), $"HTTP {delD.Status} removed={JBool(delD.Root, "removed")}");
+        r.Is("os-nolic 摘掉登记 DELETE 200", delE.Status == 200 && JBool(delE.Root, "removed"), $"HTTP {delE.Status} removed={JBool(delE.Root, "removed")}");
+
+        var four = new[] { "LICENSE", "CONTRIBUTING.md", "README.md", "RELEASING.md" };
+        var missingFiles = four.Where(f => !File.Exists(Path.Combine(_osOpenRoot, f))).ToList();
+        r.Is("os-open 落盘四文件", missingFiles.Count == 0, ListDesc("缺", missingFiles));
+        var openRow = OverviewRowByRoot(_osOpenRoot);
+        var openOs = JGet(openRow, "openSource");
+        r.Is("os-open 总览行 openSource 形状正确（isOpen=true / license-file / LICENSE）",
+            openOs.ValueKind == JsonValueKind.Object && JBool(openOs, "isOpen") && JStr(openOs, "source") == "license-file" && JStr(openOs, "detail") == "LICENSE",
+            $"openSource={openOs.ValueKind} isOpen={JBool(openOs, "isOpen")} source=「{JStr(openOs, "source")}」 detail=「{JStr(openOs, "detail")}」");
+        var pkgRow = OverviewRowByRoot(_osPkgRoot);
+        var pkgOs = JGet(pkgRow, "openSource");
+        r.Is("os-pkg 总览行来源 package-json（isOpen=true / detail=Apache-2.0）",
+            pkgOs.ValueKind == JsonValueKind.Object && JBool(pkgOs, "isOpen") && JStr(pkgOs, "source") == "package-json" && JStr(pkgOs, "detail") == "Apache-2.0",
+            $"openSource={pkgOs.ValueKind} isOpen={JBool(pkgOs, "isOpen")} source=「{JStr(pkgOs, "source")}」 detail=「{JStr(pkgOs, "detail")}」");
+        var plainRow = OverviewRowByRoot(_osPlainRoot);
+        var plainOs = JGet(plainRow, "openSource");
+        r.Is("os-plain 总览行无信号（isOpen=false / source=null / detail=null）",
+            plainOs.ValueKind == JsonValueKind.Object && !JBool(plainOs, "isOpen") && JGet(plainOs, "source").ValueKind == JsonValueKind.Null && JGet(plainOs, "detail").ValueKind == JsonValueKind.Null,
+            $"openSource={plainOs.ValueKind} isOpen={JBool(plainOs, "isOpen")} source={JGet(plainOs, "source").ValueKind} detail={JGet(plainOs, "detail").ValueKind}");
+        var stillReg = JArr(Api("GET", "api/projects").Root, "projects")
+            .Where(p => OsNormPath(JStr(p, "root")) == OsNormPath(_osLicRoot) || OsNormPath(JStr(p, "root")) == OsNormPath(_osNolicRoot))
+            .Select(p => JStr(p, "root")).ToList();
+        r.Is("os-lic / os-nolic 已摘掉登记（登记表里没有）", stillReg.Count == 0, ListDesc("仍在", stillReg));
+        r.Is("os-lic / os-nolic 目录还在", Directory.Exists(_osLicRoot) && Directory.Exists(_osNolicRoot), $"os-lic={Directory.Exists(_osLicRoot)} os-nolic={Directory.Exists(_osNolicRoot)}");
+        r.Is("os-lic 根目录有 LICENSE", File.Exists(Path.Combine(_osLicRoot, "LICENSE")), "LICENSE 不在");
+        r.Done();
+        Info($"OS 夹具：os-open={_osOpenId}、os-pkg={_osPkgId}、os-plain={_osPlainId}；os-lic / os-nolic 已摘登记");
+        if (openRow.ValueKind != JsonValueKind.Object || pkgRow.ValueKind != JsonValueKind.Object || plainRow.ValueKind != JsonValueKind.Object)
+            OsAbort("OS-03", "夹具回读不成立");
+    }
+
+    private static JsonElement OsRegistryEntryByRoot(string root)
+    {
+        var want = OsNormPath(root);
+        if (want.Length == 0) return default;
+        foreach (var p in JArr(Api("GET", "api/projects").Root, "projects"))
+            if (JStr(p, "root").Length > 0 && OsNormPath(JStr(p, "root")) == want) return p.Clone();
+        return default;
+    }
+
+    private static bool OsGoList(string? expectId = null, int ms = 15000)
+    {
+        if (FindId("DetailBackLink") != null) BackToList();
+        if (FindId("ListSummary") == null)
+        {
+            ClickNavTab(_window!, _cf, _resw["Shell.NavProjects"]);
+            if (WaitFor(() => FindId("ListSummary"), ms) == null) return false;
+        }
+        var want = expectId ?? (_osOpenId.Length > 0 ? _osOpenId : "");
+        if (want.Length == 0) return true;
+        if (WaitFor(() => FindId(CardId(want)), 1200) != null) return true;
+        var refresh = FindId("ListRefreshBtn");
+        if (refresh != null && IsEnabled(refresh) != false) ClickIdU("ListRefreshBtn");
+        return WaitFor(() => FindId(CardId(want)), ms) != null;
+    }
+
+    private static bool OsGoAddPage()
+    {
+        if (FindId("AddTitle") != null) return true;
+        if (FindId("AddProjectSplit") == null)
+        {
+            ClickNavTab(_window!, _cf, _resw["Shell.NavProjects"]);
+            if (WaitFor(() => FindId("AddProjectSplit"), 12000) == null) return false;
+        }
+        if (!ClickIdU("AddProjectSplit")) return false;
+        return WaitFor(() => FindId("AddTitle"), 10000) != null;
+    }
+
+    private static bool OsEnsureManualMode()
+    {
+        if (FindId("AddRootBox") != null) return true;
+        if (!ClickIdU("AddModeManualBtn")) return false;
+        return WaitFor(() => FindId("AddRootBox"), 6000) != null;
+    }
+
+    private static bool OsEnsureWizardMode()
+    {
+        if (FindId("AddWizNameBox") != null) return true;
+        if (!ClickIdU("AddModeWizardBtn")) return false;
+        return WaitFor(() => FindId("AddWizNameBox"), 6000) != null;
+    }
+
+    private static bool OsWaitListAfterSubmit(string id, int ms = 12000)
+    {
+        var onList = WaitFor(() => FindId("ListSummary"), ms) != null && WaitIdGone("AddTitle", 8000);
+        if (!onList) return false;
+        if (id.Length == 0) return true;
+        if (WaitFor(() => FindId(CardId(id)), 3000) != null) return true;
+        var refresh = FindId("ListRefreshBtn");
+        if (refresh != null && IsEnabled(refresh) != false) ClickIdU("ListRefreshBtn");
+        return WaitFor(() => FindId(CardId(id)), 8000) != null;
+    }
+
+    private static bool OsWizardParentSafe(string where)
+    {
+        var box = FindId("AddWizParentBox");
+        if (box != null)
+        {
+            var v = ValueOf("AddWizParentBox") ?? "";
+            if (v.StartsWith(_osParentDir, StringComparison.OrdinalIgnoreCase)) return true;
+            Fail($"[守卫] {where}：创建位置=「{Vis(v)}」不以隔离根「{_osParentDir}」开头——中止，绝不继续点");
+            return false;
+        }
+        var eff = JStr(Settings(), "defaultParentDirEffective");
+        var ok = eff.Length > 0 && OsNormPath(eff) == OsNormPath(_osParentDir);
+        if (!ok) Fail($"[守卫] {where}：输入框不在树上且服务端 defaultParentDirEffective=「{eff}」≠ 隔离目录「{_osParentDir}」——中止，绝不继续点");
+        return ok;
+    }
+
+    private static bool OsWaitParentPrefilled() =>
+        WaitUntil(() => (ValueOf("AddWizParentBox") ?? "").StartsWith(_osParentDir, StringComparison.OrdinalIgnoreCase), 8000);
+
+    private static void SegOs03And04()
+    {
+        if (_aborted) return;
+        var navigated = OsGoList();
+        {
+            var r = new Row("OS-03", "列表卡：os-open 卡芯片行含 PageList.OsChip；os-plain 卡不含");
+            var bothCards = navigated && WaitFor(() => FindId(CardId(_osPlainId)), 10000) != null;
+            r.Is("回到列表且两张卡在树上", bothCards, $"ListSummary={FindId("ListSummary") != null} open={FindId(CardId(_osOpenId)) != null} plain={FindId(CardId(_osPlainId)) != null}");
+            var openTexts = TextsUnder(CardId(_osOpenId));
+            var plainTexts = TextsUnder(CardId(_osPlainId));
+            r.Is("os-open 卡含开源芯片", openTexts.Contains(L("PageList.OsChip")), ListDesc("os-open 卡内文本", openTexts));
+            r.Is("os-plain 卡不含开源芯片", !plainTexts.Contains(L("PageList.OsChip")), ListDesc("os-plain 卡内文本", plainTexts));
+            r.Done();
+        }
+        {
+            var r = new Row("OS-04", "列表卡：os-pkg 卡含 PageList.OsChip");
+            var cardOk = FindId(CardId(_osPkgId)) != null || WaitFor(() => FindId(CardId(_osPkgId)), 6000) != null;
+            var pkgTexts = TextsUnder(CardId(_osPkgId));
+            r.Is("os-pkg 卡在树上", cardOk, "卡片不在树上");
+            r.Is("os-pkg 卡含开源芯片", pkgTexts.Contains(L("PageList.OsChip")), ListDesc("os-pkg 卡内文本", pkgTexts));
+            r.Done();
+        }
+    }
+
+    private static void SegOs05And06()
+    {
+        if (_aborted) return;
+        var ok = OsGoList() && EnterDetail(CardId(_osOpenId));
+        if (!ok)
+        {
+            Check("OS-05", "进入 os-open 详情", false, "列表或详情页未出现");
+            OsAbort("OS-06", "os-open 详情页未出现");
+            return;
+        }
+        WaitUntil(() => ChildTexts("DetailChips").Count > 0, 8000);
+        WaitUntil(() => ChildTexts("DetailChips").Contains(L("PageList.OsChip")), 8000);
+        {
+            var r = new Row("OS-05", "进 os-open 详情：DetailChips 含 PageList.OsChip；DetailOsBtn 在树上且文字 = PageDetail.OsBtn；DetailOsEdit 不在树上");
+            var chips = ChildTexts("DetailChips");
+            r.Is("DetailChips 含开源芯片", chips.Contains(L("PageList.OsChip")), ListDesc("实际", chips));
+            var btn = FindId("DetailOsBtn");
+            r.Is("DetailOsBtn 在树上", btn != null, "不在树上");
+            r.Eq("DetailOsBtn 文字", btn == null ? null : SafeName(btn), L("PageDetail.OsBtn"));
+            r.Is("DetailOsEdit 不在树上", FindId("DetailOsEdit") == null, "仍在树上");
+            r.Done();
+        }
+        {
+            var r = new Row("OS-06", "点 DetailOsBtn：DetailOsEdit 展开；三枚单选在档（可读名 = OsOptAuto / OsOptOpen / OsOptClosed）；选中「自动识别」；DetailOsStateText = OsStateAutoOpen 代 LICENSE");
+            var clicked = ClickId("DetailOsBtn");
+            var opened = clicked && WaitFor(() => FindId("DetailOsEdit"), 5000) != null;
+            r.Is("点按钮后面板展开", opened, $"clicked={clicked} edit={(FindId("DetailOsEdit") == null ? "不在" : "在")}");
+            var auto = FindId("DetailOsAutoRadio");
+            var open = FindId("DetailOsOpenRadio");
+            var closed = FindId("DetailOsClosedRadio");
+            r.Is("三枚单选在档", auto != null && open != null && closed != null, $"auto={auto != null} open={open != null} closed={closed != null}");
+            r.Eq("DetailOsAutoRadio 可读名", auto == null ? null : SafeName(auto), L("PageDetail.OsOptAuto"));
+            r.Eq("DetailOsOpenRadio 可读名", open == null ? null : SafeName(open), L("PageDetail.OsOptOpen"));
+            r.Eq("DetailOsClosedRadio 可读名", closed == null ? null : SafeName(closed), L("PageDetail.OsOptClosed"));
+            r.Is("选中自动识别", IsSelected(auto) == true && IsSelected(open) != true && IsSelected(closed) != true,
+                $"auto={IsSelected(auto)} open={IsSelected(open)} closed={IsSelected(closed)}");
+            var detail = JStr(JGet(OverviewRow(_osOpenId), "openSource"), "detail");
+            r.Eq("DetailOsStateText", Name("DetailOsStateText"), L("PageDetail.OsStateAutoOpen", detail));
+            r.Done();
+        }
+    }
+
+    private static void SegOs07And08()
+    {
+        if (_aborted) return;
+        {
+            var r = new Row("OS-07", "选「不开源」点 DetailOsSaveBtn：面板消失、消息条 = PageDetail.OsSaved、DetailChips 不含开源芯片、钮文字 = PageDetail.OsBtnManual；回读 isOpen=false 来源 manual");
+            var sel = Select(FindId("DetailOsClosedRadio"));
+            r.Is("选中「不开源」", sel && WaitUntil(() => IsSelected(FindId("DetailOsClosedRadio")) == true, 3000), "单选选不上");
+            var msg = CaptureMsg(() => ClickId("DetailOsSaveBtn"), 6000);
+            r.Is("DetailOsEdit 消失", WaitIdGone("DetailOsEdit", 5000), "仍在树上");
+            r.Eq("消息条", msg, L("PageDetail.OsSaved"));
+            var chipsGone = WaitUntil(() => !ChildTexts("DetailChips").Contains(L("PageList.OsChip")), 8000);
+            var chips = ChildTexts("DetailChips");
+            r.Is("DetailChips 不含开源芯片", chipsGone && !chips.Contains(L("PageList.OsChip")), ListDesc("实际", chips));
+            WaitName("DetailOsBtn", L("PageDetail.OsBtnManual"), 8000);
+            r.Eq("DetailOsBtn 文字", Name("DetailOsBtn"), L("PageDetail.OsBtnManual"));
+            WaitUntil(() => { var o = JGet(OverviewRow(_osOpenId), "openSource"); return o.ValueKind == JsonValueKind.Object && !JBool(o, "isOpen") && JStr(o, "source") == "manual"; }, 8000);
+            var got = JGet(OverviewRow(_osOpenId), "openSource");
+            r.Is("回读 isOpen=false / source=manual", got.ValueKind == JsonValueKind.Object && !JBool(got, "isOpen") && JStr(got, "source") == "manual",
+                $"isOpen={JBool(got, "isOpen")} source=「{JStr(got, "source")}」");
+            r.Done();
+        }
+        {
+            var r = new Row("OS-08", "返回列表并刷新：os-open 卡芯片行不再含 PageList.OsChip");
+            var back = OsGoList();
+            if (back && FindId("ListRefreshBtn") != null && IsEnabled(FindId("ListRefreshBtn")) != false) ClickIdU("ListRefreshBtn");
+            WaitFor(() => FindId(CardId(_osOpenId)), 8000);
+            var gone = WaitUntil(() => !TextsUnder(CardId(_osOpenId)).Contains(L("PageList.OsChip")), 8000);
+            var texts = TextsUnder(CardId(_osOpenId));
+            r.Is("回列表且卡片在树上", back && FindId(CardId(_osOpenId)) != null, $"ListSummary={FindId("ListSummary") != null} card={FindId(CardId(_osOpenId)) != null}");
+            r.Is("卡片不再含开源芯片", gone && !texts.Contains(L("PageList.OsChip")), ListDesc("卡内文本", texts));
+            var state = JGet(OverviewRow(_osOpenId), "openSource");
+            r.Is("回读维持手动不开源（芯片消失不是本来就没有）", state.ValueKind == JsonValueKind.Object && !JBool(state, "isOpen") && JStr(state, "source") == "manual",
+                $"isOpen={JBool(state, "isOpen")} source=「{JStr(state, "source")}」");
+            r.Done();
+        }
+    }
+
+    private static void SegOs09To12()
+    {
+        if (_aborted) return;
+        if (!OsGoList() || !EnterDetail(CardId(_osOpenId)))
+        {
+            Check("OS-09", "进入 os-open 详情", false, "详情页未出现");
+            OsAbort("OS-10", "详情页未出现");
+            return;
+        }
+        WaitUntil(() => Name("DetailOsBtn") == L("PageDetail.OsBtnManual"), 8000);
+        {
+            var r = new Row("OS-09", "详情改选「开源」保存：DetailChips 重新含开源芯片；回读来源 manual、isOpen=true");
+            r.Is("点 DetailOsBtn 展开", ClickId("DetailOsBtn") && WaitFor(() => FindId("DetailOsEdit"), 5000) != null, "面板未展开");
+            r.Is("选「开源」", Select(FindId("DetailOsOpenRadio")) && WaitUntil(() => IsSelected(FindId("DetailOsOpenRadio")) == true, 3000), "选不上");
+            var msg = CaptureMsg(() => ClickId("DetailOsSaveBtn"), 6000);
+            r.Is("面板消失", WaitIdGone("DetailOsEdit", 5000), "仍在树上");
+            r.Eq("消息条", msg, L("PageDetail.OsSaved"));
+            var chipBack = WaitUntil(() => ChildTexts("DetailChips").Contains(L("PageList.OsChip")), 10000);
+            r.Is("DetailChips 重新含开源芯片", chipBack && ChildTexts("DetailChips").Contains(L("PageList.OsChip")), ListDesc("实际", ChildTexts("DetailChips")));
+            WaitUntil(() => { var o = JGet(OverviewRow(_osOpenId), "openSource"); return JBool(o, "isOpen") && JStr(o, "source") == "manual"; }, 8000);
+            var got = JGet(OverviewRow(_osOpenId), "openSource");
+            r.Is("回读 source=manual / isOpen=true", JBool(got, "isOpen") && JStr(got, "source") == "manual", $"isOpen={JBool(got, "isOpen")} source=「{JStr(got, "source")}」");
+            r.Done();
+            if (!chipBack) { OsAbort("OS-10", "OS-09 后详情页未回到可用状态"); return; }
+        }
+        {
+            var r = new Row("OS-10", "改选「自动识别」保存：回读来源 license-file；隔离家目录的登记表文件里该条目没有 openSource 键");
+            r.Is("点 DetailOsBtn 展开", ClickId("DetailOsBtn") && WaitFor(() => FindId("DetailOsEdit"), 5000) != null, "面板未展开");
+            r.Is("面板按当前手动值预选「开源」", IsSelected(FindId("DetailOsOpenRadio")) == true, $"open={IsSelected(FindId("DetailOsOpenRadio"))}");
+            r.Is("选「自动识别」", Select(FindId("DetailOsAutoRadio")) && WaitUntil(() => IsSelected(FindId("DetailOsAutoRadio")) == true, 3000), "选不上");
+            var msg = CaptureMsg(() => ClickId("DetailOsSaveBtn"), 6000);
+            r.Is("面板消失", WaitIdGone("DetailOsEdit", 5000), "仍在树上");
+            r.Eq("消息条", msg, L("PageDetail.OsSaved"));
+            WaitUntil(() => JStr(JGet(OverviewRow(_osOpenId), "openSource"), "source") == "license-file", 8000);
+            var os = JGet(OverviewRow(_osOpenId), "openSource");
+            r.Is("回读来源 license-file", JBool(os, "isOpen") && JStr(os, "source") == "license-file", $"isOpen={JBool(os, "isOpen")} source=「{JStr(os, "source")}」");
+            var regPath = Path.Combine(_home!, ".ai-project-engine", "projects.json");
+            var fileOk = false;
+            var hasKey = true;
+            try
+            {
+                using var regDoc = JsonDocument.Parse(File.ReadAllText(regPath));
+                foreach (var p in JArr(regDoc.RootElement, "projects"))
+                {
+                    if (JStr(p, "id") == _osOpenId)
+                    {
+                        fileOk = true;
+                        hasKey = JGet(p, "openSource").ValueKind != JsonValueKind.Undefined;
+                    }
+                }
+            }
+            catch (Exception ex) { Info($"OS-10 读取登记表文件失败：{ex.Message}"); }
+            r.Is("登记表文件条目无 openSource 键", fileOk && !hasKey, $"fileOk={fileOk} hasKey={hasKey}");
+            r.Done();
+        }
+        {
+            var r = new Row("OS-11", "取消不保存：改单选后点 DetailOsCancelBtn → 面板消失、回读不变");
+            r.Is("点 DetailOsBtn 展开", ClickId("DetailOsBtn") && WaitFor(() => FindId("DetailOsEdit"), 5000) != null, "面板未展开");
+            r.Is("改选「不开源」", Select(FindId("DetailOsClosedRadio")) && WaitUntil(() => IsSelected(FindId("DetailOsClosedRadio")) == true, 3000), "选不上");
+            r.Is("取消钮可点", ClickId("DetailOsCancelBtn"), "点不动");
+            r.Is("面板消失", WaitIdGone("DetailOsEdit", 5000), "仍在树上");
+            var os = JGet(OverviewRow(_osOpenId), "openSource");
+            r.Is("回读不变（isOpen=true / source=license-file）", JBool(os, "isOpen") && JStr(os, "source") == "license-file", $"isOpen={JBool(os, "isOpen")} source=「{JStr(os, "source")}」");
+            r.Eq("按钮文字仍为非手动", Name("DetailOsBtn"), L("PageDetail.OsBtn"));
+            r.Done();
+        }
+        {
+            var r = new Row("OS-12", "保存失败：面板展开期间经服务端 DELETE 掉该项目，再点保存 → 消息条 = PageDetail.OsFailed 代服务端短句、面板保持展开；随后经 POST /api/projects 重新登记（不带 openSource）");
+            r.Is("点 DetailOsBtn 展开", ClickId("DetailOsBtn") && WaitFor(() => FindId("DetailOsEdit"), 5000) != null, "面板未展开");
+            r.Is("选「不开源」", Select(FindId("DetailOsClosedRadio")) && WaitUntil(() => IsSelected(FindId("DetailOsClosedRadio")) == true, 3000), "选不上");
+            var del = Api("DELETE", $"api/projects/{_osOpenId}");
+            r.Is("服务端 DELETE 200", del.Status == 200, $"HTTP {del.Status} {Err(del.Root)}");
+            var probe = Api("PATCH", $"api/projects/{_osOpenId}", new { openSource = false });
+            var serverErr = Err(probe.Root);
+            var msg = MsgAfter(() => ClickId("DetailOsSaveBtn"), 8000);
+            r.Eq("消息条 = PageDetail.OsFailed 代服务端短句", msg, L("PageDetail.OsFailed", serverErr));
+            r.Is("面板保持展开", FindId("DetailOsEdit") != null, "面板消失");
+            var reReg = Api("POST", "api/projects", new { root = _osOpenRoot, note = "os-open" });
+            var reProj = JGet(reReg.Root, "project");
+            var reId = JStr(reProj, "id");
+            if (reId.Length > 0) _osOpenId = reId;
+            var os = JGet(OverviewRowByRoot(_osOpenRoot), "openSource");
+            r.Is("重新登记 200", reReg.Status == 200 && reId.Length > 0, $"HTTP {reReg.Status} {Err(reReg.Root)}");
+            r.Is("重新登记后回读开源（license-file）", JBool(os, "isOpen") && JStr(os, "source") == "license-file", $"isOpen={JBool(os, "isOpen")} source=「{JStr(os, "source")}」");
+            r.Done();
+        }
+    }
+
+    private static void SegOs13To19()
+    {
+        if (_aborted) return;
+        {
+            var opened = OsGoAddPage() && OsEnsureManualMode();
+            var r = new Row("OS-13", "添加页手动表单：AddOsCheck 在档未勾；AddOsHint 不在树上");
+            r.Is("进添加页手动表单", opened, "AddTitle / AddRootBox 未出现");
+            var cb = FindId("AddOsCheck");
+            r.Is("AddOsCheck 在档", cb != null, "不在树上");
+            r.Is("AddOsCheck 未勾", ToggleState(cb) == "Off", $"ToggleState={ToggleState(cb) ?? "<读不到>"}");
+            r.Is("AddOsHint 不在树上", FindId("AddOsHint") == null, "仍在树上");
+            r.Done();
+            if (!opened || cb == null) { OsAbort("OS-14", "手动表单未就绪"); return; }
+        }
+        {
+            var r = new Row("OS-14", "AddRootBox 填 os-lic 路径 → AddOsCheck 勾选，AddOsHint = PageAdd.OsHintFile 代 LICENSE");
+            var setOk = SetText("AddRootBox", _osLicRoot);
+            var want = L("PageAdd.OsHintFile", "LICENSE");
+            var ok = WaitUntil(() => ToggleState(FindId("AddOsCheck")) == "On" && Name("AddOsHint") == want, 8000);
+            r.Is("输入框可写", setOk, "SetText 失败");
+            r.Is("AddOsCheck 勾选", ToggleState(FindId("AddOsCheck")) == "On", $"ToggleState={ToggleState(FindId("AddOsCheck"))}");
+            r.Eq("AddOsHint", Name("AddOsHint"), want);
+            r.Done();
+            if (!ok) { OsAbort("OS-15", "os-lic 识别预勾未出现"); return; }
+        }
+        {
+            var r = new Row("OS-15", "换成 os-nolic 路径 → 未勾，AddOsHint = PageAdd.OsHintNone");
+            var setOk = SetText("AddRootBox", _osNolicRoot);
+            var want = L("PageAdd.OsHintNone");
+            var ok = WaitUntil(() => ToggleState(FindId("AddOsCheck")) == "Off" && Name("AddOsHint") == want, 8000);
+            r.Is("输入框可写", setOk, "SetText 失败");
+            r.Is("AddOsCheck 未勾", ToggleState(FindId("AddOsCheck")) == "Off", $"ToggleState={ToggleState(FindId("AddOsCheck"))}");
+            r.Eq("AddOsHint", Name("AddOsHint"), want);
+            r.Done();
+            if (!ok) { OsAbort("OS-16", "os-nolic 无信号形态未出现"); return; }
+        }
+        {
+            var r = new Row("OS-16", "换回 os-lic 路径（未登记）、不改预勾点 AddSubmitBtn → 回列表；回读登记条目无 openSource；卡片含 PageList.OsChip");
+            var setOk = SetText("AddRootBox", _osLicRoot);
+            var wantHint = L("PageAdd.OsHintFile", "LICENSE");
+            var ready = WaitUntil(() => ToggleState(FindId("AddOsCheck")) == "On" && Name("AddOsHint") == wantHint, 8000);
+            r.Is("路径改回后仍预勾", ready && ToggleState(FindId("AddOsCheck")) == "On", $"ToggleState={ToggleState(FindId("AddOsCheck"))} hint=「{Vis(Name("AddOsHint"))}」");
+            r.Is("点 AddSubmitBtn", ready && ClickId("AddSubmitBtn"), "点不动或未就绪");
+            var onList = OsWaitListAfterSubmit("");
+            var rowByRoot = OverviewRowByRoot(_osLicRoot);
+            _osLicId = JStr(rowByRoot, "id");
+            var entry = OsRegistryEntryByRoot(_osLicRoot);
+            var noKey = entry.ValueKind == JsonValueKind.Object && JGet(entry, "openSource").ValueKind == JsonValueKind.Undefined;
+            r.Is("回列表", onList, $"AddTitle={(FindId("AddTitle") == null ? "消失" : "仍在")} ListSummary={(FindId("ListSummary") == null ? "缺" : "在")}");
+            r.Is("登记条目无 openSource", noKey, $"entry={entry.ValueKind} openSource={JGet(entry, "openSource").ValueKind}");
+            var cardOk = _osLicId.Length > 0 && OsWaitListAfterSubmit(_osLicId);
+            WaitUntil(() => cardOk && TextsUnder(CardId(_osLicId)).Contains(L("PageList.OsChip")), 8000);
+            r.Is("卡片含开源芯片", cardOk && TextsUnder(CardId(_osLicId)).Contains(L("PageList.OsChip")), ListDesc("卡内文本", TextsUnder(CardId(_osLicId))));
+            r.Done();
+            if (!onList) { OsAbort("OS-17", "OS-16 提交后未回列表"); return; }
+        }
+        {
+            var r = new Row("OS-17", "摘掉 os-lic 登记后再进添加页填同一路径：仍预勾，取消勾选再提交 → 回读条目 openSource=false；卡片不含 PageList.OsChip（验新登记）");
+            var delStatus = 0;
+            if (_osLicId.Length > 0) delStatus = Api("DELETE", $"api/projects/{_osLicId}").Status;
+            r.Is("DELETE os-lic 登记 200", delStatus == 200, $"HTTP {delStatus}");
+            var opened = OsGoAddPage() && OsEnsureManualMode();
+            r.Is("再进添加页手动表单", opened, "未出现");
+            if (!opened) { r.Done(); OsAbort("OS-18", "OS-17 进不了添加页"); return; }
+            r.Is("填 os-lic 路径", SetText("AddRootBox", _osLicRoot), "SetText 失败");
+            var wantHint = L("PageAdd.OsHintFile", "LICENSE");
+            var prefilled = WaitUntil(() => ToggleState(FindId("AddOsCheck")) == "On" && Name("AddOsHint") == wantHint, 8000);
+            r.Is("仍预勾", prefilled && ToggleState(FindId("AddOsCheck")) == "On", $"ToggleState={ToggleState(FindId("AddOsCheck"))}");
+            var cb = FindId("AddOsCheck");
+            var toggled = cb != null && Toggle(cb) && WaitUntil(() => ToggleState(FindId("AddOsCheck")) == "Off", 3000);
+            r.Is("取消勾选", toggled, $"ToggleState={ToggleState(FindId("AddOsCheck"))}");
+            r.Is("点 AddSubmitBtn", toggled && ClickId("AddSubmitBtn"), "点不动或未就绪");
+            var onList = OsWaitListAfterSubmit("");
+            var entry = OsRegistryEntryByRoot(_osLicRoot);
+            var osProp = JGet(entry, "openSource");
+            var isFalse = osProp.ValueKind == JsonValueKind.False;
+            _osLicId = JStr(OverviewRowByRoot(_osLicRoot), "id");
+            r.Is("回读条目 openSource=false", isFalse, $"openSource={osProp.ValueKind} entry={entry.ValueKind}");
+            r.Is("回列表", onList, "未回列表");
+            var cardOk = _osLicId.Length > 0 && OsWaitListAfterSubmit(_osLicId);
+            WaitUntil(() => cardOk && !TextsUnder(CardId(_osLicId)).Contains(L("PageList.OsChip")), 8000);
+            r.Is("卡片不含开源芯片", cardOk && !TextsUnder(CardId(_osLicId)).Contains(L("PageList.OsChip")), ListDesc("卡内文本", TextsUnder(CardId(_osLicId))));
+            r.Done();
+            if (!onList) { OsAbort("OS-18", "OS-17 提交后未回列表"); return; }
+        }
+        {
+            var r = new Row("OS-18", "os-nolic 路径（未登记）：未勾状态下手动勾选再提交 → 回读条目 openSource=true；卡片含 PageList.OsChip");
+            var opened = OsGoAddPage() && OsEnsureManualMode();
+            r.Is("进添加页手动表单", opened, "未出现");
+            if (!opened) { r.Done(); OsAbort("OS-19", "OS-18 进不了添加页"); return; }
+            r.Is("填 os-nolic 路径", SetText("AddRootBox", _osNolicRoot), "SetText 失败");
+            var wantHint = L("PageAdd.OsHintNone");
+            var ready = WaitUntil(() => ToggleState(FindId("AddOsCheck")) == "Off" && Name("AddOsHint") == wantHint, 8000);
+            r.Is("未勾且说明 = OsHintNone", ready, $"ToggleState={ToggleState(FindId("AddOsCheck"))} hint=「{Vis(Name("AddOsHint"))}」");
+            var cb = FindId("AddOsCheck");
+            var toggled = cb != null && Toggle(cb) && WaitUntil(() => ToggleState(FindId("AddOsCheck")) == "On", 3000);
+            r.Is("手动勾选", toggled, $"ToggleState={ToggleState(FindId("AddOsCheck"))}");
+            r.Is("点 AddSubmitBtn", toggled && ClickId("AddSubmitBtn"), "点不动或未就绪");
+            var onList = OsWaitListAfterSubmit("");
+            var entry = OsRegistryEntryByRoot(_osNolicRoot);
+            var isTrue = JGet(entry, "openSource").ValueKind == JsonValueKind.True;
+            _osNolicId = JStr(OverviewRowByRoot(_osNolicRoot), "id");
+            r.Is("回读条目 openSource=true", isTrue, $"openSource={JGet(entry, "openSource").ValueKind} entry={entry.ValueKind}");
+            r.Is("回列表", onList, "未回列表");
+            var cardOk = _osNolicId.Length > 0 && OsWaitListAfterSubmit(_osNolicId);
+            WaitUntil(() => cardOk && TextsUnder(CardId(_osNolicId)).Contains(L("PageList.OsChip")), 8000);
+            r.Is("卡片含开源芯片", cardOk && TextsUnder(CardId(_osNolicId)).Contains(L("PageList.OsChip")), ListDesc("卡内文本", TextsUnder(CardId(_osNolicId))));
+            r.Done();
+            if (!onList) { OsAbort("OS-19", "OS-18 提交后未回列表"); return; }
+        }
+        {
+            var r = new Row("OS-19", "已登记路径再提交：os-nolic 已在登记表，添加页填它（识别无信号、复选框未勾 = 没改）直接提交 → 回读条目 openSource 仍为 true");
+            var opened = OsGoAddPage() && OsEnsureManualMode();
+            r.Is("进添加页手动表单", opened, "未出现");
+            if (!opened) { r.Done(); return; }
+            r.Is("填 os-nolic 路径", SetText("AddRootBox", _osNolicRoot), "SetText 失败");
+            var wantHint = L("PageAdd.OsHintNone");
+            var ready = WaitUntil(() => ToggleState(FindId("AddOsCheck")) == "Off" && Name("AddOsHint") == wantHint, 8000);
+            r.Is("识别无信号、复选框未勾", ready, $"ToggleState={ToggleState(FindId("AddOsCheck"))} hint=「{Vis(Name("AddOsHint"))}」");
+            r.Is("点 AddSubmitBtn", ready && ClickId("AddSubmitBtn"), "点不动或未就绪");
+            var onList = OsWaitListAfterSubmit("");
+            r.Is("回列表", onList, "未回列表");
+            var entry = OsRegistryEntryByRoot(_osNolicRoot);
+            var isTrue = JGet(entry, "openSource").ValueKind == JsonValueKind.True;
+            r.Is("回读条目 openSource 仍为 true", isTrue, $"openSource={JGet(entry, "openSource").ValueKind} entry={entry.ValueKind}");
+            r.Done();
+        }
+    }
+
+    private static void SegOs20To24()
+    {
+        if (_aborted) return;
+        {
+            var opened = OsGoAddPage() && OsEnsureWizardMode();
+            var r = new Row("OS-20", "向导第 1 步：AddWizOsCheck 在档未勾，AddWizOsHint = AddWiz.OsHint；三枚胶囊 AddWizStep1/2/3 文字同现状；AddWizStepLicense 不在树上");
+            r.Is("进添加页向导模式", opened, "AddTitle / AddWizNameBox 未出现");
+            var cb = FindId("AddWizOsCheck");
+            r.Is("AddWizOsCheck 在档", cb != null, "不在树上");
+            r.Is("AddWizOsCheck 未勾", ToggleState(cb) == "Off", $"ToggleState={ToggleState(cb) ?? "<读不到>"}");
+            r.Eq("AddWizOsHint", Name("AddWizOsHint"), L("AddWiz.OsHint"));
+            r.Eq("AddWizStep1", Name("AddWizStep1"), L("AddWiz.StepBasic"));
+            r.Eq("AddWizStep2", Name("AddWizStep2"), L("AddWiz.StepStacks"));
+            r.Eq("AddWizStep3", Name("AddWizStep3"), L("AddWiz.StepPreview"));
+            r.Is("AddWizStepLicense 不在树上", FindId("AddWizStepLicense") == null, "仍在树上");
+            r.Done();
+            if (!opened || cb == null) { OsAbort("OS-21", "向导第 1 步未就绪"); return; }
+        }
+        {
+            var r = new Row("OS-21", "勾上 AddWizOsCheck：AddWizStepLicense 上屏，四枚胶囊文字依次 = StepBasic / Step2License / Step3Stacks / Step4Preview；点下一步 → AddWizLicensePanel 上屏");
+            var cb = FindId("AddWizOsCheck");
+            var toggled = cb != null && Toggle(cb);
+            var stepped = WaitUntil(() => Name("AddWizStepLicense") == L("AddWiz.Step2License") && Name("AddWizStep2") == L("AddWiz.Step3Stacks"), 4000);
+            r.Is("勾上开关", toggled, "Toggle 失败");
+            r.Is("开关切到勾选态", ToggleState(FindId("AddWizOsCheck")) == "On", $"ToggleState={ToggleState(FindId("AddWizOsCheck"))}");
+            var pills = new[] { Name("AddWizStep1"), Name("AddWizStepLicense"), Name("AddWizStep2"), Name("AddWizStep3") };
+            var wantPills = new[] { L("AddWiz.StepBasic"), L("AddWiz.Step2License"), L("AddWiz.Step3Stacks"), L("AddWiz.Step4Preview") };
+            r.Is("四枚胶囊依次正确", stepped && pills.SequenceEqual(wantPills), $"实际=[{string.Join("｜", pills.Select(p => Vis(p)))}] 期望=[{string.Join("｜", wantPills)}]");
+            var prefilled = OsWaitParentPrefilled();
+            r.Is("创建位置预填在隔离目录", prefilled, $"AddWizParentBox=「{Vis(ValueOf("AddWizParentBox"))}」");
+            r.Is("填项目名 / 备注", SetText("AddWizNameBox", "os-ui") && SetText("AddWizNoteBox", "os-ui"), "写不进");
+            var canNext = WaitUntil(() => IsEnabled(FindId("AddWizNextBtn")) == true, 4000);
+            var guardOk = OsWizardParentSafe("OS-21 第 1 步下一步前");
+            r.Is("创建位置守卫", guardOk, "创建位置不在隔离目录内——未点击");
+            var nextOk = guardOk && canNext && ClickIdU("AddWizNextBtn");
+            var panelOk = nextOk && WaitFor(() => FindId("AddWizLicensePanel"), 8000) != null;
+            r.Is("点下一步 → AddWizLicensePanel 上屏", panelOk, $"next={nextOk} panel={(FindId("AddWizLicensePanel") == null ? "不在" : "在")}");
+            r.Done();
+            if (!panelOk) { OsAbort("OS-22", "许可证步未出现"); return; }
+        }
+        {
+            var r = new Row("OS-22", "许可证步：AddWizMitRadio 选中；AddWizCopyrightBox 文本与 GET /api/engine/catalog 的 gitUserName 相等（为 null 时 AddWizGitNameMissing 上屏）；断言后换成占位符版权人");
+            var mit = FindId("AddWizMitRadio");
+            r.Is("AddWizMitRadio 选中", IsSelected(mit) == true, $"IsSelected={IsSelected(mit)}");
+            var cat = Api("GET", "api/engine/catalog").Root;
+            var gnEl = JGet(cat, "gitUserName");
+            var gitName = gnEl.ValueKind == JsonValueKind.String ? (gnEl.GetString() ?? "").Trim() : "";
+            var boxEl = FindId("AddWizCopyrightBox");
+            r.Is("AddWizCopyrightBox 在档", boxEl != null, "不在树上");
+            if (gitName.Length > 0) WaitUntil(() => (ValueOf("AddWizCopyrightBox") ?? "") == gitName, 6000);
+            else WaitUntil(() => FindId("AddWizGitNameMissing") != null, 4000);
+            var boxVal = boxEl == null ? null : (ValueOf("AddWizCopyrightBox") ?? "");
+            var equal = boxVal != null && boxVal == gitName;
+            r.Is("AddWizCopyrightBox 与引擎目录 gitUserName 核对", equal, equal ? "" : "不相等");
+            if (gitName.Length == 0)
+            {
+                var miss = FindId("AddWizGitNameMissing");
+                r.Is("gitUserName 为 null 时 AddWizGitNameMissing 上屏", miss != null && SafeName(miss) == L("AddWiz.GitNameMissing"),
+                    miss == null ? "不在树上" : $"实际=「{Vis(SafeName(miss))}」");
+            }
+            else
+            {
+                r.Is("gitUserName 非空时 AddWizGitNameMissing 不上屏", FindId("AddWizGitNameMissing") == null, "仍在树上");
+            }
+            var putOk = SetText("AddWizCopyrightBox", OsHolderPlaceholder);
+            r.Is("断言后换成占位符版权人", putOk && WaitUntil(() => ValueOf("AddWizCopyrightBox") == OsHolderPlaceholder, 4000), "写不进");
+            r.Done();
+            if (!putOk) { OsAbort("OS-23", "版权人输入框写不进"); return; }
+        }
+        {
+            var r = new Row("OS-23", "清空版权人 → AddWizCopyrightErr = AddWiz.HolderRequired，AddWizNextBtn 禁用；填回占位符后恢复可用");
+            r.Is("清空版权人", SetText("AddWizCopyrightBox", ""), "写不进");
+            var disabled = WaitUntil(() => IsEnabled(FindId("AddWizNextBtn")) == false, 4000);
+            var err = FindId("AddWizCopyrightErr");
+            r.Eq("AddWizCopyrightErr", err == null ? null : SafeName(err), L("AddWiz.HolderRequired"));
+            r.Is("AddWizNextBtn 禁用", disabled && IsEnabled(FindId("AddWizNextBtn")) == false, $"IsEnabled={IsEnabled(FindId("AddWizNextBtn"))}");
+            r.Is("填回占位符版权人", SetText("AddWizCopyrightBox", OsHolderPlaceholder), "写不进");
+            var enabled = WaitUntil(() => IsEnabled(FindId("AddWizNextBtn")) == true, 4000);
+            r.Is("AddWizNextBtn 恢复可用", enabled && IsEnabled(FindId("AddWizNextBtn")) == true, $"IsEnabled={IsEnabled(FindId("AddWizNextBtn"))}");
+            r.Done();
+            if (!enabled) { OsAbort("OS-24", "填回版权人后下一步仍禁用"); return; }
+        }
+        {
+            var r = new Row("OS-24", "选 AddWizApacheRadio、填占位符版权人与一句话简介 → 下一步进选栈步（AddWizStep2Body 上屏）→ 再下一步进预览：AddWizPreview 的文本含 AddWiz.OsFiles / AddWiz.OsFilesValue 与 AddWiz.OsRow 代 Apache-2.0 和版权人");
+            r.Is("选 AddWizApacheRadio", Select(FindId("AddWizApacheRadio")) && WaitUntil(() => IsSelected(FindId("AddWizApacheRadio")) == true, 3000), $"IsSelected={IsSelected(FindId("AddWizApacheRadio"))}");
+            r.Is("填占位符版权人", SetText("AddWizCopyrightBox", OsHolderPlaceholder), "写不进");
+            r.Is("填一句话简介", SetText("AddWizTaglineBox", OsUiTagline), "写不进");
+            var canNext = WaitUntil(() => IsEnabled(FindId("AddWizNextBtn")) == true, 4000);
+            r.Is("下一步可用", canNext, $"IsEnabled={IsEnabled(FindId("AddWizNextBtn"))}");
+            var toStacks = canNext && ClickIdU("AddWizNextBtn") && WaitFor(() => FindId("AddWizStep2Body"), 8000) != null;
+            r.Is("下一步进选栈步（AddWizStep2Body 上屏）", toStacks, "选栈步未出现");
+            var toPreview = toStacks && WaitUntil(() => IsEnabled(FindId("AddWizNextBtn")) == true, 4000) && ClickIdU("AddWizNextBtn") && WaitFor(() => FindId("AddWizPreview"), 8000) != null;
+            r.Is("再下一步进预览（AddWizPreview 上屏）", toPreview, "预览步未出现");
+            var texts = TextsUnder("AddWizPreview");
+            r.Is("预览含开源文件两键值", HasPair(texts, L("AddWiz.OsFiles"), L("AddWiz.OsFilesValue")), ListDesc("预览", texts));
+            var osRowWant = L("AddWiz.OsRowValue", "Apache-2.0", OsHolderPlaceholder.Trim());
+            r.Is("预览含许可证 / 版权人行（Apache-2.0 与版权人）", HasPair(texts, L("AddWiz.OsRow"), osRowWant), ListDesc("预览", texts) + $" 期望「{L("AddWiz.OsRow")}｜{osRowWant}」");
+            r.Done();
+            if (!toPreview) { OsAbort("OS-25", "未进预览步"); return; }
+        }
+    }
+
+    private static void SegOs25And26()
+    {
+        if (_aborted) return;
+        {
+            var r = new Row("OS-25", "确认创建（os-ui）：回读四文件落盘（LICENSE 为 Apache 全文、README.md 含 Apache 徽章）、无 .gitignore、登记条目无 openSource；直达详情，DetailChips 含开源芯片；消息条含 AddWiz.Created 与 AddWiz.CreatedOs");
+            var guardOk = OsWizardParentSafe("OS-25 确认创建前");
+            r.Is("创建位置守卫", guardOk, "创建位置不在隔离目录内——未点击");
+            var msg = guardOk ? MsgAfter(() => ClickIdU("AddWizNextBtn"), 40000) : null;
+            var detailShown = WaitFor(() => FindId("DetailTitle") ?? FindId("DetailStateText"), 15000) != null;
+            var addGone = WaitIdGone("AddTitle", 8000);
+            var computedRoot = Path.Combine(_osParentDir, "os-ui");
+            WaitUntil(() => OverviewRowByRoot(computedRoot).ValueKind == JsonValueKind.Object, 8000);
+            var row = OverviewRowByRoot(computedRoot);
+            _osUiId = JStr(row, "id");
+            _osUiRoot = JStr(row, "root").Length > 0 ? JStr(row, "root") : computedRoot;
+            if (_osUiId.Length > 0) Roots[_osUiId] = _osUiRoot;
+            r.Is("创建后跳详情、添加页消失", detailShown && addGone && _osUiId.Length > 0, $"detail={detailShown} addGone={addGone} id=「{_osUiId}」");
+            var four = new[] { "LICENSE", "CONTRIBUTING.md", "README.md", "RELEASING.md" };
+            var missing = four.Where(f => !File.Exists(Path.Combine(_osUiRoot, f))).ToList();
+            r.Is("四文件落盘", missing.Count == 0, ListDesc("缺", missing));
+            r.Is("无 .gitignore", !File.Exists(Path.Combine(_osUiRoot, ".gitignore")), ".gitignore 存在");
+            var licHash = "";
+            try { licHash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(Path.Combine(_osUiRoot, "LICENSE")))).ToLowerInvariant(); } catch { /* 缺文件由上面的断言报 */ }
+            r.Is("LICENSE 为 Apache 全文（SHA-256 指纹）", licHash == OsApacheSha256, $"实际指纹=「{licHash}」");
+            var readme = "";
+            try { readme = File.ReadAllText(Path.Combine(_osUiRoot, "README.md")); } catch { }
+            const string apacheBadge = "[![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)";
+            r.Is("README.md 含 Apache 徽章", readme.Contains(apacheBadge, StringComparison.Ordinal), "未找到 Apache 徽章行");
+            r.Is("README.md 版权人 = 占位符", readme.Contains(OsHolderPlaceholder, StringComparison.Ordinal), "未找到占位符版权人");
+            var entry = OsRegistryEntryByRoot(_osUiRoot);
+            r.Is("登记条目无 openSource", entry.ValueKind == JsonValueKind.Object && JGet(entry, "openSource").ValueKind == JsonValueKind.Undefined, $"entry={entry.ValueKind} openSource={JGet(entry, "openSource").ValueKind}");
+            var chipsOk = WaitUntil(() => ChildTexts("DetailChips").Contains(L("PageList.OsChip")), 10000);
+            r.Is("直达详情 DetailChips 含开源芯片", chipsOk && ChildTexts("DetailChips").Contains(L("PageList.OsChip")), ListDesc("DetailChips", ChildTexts("DetailChips")));
+            var wantMsg = L("AddWiz.Created", L("AddWiz.SkeletonOnly"), _osUiRoot) + L("AddWiz.CreatedOs");
+            r.Eq("消息条", msg, wantMsg);
+            r.Is("消息条含 AddWiz.Created 与 AddWiz.CreatedOs", msg != null && msg.Contains(L("AddWiz.Created", L("AddWiz.SkeletonOnly"), _osUiRoot), StringComparison.Ordinal) && msg.Contains(L("AddWiz.CreatedOs"), StringComparison.Ordinal), $"实际=「{Vis(msg)}」");
+            r.Done();
+            if (_osUiId.Length == 0) { OsAbort("OS-26", "os-ui 未创建成功"); return; }
+            CloseMsgIfOpen();
+        }
+        {
+            var r = new Row("OS-26", "回归：不勾开关孵化 os-plain2 → 四文件都不存在；消息条不含 AddWiz.CreatedOs");
+            var opened = OsGoAddPage() && OsEnsureWizardMode();
+            r.Is("进添加页向导模式", opened, "未出现");
+            if (!opened) { r.Done(); OsAbort("OS-27", "OS-26 进不了添加页"); return; }
+            var prefilled = OsWaitParentPrefilled();
+            r.Is("创建位置预填在隔离目录", prefilled, $"AddWizParentBox=「{Vis(ValueOf("AddWizParentBox"))}」");
+            r.Is("填项目名 / 备注", SetText("AddWizNameBox", "os-plain2") && SetText("AddWizNoteBox", "os-plain2"), "写不进");
+            var guard1 = OsWizardParentSafe("OS-26 第 1 步下一步前");
+            r.Is("创建位置守卫（第 1 步）", guard1, "创建位置不在隔离目录内——未点击");
+            var toStacks = guard1 && WaitUntil(() => IsEnabled(FindId("AddWizNextBtn")) == true, 4000) && ClickIdU("AddWizNextBtn") && WaitFor(() => FindId("AddWizStep2Body"), 8000) != null;
+            r.Is("第 1 步下一步进选栈步", toStacks, "选栈步未出现");
+            var toPreview = toStacks && WaitUntil(() => IsEnabled(FindId("AddWizNextBtn")) == true, 4000) && ClickIdU("AddWizNextBtn") && WaitFor(() => FindId("AddWizPreview"), 8000) != null;
+            r.Is("选栈步下一步进预览", toPreview, "预览步未出现");
+            var guard2 = OsWizardParentSafe("OS-26 确认创建前");
+            r.Is("创建位置守卫（确认前）", guard2, "创建位置不在隔离目录内——未点击");
+            var msg = guard2 && toPreview ? MsgAfter(() => ClickIdU("AddWizNextBtn"), 40000) : null;
+            var detailShown = WaitFor(() => FindId("DetailTitle") ?? FindId("DetailStateText"), 15000) != null;
+            var computedRoot = Path.Combine(_osParentDir, "os-plain2");
+            WaitUntil(() => OverviewRowByRoot(computedRoot).ValueKind == JsonValueKind.Object, 8000);
+            var row2 = OverviewRowByRoot(computedRoot);
+            _osPlain2Id = JStr(row2, "id");
+            _osPlain2Root = JStr(row2, "root").Length > 0 ? JStr(row2, "root") : computedRoot;
+            if (_osPlain2Id.Length > 0) Roots[_osPlain2Id] = _osPlain2Root;
+            r.Is("创建后跳详情", detailShown && _osPlain2Id.Length > 0, $"detail={detailShown} id=「{_osPlain2Id}」");
+            var four = new[] { "LICENSE", "CONTRIBUTING.md", "README.md", "RELEASING.md" };
+            var leaked = four.Where(f => File.Exists(Path.Combine(_osPlain2Root, f))).ToList();
+            r.Is("四文件都不存在", leaked.Count == 0, ListDesc("存在", leaked));
+            var createdOs = L("AddWiz.CreatedOs");
+            r.Is("消息条不含 AddWiz.CreatedOs", msg != null && !msg.Contains(createdOs, StringComparison.Ordinal), $"实际=「{Vis(msg)}」");
+            r.Is("消息条 = AddWiz.Created（无后缀）", msg == L("AddWiz.Created", L("AddWiz.SkeletonOnly"), _osPlain2Root), $"实际=「{Vis(msg)}」期望=「{Vis(L("AddWiz.Created", L("AddWiz.SkeletonOnly"), _osPlain2Root))}」");
+            r.Done();
+            CloseMsgIfOpen();
+        }
+    }
+
+    private static void SegOs27()
+    {
+        if (_aborted) return;
+        var navOk = OsGoList() && EnterDetail(CardId(_osOpenId));
+        if (!navOk)
+        {
+            Check("OS-27", "进 os-open 详情并查看文档树", false, "详情页未出现");
+            OsAbort("OS-28", "OS-27 进不了详情");
+            return;
+        }
+        var r = new Row("OS-27", "文档树（D-OS-31）：进 os-open 详情、文档区滚入视口——第一个 DocsTreeSection 名字 = 回读 sections[0].title，紧随其后的 DocsTreeItem 依次是 README.md、CLAUDE.md、CONTRIBUTING.md、RELEASING.md（根目录文件不显示组行；回读这一节只有这四个文件）");
+        var docs = Result(Api("GET", $"api/projects/{_osOpenId}/docs").Root);
+        var sections = JArr(docs, "sections");
+        var firstTitle = sections.Count > 0 ? JStr(sections[0], "title") : "";
+        var firstFiles = sections.Count > 0 ? JStrArr(sections[0], "files") : new List<string>();
+        var wantFiles = new[] { "README.md", "CLAUDE.md", "CONTRIBUTING.md", "RELEASING.md" };
+        r.Is("回读 sections 非空且第一节文件恰是四个", sections.Count > 0 && firstFiles.SequenceEqual(wantFiles), ListDesc("实际", firstFiles));
+        var rows = new List<AutomationElement>();
+        for (var attempt = 0; attempt < 4; attempt++)
+        {
+            DocsInView();
+            Thread.Sleep(450);
+            rows = TreeRowsNow();
+            if (rows.Any(e => IdOf(e) == "DocsTreeSection")) break;
+        }
+        var secIdx = rows.FindIndex(e => IdOf(e) == "DocsTreeSection");
+        r.Is("第一个 DocsTreeSection 在树上", secIdx >= 0, $"行=[{string.Join("｜", rows.Select(e => IdOf(e) + ":" + SafeName(e)))}]");
+        var gotTitle = secIdx >= 0 ? SafeName(rows[secIdx]) : null;
+        r.Eq("第一个 DocsTreeSection = 回读 sections[0].title", gotTitle, firstTitle);
+        var after = secIdx >= 0
+            ? rows.Skip(secIdx + 1).TakeWhile(e => IdOf(e) != "DocsTreeSection").Select(e => (K: IdOf(e), N: SafeName(e))).ToList()
+            : new List<(string K, string N)>();
+        r.Is("紧随其后的 DocsTreeItem 依次是四个根文档（无组行）",
+            after.Count == 4 && after.All(x => x.K == "DocsTreeItem") && after.Select(x => x.N).SequenceEqual(wantFiles),
+            $"实际=[{string.Join("｜", after.Select(x => x.K + ":" + x.N))}]");
+        r.Done();
+    }
+
+    private static void SegOs28()
+    {
+        if (_aborted) return;
+        var r = new Row("OS-28", "切 en：os-open 卡芯片含 en 的 PageList.OsChip；详情三个单选可读名 = en 值，DetailOsStateText = en 值且不含中文；切回中文");
+        ClickNavTab(_window!, _cf, _resw["Shell.NavSettings"]);
+        WaitFor(() => FindId("SettingsEngineBox"), 10000);
+        var clickedEn = ClickId("SettingsLangEnBtn");
+        var enHead = En("PageSettings.EngineTitle");
+        WaitName("SettingsEngineHead", enHead, 12000);
+        r.Is("切 en 成功", clickedEn && Name("SettingsEngineHead") == enHead, $"clicked={clickedEn} head=「{Vis(Name("SettingsEngineHead"))}」");
+        var listOk = OsGoList();
+        WaitFor(() => FindId(CardId(_osOpenId)), 10000);
+        var cardTexts = TextsUnder(CardId(_osOpenId));
+        var enChip = En("PageList.OsChip");
+        var zhChip = Zh("PageList.OsChip");
+        r.Is("os-open 卡芯片含 en 的 PageList.OsChip", listOk && cardTexts.Contains(enChip), ListDesc("卡内文本", cardTexts));
+        r.Is("os-open 卡不再含中文芯片", !cardTexts.Contains(zhChip), ListDesc("卡内文本", cardTexts));
+        var detailOk = EnterDetail(CardId(_osOpenId));
+        r.Is("进 os-open 详情", detailOk, "详情页未出现");
+        WaitUntil(() => Name("DetailOsBtn") == En("PageDetail.OsBtn"), 8000);
+        r.Is("点 DetailOsBtn 展开", ClickId("DetailOsBtn") && WaitFor(() => FindId("DetailOsEdit"), 5000) != null, "面板未展开");
+        var auto = FindId("DetailOsAutoRadio");
+        var open = FindId("DetailOsOpenRadio");
+        var closed = FindId("DetailOsClosedRadio");
+        r.Eq("DetailOsAutoRadio 可读名", auto == null ? null : SafeName(auto), En("PageDetail.OsOptAuto"));
+        r.Eq("DetailOsOpenRadio 可读名", open == null ? null : SafeName(open), En("PageDetail.OsOptOpen"));
+        r.Eq("DetailOsClosedRadio 可读名", closed == null ? null : SafeName(closed), En("PageDetail.OsOptClosed"));
+        var detail = JStr(JGet(OverviewRow(_osOpenId), "openSource"), "detail");
+        var wantState = En("PageDetail.OsStateAutoOpen", detail);
+        var state = Name("DetailOsStateText");
+        r.Eq("DetailOsStateText = en 值", state, wantState);
+        r.Is("DetailOsStateText 不含中文", state != null && !Regex.IsMatch(state, @"[\u4e00-\u9fff]"), $"实际=「{Vis(state)}」");
+        // 切回中文
+        ClickNavTab(_window!, _cf, _resw["Shell.NavSettings"]);
+        WaitFor(() => FindId("SettingsEngineBox"), 10000);
+        var clickedZh = ClickId("SettingsLangZhBtn");
+        WaitName("SettingsEngineHead", Zh("PageSettings.EngineTitle"), 12000);
+        WaitUntil(() => DetectLang() == 0, 4000);
+        _lang = DetectLang();
+        r.Is("切回中文", clickedZh && _lang == 0, $"clicked={clickedZh} _lang={_lang}");
+        r.Done();
+    }
+
+    private static void SegOs29()
+    {
+        if (_aborted) return;
+        var r = new Row("OS-29", "不可读行：把 os-pkg 目录改名移走 → 卡片芯片只有 PageList.Unreadable；还原");
+        var movedPath = _osPkgRoot + "-moved";
+        var moved = false;
+        try { Directory.Move(_osPkgRoot, movedPath); moved = true; } catch (Exception ex) { Info($"OS-29 移走 os-pkg 目录失败：{ex.Message}"); }
+        r.Is("移走 os-pkg 目录", moved, "改名失败");
+        var listOk = moved && OsGoList();
+        if (listOk && FindId("ListRefreshBtn") != null && IsEnabled(FindId("ListRefreshBtn")) != false) ClickIdU("ListRefreshBtn");
+        var cardOk = listOk && WaitFor(() => FindId(CardId(_osPkgId)), 10000) != null;
+        WaitUntil(() => cardOk && TextsUnder(CardId(_osPkgId)).Contains(L("PageList.Unreadable")), 8000);
+        var texts = TextsUnder(CardId(_osPkgId));
+        r.Is("卡片含不可读芯片", cardOk && texts.Contains(L("PageList.Unreadable")), ListDesc("卡内文本", texts));
+        r.Is("卡片不含开源芯片", !texts.Contains(L("PageList.OsChip")), ListDesc("卡内文本", texts));
+        r.Is("卡片不再有可用行芯片（doctor 判定）", !texts.Any(t => t.StartsWith("doctor ", StringComparison.Ordinal)), ListDesc("卡内文本", texts));
+        var restored = false;
+        if (moved)
+        {
+            try { Directory.Move(movedPath, _osPkgRoot); restored = Directory.Exists(_osPkgRoot); }
+            catch (Exception ex) { Info($"OS-29 还原 os-pkg 目录失败：{ex.Message}"); }
+        }
+        r.Is("还原目录", restored, "还原失败");
+        r.Done();
+    }
+
+    private static void SegOs30()
+    {
+        if (_aborted) return;
+        var r = new Row("OS-30", "收尾：七个夹具项目逐个 DELETE，回读登记表里不再有它们；创建位置守卫还原");
+        var targets = new (string Name, string Id, string Root)[]
+        {
+            ("os-open", _osOpenId, _osOpenRoot),
+            ("os-pkg", _osPkgId, _osPkgRoot),
+            ("os-plain", _osPlainId, _osPlainRoot),
+            ("os-lic", _osLicId, _osLicRoot),
+            ("os-nolic", _osNolicId, _osNolicRoot),
+            ("os-ui", _osUiId, _osUiRoot),
+            ("os-plain2", _osPlain2Id, _osPlain2Root),
+        };
+        var deleted = new List<string>();
+        var badDelete = new List<string>();
+        var knownIds = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var t in targets)
+        {
+            var id = t.Id.Length > 0 ? t.Id : JStr(OsRegistryEntryByRoot(t.Root), "id");
+            if (id.Length == 0) { badDelete.Add($"{t.Name}:未找到 id"); continue; }
+            knownIds.Add(id);
+            var res = Api("DELETE", $"api/projects/{id}");
+            if (res.Status == 200 && JBool(res.Root, "removed")) deleted.Add(t.Name);
+            else badDelete.Add($"{t.Name}:HTTP {res.Status}");
+        }
+        r.Is("七个夹具逐个 DELETE 200", deleted.Count == 7 && badDelete.Count == 0, ListDesc("未删", badDelete));
+        var leftApi = new List<string>();
+        foreach (var p in JArr(Api("GET", "api/projects").Root, "projects"))
+        {
+            var pid = JStr(p, "id");
+            var proot = OsNormPath(JStr(p, "root"));
+            if (knownIds.Contains(pid) || targets.Any(t => t.Root.Length > 0 && OsNormPath(t.Root) == proot)) leftApi.Add(JStr(p, "root"));
+        }
+        r.Is("回读登记表不再有它们（API）", leftApi.Count == 0, ListDesc("仍在", leftApi));
+        var leftFile = new List<string>();
+        try
+        {
+            using var regDoc = JsonDocument.Parse(File.ReadAllText(Path.Combine(_home!, ".ai-project-engine", "projects.json")));
+            foreach (var p in JArr(regDoc.RootElement, "projects"))
+            {
+                var pid = JStr(p, "id");
+                if (knownIds.Contains(pid) || targets.Any(t => t.Root.Length > 0 && OsNormPath(t.Root) == OsNormPath(JStr(p, "root")))) leftFile.Add(pid);
+            }
+        }
+        catch (Exception ex) { Info($"OS-30 读取登记表文件失败：{ex.Message}"); leftFile.Add("<读取失败>"); }
+        r.Is("回读登记表不再有它们（projects.json）", leftFile.Count == 0, ListDesc("仍在", leftFile));
+        var restoreStatus = 0;
+        if (_osOrigParentCaptured)
+        {
+            object? restoreVal = _osOrigParentDir.Length > 0 ? _osOrigParentDir : null;
+            restoreStatus = Api("PUT", "api/settings", new { defaultParentDir = restoreVal }).Status;
+        }
+        var sAfter = Settings();
+        var curParent = JStr(sAfter, "defaultParentDirEffective");
+        var restored = _osOrigParentCaptured && restoreStatus == 200 && (_osOrigParentDir.Length > 0
+            ? OsNormPath(curParent) == OsNormPath(_osOrigParentDir)
+            : string.IsNullOrEmpty(JStr(sAfter, "defaultParentDir")));
+        r.Is("创建位置守卫还原", restored, $"status={restoreStatus} 实际=「{curParent}」期望=「{(_osOrigParentDir.Length > 0 ? _osOrigParentDir : "<未设>")}」");
+        r.Done();
     }
 }

@@ -13,7 +13,6 @@ import { validateFile, suggestFromImport, IMPORT_ACCEPT } from '../ideaImport.mj
 
 const emit = defineEmits(['created']);
 
-const step = ref(1);
 const name = ref('');
 const title = ref('');
 const parentDir = ref('');
@@ -25,16 +24,55 @@ const creating = ref(false);
 const err = ref('');
 const fileInput = ref(null);
 
+// 开源开关与许可证步（engine-gui-project-opensource D-OS-19）：默认不勾；勾上后三步变四步
+const openSource = ref(false);
+const license = ref('MIT');
+const copyrightHolder = ref('');
+const tagline = ref('');
+const gitUserName = ref(null);
+
+const steps = computed(() => (openSource.value
+  ? ['basic', 'license', 'stacks', 'preview']
+  : ['basic', 'stacks', 'preview']));
+const step = ref(1); // 当前位置（1 起）；开关只在第 1 步可见，切换不会中途插步
+const currentId = computed(() => steps.value[step.value - 1] || 'basic');
+const stepLabels = computed(() => (openSource.value
+  ? [t('gui.wiz.stepBasic'), t('gui.wiz.step2License'), t('gui.wiz.step3Stacks'), t('gui.wiz.step4Preview')]
+  : [t('gui.wiz.stepBasic'), t('gui.wiz.stepStacks'), t('gui.wiz.stepPreview')]));
+
 const NAME_RE = /^[a-z][a-z0-9-]{1,31}$/;
 const nameOk = computed(() => NAME_RE.test(name.value));
 const step1Ok = computed(() => nameOk.value && !!parentDir.value.trim());
+const holderTrimmed = computed(() => copyrightHolder.value.trim());
+const holderOk = computed(() => !!holderTrimmed.value
+  && holderTrimmed.value.length <= 200
+  && !/[\u0000-\u001f\u007f]/.test(copyrightHolder.value));
+const gitNameMissing = computed(() => !gitUserName.value && !holderTrimmed.value);
+const nextDisabled = computed(() => (currentId.value === 'basic' && !step1Ok.value)
+  || (currentId.value === 'license' && !holderOk.value));
+
+function firstLine(text) {
+  const line = String(text || '').replace(/\r\n?/g, '\n').split('\n')[0].trim();
+  return line.slice(0, 120);
+}
+
+function goNext() {
+  if (creating.value || nextDisabled.value || step.value >= steps.value.length) return;
+  const nextId = steps.value[step.value];
+  if (nextId === 'license' && !tagline.value.trim()) tagline.value = firstLine(idea.value);
+  step.value += 1;
+}
 
 onMounted(async () => {
   try {
     parentDir.value = (await api('GET', '/api/settings')).settings.defaultParentDirEffective || '';
   } catch { /* 手填 */ }
   try {
-    catalog.value = (await api('GET', '/api/engine/catalog')).stacks;
+    const cat = await api('GET', '/api/engine/catalog');
+    catalog.value = cat.stacks;
+    const gn = typeof cat.gitUserName === 'string' ? cat.gitUserName.trim() : '';
+    gitUserName.value = gn || null;
+    if (!copyrightHolder.value.trim()) copyrightHolder.value = gn;
   } catch (e) {
     err.value = t('gui.wiz.catalogFailed', { n1: e.message });
   }
@@ -105,18 +143,26 @@ async function create() {
   creating.value = true;
   err.value = '';
   try {
-    const r = await api('POST', '/api/projects/wizard', {
+    const payload = {
       name: name.value.trim(),
       title: title.value.trim(),
       parentDir: parentDir.value.trim(),
       idea: idea.value.trim(),
       note: note.value.trim(),
       stacks: stacks.value,
-    });
+    };
+    if (openSource.value) {
+      payload.openSource = true;
+      payload.license = license.value;
+      payload.copyrightHolder = copyrightHolder.value.trim();
+      payload.tagline = tagline.value.trim();
+    }
+    const r = await api('POST', '/api/projects/wizard', payload);
     await refreshOverview();
-    setMsg(r.report && r.report.status === 'refused'
+    const base = r.report && r.report.status === 'refused'
       ? t('gui.wiz.createdRefused')
-      : t('gui.wiz.created', { n1: r.report ? t('gui.wiz.andActivated') : t('gui.wiz.skeletonOnly'), n2: r.project.root }));
+      : t('gui.wiz.created', { n1: r.report ? t('gui.wiz.andActivated') : t('gui.wiz.skeletonOnly'), n2: r.project.root });
+    setMsg(base + (openSource.value ? t('gui.wiz.createdOs') : '')); // 拒绝与成功两个分支都接后缀
     emit('created', r.project.id);
   } catch (e) {
     err.value = e.message; // E-WIZ-*：页内内联，可改名/换目录重试（03 §2.3）
@@ -129,13 +175,11 @@ async function create() {
 <template>
   <div class="wizard-flow">
     <div class="wizard-steps">
-      <span :class="{ on: step >= 1 }">{{ t('gui.wiz.stepBasic') }}</span>
-      <span :class="{ on: step >= 2 }">{{ t('gui.wiz.stepStacks') }}</span>
-      <span :class="{ on: step >= 3 }">{{ t('gui.wiz.stepPreview') }}</span>
+      <span v-for="(label, i) in stepLabels" :key="i" :class="{ on: step >= i + 1 }">{{ label }}</span>
     </div>
 
     <!-- 步骤一：基本信息 -->
-    <div v-if="step === 1" class="wizard-body">
+    <div v-if="currentId === 'basic'" class="wizard-body">
       <div class="fld-2col">
         <label class="wiz-field"><span class="fld-label">{{ t('gui.wiz.projectName') }} <span class="muted">{{ t('gui.wiz.projectNameHint') }}</span></span>
           <input v-model="name" type="text" placeholder="如 demo-app" autocomplete="off">
@@ -171,10 +215,35 @@ async function create() {
       <label class="wiz-field"><span class="fld-label">{{ t('gui.wiz.noteLabel') }} <span class="muted">{{ t('gui.wiz.noteHint') }}</span></span>
         <input v-model="note" type="text" :placeholder="t('gui.wiz.notePlaceholder')" autocomplete="off">
       </label>
+      <div class="wiz-os-block">
+        <label class="check-item"><input id="wiz-os-check" v-model="openSource" type="checkbox"><span>{{ t('gui.add.osCheck') }}</span></label>
+        <div id="wiz-os-hint" class="muted wiz-hint">{{ t('gui.wiz.osHint') }}</div>
+      </div>
     </div>
 
-    <!-- 步骤二：选栈 -->
-    <div v-else-if="step === 2" class="wizard-body">
+    <!-- 许可证步（仅开源开关打开时出现） -->
+    <div v-else-if="currentId === 'license'" id="wiz-license-panel" class="wizard-body">
+      <div class="wiz-field">
+        <span class="fld-label">{{ t('gui.wiz.licenseLabel') }}</span>
+        <div role="radiogroup" :aria-label="t('gui.wiz.licenseLabel')">
+          <label class="radio-item"><input id="wiz-license-mit" v-model="license" type="radio" name="wiz-license" value="MIT"><span>MIT</span></label>
+          <div class="wiz-license-desc muted">{{ t('gui.wiz.licenseMitDesc') }}</div>
+          <label class="radio-item"><input id="wiz-license-apache" v-model="license" type="radio" name="wiz-license" value="Apache-2.0"><span>Apache-2.0</span></label>
+          <div class="wiz-license-desc muted">{{ t('gui.wiz.licenseApacheDesc') }}</div>
+        </div>
+      </div>
+      <label class="wiz-field"><span class="fld-label">{{ t('gui.wiz.holderLabel') }} <span class="muted">{{ t('gui.wiz.holderHint') }}</span></span>
+        <input id="wiz-copyright" v-model="copyrightHolder" type="text" maxlength="200" :placeholder="t('gui.wiz.holderPlaceholder')" autocomplete="off">
+      </label>
+      <div v-if="gitNameMissing" id="wiz-copyright-missing" class="muted wiz-hint">{{ t('gui.wiz.gitNameMissing') }}</div>
+      <div v-if="!holderOk" id="wiz-copyright-err" class="err-msg">{{ t('gui.wiz.holderRequired') }}</div>
+      <label class="wiz-field"><span class="fld-label">{{ t('gui.wiz.taglineLabel') }} <span class="muted">{{ t('gui.wiz.taglineHint') }}</span></span>
+        <input id="wiz-tagline" v-model="tagline" type="text" maxlength="120" :placeholder="t('gui.wiz.taglinePlaceholder')" autocomplete="off">
+      </label>
+    </div>
+
+    <!-- 选栈步 -->
+    <div v-else-if="currentId === 'stacks'" class="wizard-body">
       <p class="muted" style="margin-top:0">{{ t('gui.wiz.step2Body') }}</p>
       <div v-if="!catalog.length" class="muted">{{ t('gui.wiz.catalogEmpty', { n1: err ? '：' + err : '' }) }}</div>
       <label v-for="s in catalog" :key="s.name" class="check-item" style="padding:4px 2px;">
@@ -191,6 +260,10 @@ async function create() {
         <div class="rp-kv-row"><span class="rp-kv-k">{{ t('gui.wiz.willActivate') }}</span><span class="rp-kv-v">{{ stacks.length ? t('gui.wiz.activateCombo', { n1: name, n2: stacks.join('、') }) : t('gui.wiz.activateNone') }}</span></div>
         <div class="rp-kv-row"><span class="rp-kv-k">{{ t('gui.wiz.willRegister') }}</span><span class="rp-kv-v">{{ t('gui.wiz.registerValue', { n1: note ? t('gui.wiz.noteSuffix', { n1: note }) : '' }) }}</span></div>
         <div class="rp-kv-row"><span class="rp-kv-k">{{ t('gui.wiz.engineDir') }}</span><span class="rp-kv-v">{{ t('gui.wiz.engineDirNote') }}</span></div>
+        <template v-if="openSource">
+          <div id="wiz-os-files" class="rp-kv-row"><span class="rp-kv-k">{{ t('gui.wiz.osFiles') }}</span><span class="rp-kv-v">{{ t('gui.wiz.osFilesValue') }}</span></div>
+          <div id="wiz-os-row" class="rp-kv-row"><span class="rp-kv-k">{{ t('gui.wiz.osRow') }}</span><span class="rp-kv-v">{{ t('gui.wiz.osRowValue', { n1: license, n2: holderTrimmed }) }}</span></div>
+        </template>
       </div>
     </div>
 
@@ -198,7 +271,7 @@ async function create() {
     <div class="modal-foot">
       <button v-if="step > 1" class="ghost" :disabled="creating" @click="step -= 1">{{ t('gui.wiz.prev') }}</button>
       <span style="flex:1"></span>
-      <button v-if="step < 3" :disabled="(step === 1 && !step1Ok) || creating" @click="step += 1">{{ t('gui.wiz.next') }}</button>
+      <button v-if="step < steps.length" :disabled="nextDisabled || creating" @click="goNext">{{ t('gui.wiz.next') }}</button>
       <button v-else :disabled="creating || !step1Ok" @click="create">{{ creating ? t('gui.wiz.creating') : t('gui.wiz.confirmCreate') }}</button>
     </div>
   </div>

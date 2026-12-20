@@ -37,10 +37,13 @@
     </UserControl.Resources>
 
     <StackPanel Spacing="12">
-        <!-- 步骤指示：三枚胶囊（Id 挂文字，P1 Onboard 同款） -->
+        <!-- 步骤指示：三枚胶囊（Id 挂文字，P1 Onboard 同款）；开源开关打开时第 2 枚换成「选许可证」共四枚（D-OS-24） -->
         <StackPanel Orientation="Horizontal" Spacing="10">
             <Border x:Name="StepPill1" Style="{StaticResource WizStepOnBorder}">
                 <TextBlock x:Name="StepText1" AutomationProperties.AutomationId="AddWizStep1" Style="{StaticResource WizStepOnText}" />
+            </Border>
+            <Border x:Name="StepPillLicense" Style="{StaticResource WizStepOffBorder}" Visibility="Collapsed">
+                <TextBlock x:Name="StepTextLicense" AutomationProperties.AutomationId="AddWizStepLicense" Style="{StaticResource WizStepOffText}" />
             </Border>
             <Border x:Name="StepPill2" Style="{StaticResource WizStepOffBorder}">
                 <TextBlock x:Name="StepText2" AutomationProperties.AutomationId="AddWizStep2" Style="{StaticResource WizStepOffText}" />
@@ -169,7 +172,87 @@
                     AutomationProperties.AutomationId="AddWizNoteBox"
                     TextChanged="OnNoteChanged" />
             </StackPanel>
+
+            <!-- 开源开关（D-OS-24）：默认不勾；勾上后多一步选许可证 -->
+            <StackPanel Spacing="2">
+                <CheckBox
+                    x:Name="OsCheck"
+                    AutomationProperties.AutomationId="AddWizOsCheck"
+                    Checked="OnOsCheckChanged"
+                    Unchecked="OnOsCheckChanged" />
+                <TextBlock
+                    x:Name="OsHint"
+                    AutomationProperties.AutomationId="AddWizOsHint"
+                    Style="{StaticResource HintTextBlockStyle}" />
+            </StackPanel>
         </StackPanel>
+
+        <!-- 许可证步（D-OS-24；开源开关打开时才有，默认折叠） -->
+        <local:AutomationStackPanel
+            x:Name="LicensePanel"
+            AutomationProperties.AutomationId="AddWizLicensePanel"
+            Spacing="12"
+            Visibility="Collapsed">
+            <StackPanel Spacing="4">
+                <TextBlock x:Name="LicenseLabel" Style="{StaticResource BodyTextBlockStyle}" />
+                <RadioButton
+                    x:Name="MitRadio"
+                    AutomationProperties.AutomationId="AddWizMitRadio"
+                    GroupName="AddWizLicense"
+                    Content="MIT"
+                    IsChecked="True"
+                    Checked="OnLicenseRadioChanged" />
+                <TextBlock
+                    x:Name="MitDesc"
+                    AutomationProperties.AutomationId="AddWizMitDesc"
+                    Style="{StaticResource HintTextBlockStyle}"
+                    TextWrapping="Wrap" />
+                <RadioButton
+                    x:Name="ApacheRadio"
+                    AutomationProperties.AutomationId="AddWizApacheRadio"
+                    GroupName="AddWizLicense"
+                    Content="Apache-2.0"
+                    Checked="OnLicenseRadioChanged" />
+                <TextBlock
+                    x:Name="ApacheDesc"
+                    AutomationProperties.AutomationId="AddWizApacheDesc"
+                    Style="{StaticResource HintTextBlockStyle}"
+                    TextWrapping="Wrap" />
+            </StackPanel>
+            <StackPanel Spacing="4">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <TextBlock x:Name="HolderLabel" Style="{StaticResource BodyTextBlockStyle}" />
+                    <TextBlock x:Name="HolderHint" Style="{StaticResource HintTextBlockStyle}" VerticalAlignment="Bottom" />
+                </StackPanel>
+                <TextBox
+                    x:Name="CopyrightBox"
+                    AutomationProperties.AutomationId="AddWizCopyrightBox"
+                    MaxLength="200"
+                    TextChanged="OnCopyrightChanged" />
+                <TextBlock
+                    x:Name="GitNameMissing"
+                    AutomationProperties.AutomationId="AddWizGitNameMissing"
+                    Style="{StaticResource HintTextBlockStyle}"
+                    Visibility="Collapsed" />
+                <TextBlock
+                    x:Name="CopyrightErr"
+                    AutomationProperties.AutomationId="AddWizCopyrightErr"
+                    Style="{StaticResource CriticalTextBlockStyle}"
+                    TextWrapping="Wrap"
+                    Visibility="Collapsed" />
+            </StackPanel>
+            <StackPanel Spacing="4">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <TextBlock x:Name="TaglineLabel" Style="{StaticResource BodyTextBlockStyle}" />
+                    <TextBlock x:Name="TaglineHint" Style="{StaticResource HintTextBlockStyle}" VerticalAlignment="Bottom" />
+                </StackPanel>
+                <TextBox
+                    x:Name="TaglineBox"
+                    AutomationProperties.AutomationId="AddWizTaglineBox"
+                    MaxLength="120"
+                    TextChanged="OnTaglineChanged" />
+            </StackPanel>
+        </local:AutomationStackPanel>
 
         <!-- ② 选技术栈（可零选） -->
         <StackPanel x:Name="Step2Panel" Spacing="10" Visibility="Collapsed">

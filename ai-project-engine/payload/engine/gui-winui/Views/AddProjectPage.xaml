@@ -141,7 +141,8 @@
                                     x:Name="RootBox"
                                     AutomationProperties.AutomationId="AddRootBox"
                                     MinWidth="360"
-                                    KeyDown="OnRootKeyDown" />
+                                    KeyDown="OnRootKeyDown"
+                                    TextChanged="OnRootChanged" />
                                 <Button
                                     x:Name="PickBtn"
                                     AutomationProperties.AutomationId="AddPickBtn"
@@ -159,6 +160,19 @@
                                 AutomationProperties.AutomationId="AddNoteBox"
                                 MinWidth="360"
                                 HorizontalAlignment="Stretch" />
+                        </StackPanel>
+                        <!-- 开源开关（D-OS-24）：默认未勾，始终可点；说明行空串时折叠。开关行是不带 Id 的普通 StackPanel -->
+                        <StackPanel Spacing="2">
+                            <CheckBox
+                                x:Name="AddOsCheck"
+                                AutomationProperties.AutomationId="AddOsCheck"
+                                Checked="OnOsCheckChanged"
+                                Unchecked="OnOsCheckChanged" />
+                            <TextBlock
+                                x:Name="AddOsHint"
+                                AutomationProperties.AutomationId="AddOsHint"
+                                Style="{StaticResource HintTextBlockStyle}"
+                                Visibility="Collapsed" />
                         </StackPanel>
                         <Button
                             x:Name="SubmitBtn"

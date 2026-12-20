@@ -10,6 +10,7 @@ export const store = reactive({
   msgText: '',  // 兼容保留（旧单条消息位，已不再渲染）
   msgErr: false,
   theme: null, // 当前主题（响应式；applyTheme 维护，图标/菜单据此渲染）
+  moduleLayout: null, // 功能模块显示形态（读到设置前为空，分区按 cards 处理；engine-gui-project-modules D-PM-12）
   confirmState: null, // 应用内确认对话框（真客户端化）：{title, message, confirmText, danger, settle}
 });
 
@@ -74,6 +75,22 @@ export function currentLangPref() {
   return i18nState.lang;
 }
 
+// 功能模块显示形态（engine-gui-project-modules D-PM-12）：全局一份，服务端为持久事实源。
+// 设置页与详情页功能模块区读同一个 store.moduleLayout；保存先落库成功再换（失败形态不变并提示）。
+export const MODULE_LAYOUTS = ['cards', 'list', 'board'];
+export function normalizeModuleLayout(v) { return MODULE_LAYOUTS.includes(v) ? v : 'cards'; }
+export function applyModuleLayout(v) { store.moduleLayout = normalizeModuleLayout(v); }
+export async function saveModuleLayout(v) {
+  try {
+    const r = await api('PUT', '/api/settings', { moduleLayout: v });
+    applyModuleLayout(r.settings.moduleLayout); // 以服务端回读为准
+    return true;
+  } catch (e) {
+    setMsg(t('gui.modules.layoutSaveFailed', { n1: e.message }), true);
+    return false;
+  }
+}
+
 // 消息通知（antd message 语义，D-P4）：顶部居中堆叠 Toast；success/info 3.6s、error/warning 6s 自动消隐
 let toastSeq = 0;
 export function setMsg(text, err, type) {
@@ -92,6 +109,7 @@ export async function refreshOverview() {
   const [ov, st] = await Promise.all([api('GET', '/api/overview'), api('GET', '/api/settings')]);
   store.projects = ov.projects;
   store.engine = st.settings;
+  applyModuleLayout(st.settings.moduleLayout); // 老服务端没有这个键 → undefined → 归一成 cards
   if (st.settings.theme) applyTheme(st.settings.theme);
   // 语言合流：远端 settings.lang 与当前内存态不一致时以远端为准（沿 theme 语义）
   const remoteLang = st.settings.lang || 'auto';

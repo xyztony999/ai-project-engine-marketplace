@@ -461,6 +461,8 @@ A 组用发布产物解压到临时目录、隔离 HOME/端口/Mutex 启动（�
 3. **macOS（SwiftUI）/ Linux（GTK4）客户端**——roadmap §8 只记路线，排在 Windows 发布切换之后。
 4. 另：托盘不在范围（承 D-WN-11 WARN 待办）；`engine/gui/lib/pipeline.js` 阶段标题恒中文属后端候选（en 界面下流水线阶段名仍是中文，与 Vue 现状相同），已登记追平判定表，**未获批不做**。
 
+> 后续已修：「流水线阶段标题恒中文」已在 engine-gui-project-modules 修掉（W-1 修法 a）：`engine/gui/lib/pipeline.js` 的三处阶段标题改为取值时求值，随服务端当前语言给出，英文界面下流水线阶段名不再是中文。
+
 ## 8. 残留与移交（Gate 2 第 4 轮 WARN 项现态 + 本轮收尾动作）
 
 | # | 项 | 现态 | 责任 |

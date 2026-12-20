@@ -28,3 +28,12 @@ export function engineVersionLabel(p, engineVersion) {
   };
 }
 
+// 开源标签悬停说明（engine-gui-project-opensource D-OS-17）：按 source 写依据，手动标注写明覆盖
+export function openSourceTip(os) {
+  if (!os) return '';
+  if (os.source === 'license-file') return t('gui.list.osTipFile', { n1: os.detail ?? '' });
+  if (os.source === 'package-json') return t('gui.list.osTipPkg', { n1: os.detail ?? '' });
+  if (os.source === 'manual') return t('gui.list.osTipManual');
+  return '';
+}
+

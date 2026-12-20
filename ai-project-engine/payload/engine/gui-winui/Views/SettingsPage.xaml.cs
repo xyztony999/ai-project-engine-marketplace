@@ -1,4 +1,4 @@
-// 设置页（D-WN-6.4）：四节与 SettingsView.vue 一一对应。全部 PUT /api/settings 逐键提交（保留式写入）；
+// 设置页（D-WN-6.4）：五节与 SettingsView.vue 一一对应（第三节为功能模块的显示形态，D-PM-12 / D-PM-8 8.5）。全部 PUT /api/settings 逐键提交（保留式写入）；
 // 语言切换 = PUT lang → LocalizationService.SetLanguage（外壳重建 chrome 与当前页——页面重建粒度即反馈，
 // Vue「已保存语言偏好」toast 不随迁，IA 微调登记实施记录）；主题切换 = Shell.SetThemeAsync（即时应用+落库，
 // 与 Vue 顶栏/设置页共享 settings.theme 同键事实源）。
@@ -20,9 +20,13 @@ public sealed partial class SettingsPage : PageBase
         // 导航条右端的主题钮在任何页都可切——本页选中态要跟着变
         Shell.ThemeChanged += OnShellThemeChanged;
         Unloaded += (_, _) => Shell.ThemeChanged -= OnShellThemeChanged;
+        Shell.ModuleLayoutChanged += OnShellModuleLayoutChanged;
+        Unloaded += (_, _) => Shell.ModuleLayoutChanged -= OnShellModuleLayoutChanged;
     }
 
     private void OnShellThemeChanged(object? sender, string theme) => UpdateThemeButtons();
+
+    private void OnShellModuleLayoutChanged(object? sender, string layout) => UpdateModuleLayoutButtons();
 
     protected override void ApplyStrings()
     {
@@ -44,6 +48,13 @@ public sealed partial class SettingsPage : PageBase
         AutomationProperties.SetName(ThemeDarkBtn, ThemeDarkLabel.Text);
         AutomationProperties.SetName(ThemeLightBtn, ThemeLightLabel.Text);
 
+        ModuleLayoutHead.Text = S("Modules.LayoutLabel");
+        ModuleLayoutHint.Text = S("PageSettings.ModuleLayoutHint");
+        // 选项卡文字在这里赋值：取设置失败也不出空壳；语言切换走整页重建自然换语言（Gate 1 第二轮 I2-10）
+        ModuleLayoutCardsBtn.Content = S("PageSettings.ModuleLayoutCardsDefault");
+        ModuleLayoutListBtn.Content = S("Modules.LayoutList");
+        ModuleLayoutBoardBtn.Content = S("Modules.LayoutBoard");
+
         LangHead.Text = S("PageSettings.LangTitle");
         LangHint.Text = S("PageSettings.LangHint");
 
@@ -54,6 +65,7 @@ public sealed partial class SettingsPage : PageBase
         ParentResetBtn.Content = S("PageSettings.ParentResetBtn");
 
         _ = LoadAsync();
+        UpdateModuleLayoutButtons();
     }
 
     // ---- 加载当前生效（GET /api/settings → 表单/显示面） ----
@@ -70,6 +82,7 @@ public sealed partial class SettingsPage : PageBase
             UpdateParentButtons();
             UpdateThemeButtons();
             UpdateLangButtons();
+            UpdateModuleLayoutButtons();
             // 跨语言重建的消息接力（如语言保存成功提示——重建后仍可见一次）
             var pending = Services.TakePendingNotice();
             if (pending != null) ShowMsg(MsgBar, InfoBarSeverity.Success, pending, autoClose: true);
@@ -191,7 +204,45 @@ public sealed partial class SettingsPage : PageBase
         }
     }
 
-    // ---- 第三节：语言 ----
+    // ---- 第三节：功能模块的显示形态（D-PM-12；与详情页分区标题行两处同步）----
+    private void UpdateModuleLayoutButtons()
+    {
+        var layout = Shell.CurrentModuleLayout;
+        ModuleLayoutCardsBtn.Style = ChoiceStyle(layout == "cards");
+        ModuleLayoutListBtn.Style = ChoiceStyle(layout == "list");
+        ModuleLayoutBoardBtn.Style = ChoiceStyle(layout == "board");
+        AutomationProperties.SetItemStatus(ModuleLayoutCardsBtn, layout == "cards" ? "on" : "off");
+        AutomationProperties.SetItemStatus(ModuleLayoutListBtn, layout == "list" ? "on" : "off");
+        AutomationProperties.SetItemStatus(ModuleLayoutBoardBtn, layout == "board" ? "on" : "off");
+    }
+
+    private async void OnModuleLayoutCards(object sender, RoutedEventArgs e) => await SetModuleLayoutAsync("cards");
+
+    private async void OnModuleLayoutList(object sender, RoutedEventArgs e) => await SetModuleLayoutAsync("list");
+
+    private async void OnModuleLayoutBoard(object sender, RoutedEventArgs e) => await SetModuleLayoutAsync("board");
+
+    private async Task SetModuleLayoutAsync(string layout)
+    {
+        if (layout == Shell.CurrentModuleLayout) return;
+        try
+        {
+            await Shell.SetModuleLayoutAsync(layout);
+            var name = layout switch
+            {
+                "list" => S("Modules.LayoutList"),
+                "board" => S("Modules.LayoutBoard"),
+                _ => S("Modules.LayoutCards"),
+            };
+            ShowMsg(MsgBar, InfoBarSeverity.Success, S("PageSettings.ModuleLayoutSaved", name), autoClose: true);
+        }
+        catch (EngineApiException ex)
+        {
+            ShowMsg(MsgBar, InfoBarSeverity.Error, S("Modules.LayoutSaveFailed", ex.Message));
+        }
+    }
+
+    // ---- 第四节：语言 ----
     private void UpdateLangButtons()
     {
         var lang = LocalizationService.CurrentLang;
@@ -231,7 +282,7 @@ public sealed partial class SettingsPage : PageBase
         }
     }
 
-    // ---- 第四节：新建项目默认位置 ----
+    // ---- 第五节：新建项目默认位置 ----
     private void UpdateParentButtons()
     {
         var s = _current;

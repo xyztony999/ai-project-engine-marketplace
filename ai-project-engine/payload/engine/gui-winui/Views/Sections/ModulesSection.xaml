@@ -1,0 +1,477 @@
+<UserControl
+    x:Class="EngineGuiWinUI.ModulesSection"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:EngineGuiWinUI"
+    xmlns:vm="using:EngineGuiWinUI"
+    IsTabStop="False">
+    <!-- 功能模块（engine-gui-project-modules 00-decisions D-PM-8）：一个分区三种显示形态，共用取数/四态/排序/折叠/
+         汇总/刷新重取/切换条，正文只显示当前形态（Cards / List / Board 同一格，由 ApplyLayout 切 Visibility）。
+         形态 B 进度卡片 = AdaptiveGridLayout 网格；形态 A 清单表 = 系统 Expander 行（同一时刻只开一行）；
+         形态 C 状态看板 = 三列 × 三行 AutomationGrid（宽态三列并排、窄态上下排，RowSpacing 由代码按宽窄设）。
+         样式全在本页内资源（ModuleViewOnStyle 也在此作用域，代码侧经本分区的 Resources 取），画刷走 ThemeResource。 -->
+    <UserControl.Resources>
+        <!-- 形态 B 卡片与形态 C 条目：卡片底 + 描边 + 内距 12 -->
+        <Style x:Key="ModuleCardStyle" TargetType="Border" BasedOn="{StaticResource CardBorderStyle}">
+            <Setter Property="Padding" Value="12" />
+        </Style>
+        <!-- 进度格四态：已完成绿实心、进行中蓝实心、未开始灰空心、不计灰虚线空心（画刷写在 Style 里，明暗切换跟随） -->
+        <Style x:Key="ModuleCellCompleteStyle" TargetType="Rectangle">
+            <Setter Property="Fill" Value="{ThemeResource SystemFillColorSuccessBrush}" />
+            <Setter Property="StrokeThickness" Value="0" />
+        </Style>
+        <Style x:Key="ModuleCellProgressStyle" TargetType="Rectangle" BasedOn="{StaticResource ModuleCellCompleteStyle}">
+            <Setter Property="Fill" Value="{ThemeResource AccentFillColorDefaultBrush}" />
+        </Style>
+        <Style x:Key="ModuleCellPendingStyle" TargetType="Rectangle">
+            <Setter Property="Fill" Value="Transparent" />
+            <Setter Property="Stroke" Value="{ThemeResource ControlStrongStrokeColorDefaultBrush}" />
+            <Setter Property="StrokeThickness" Value="1" />
+        </Style>
+        <Style x:Key="ModuleCellNotCountedStyle" TargetType="Rectangle" BasedOn="{StaticResource ModuleCellPendingStyle}">
+            <Setter Property="StrokeDashArray" Value="2,2" />
+        </Style>
+        <!-- 标题行切换钮的选中态：页内作用域，代码侧经本分区的 Resources 取 -->
+        <Style x:Key="ModuleViewOnStyle" TargetType="Button" BasedOn="{StaticResource QuietButtonStyle}">
+            <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorSecondaryBrush}" />
+            <Setter Property="Foreground" Value="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+            <Setter Property="BorderBrush" Value="{ThemeResource AccentFillColorDefaultBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+        </Style>
+        <!-- 状态看板列：次级底、无描边、内距 12 -->
+        <Style x:Key="ModuleColumnStyle" TargetType="Border" BasedOn="{StaticResource CardBorderStyle}">
+            <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorSecondaryBrush}" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="12" />
+        </Style>
+        <!-- 看板小点三态（与流水线条阶段点同字形同画刷） -->
+        <Style x:Key="ModuleDotCompleteStyle" TargetType="FontIcon">
+            <Setter Property="FontFamily" Value="{ThemeResource SymbolThemeFontFamily}" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Foreground" Value="{ThemeResource SystemFillColorSuccessBrush}" />
+        </Style>
+        <Style x:Key="ModuleDotProgressStyle" TargetType="FontIcon" BasedOn="{StaticResource ModuleDotCompleteStyle}">
+            <Setter Property="Foreground" Value="{ThemeResource AccentFillColorDefaultBrush}" />
+        </Style>
+        <Style x:Key="ModuleDotPendingStyle" TargetType="FontIcon" BasedOn="{StaticResource ModuleDotCompleteStyle}">
+            <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+        </Style>
+    </UserControl.Resources>
+
+    <local:SectionBox x:Name="Box" Prefix="Modules">
+        <StackPanel Spacing="8">
+            <!-- 加载 / 空 / 读不到 / 出错 -->
+            <local:StatePanel
+                x:Name="State"
+                Visibility="Collapsed" />
+
+            <!-- 三种形态占同一格，按当前形态只显示一个 -->
+            <Grid>
+                <!-- 形态 B 进度卡片（缺省）：自适应网格，每张不窄于 280px、末行靠左 -->
+                <ItemsRepeater
+                    x:Name="Cards"
+                    AutomationProperties.AutomationId="ModulesGrid"
+                    AutomationProperties.AccessibilityView="Control"
+                    Visibility="Collapsed">
+                    <ItemsRepeater.Layout>
+                        <local:AdaptiveGridLayout MinItemWidth="280" ColumnSpacing="12" RowSpacing="12" />
+                    </ItemsRepeater.Layout>
+                    <ItemsRepeater.ItemTemplate>
+                        <DataTemplate x:DataType="vm:ModuleCardVm">
+                            <local:AutomationContentControl
+                                AutomationProperties.Name="{x:Bind AccessibleName}"
+                                HorizontalContentAlignment="Stretch"
+                                VerticalContentAlignment="Stretch">
+                                <Border Style="{StaticResource ModuleCardStyle}">
+                                    <StackPanel Spacing="8">
+                                        <Grid ColumnSpacing="8">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock
+                                                Text="{x:Bind Name}"
+                                                Style="{StaticResource BodyTextBlockStyle}"
+                                                TextWrapping="NoWrap"
+                                                TextTrimming="CharacterEllipsis"
+                                                ToolTipService.ToolTip="{x:Bind NameTip}"
+                                                VerticalAlignment="Center" />
+                                            <ContentControl
+                                                Grid.Column="1"
+                                                IsTabStop="False"
+                                                Content="{x:Bind Status}"
+                                                ContentTemplate="{StaticResource ChipTemplate}"
+                                                VerticalAlignment="Center" />
+                                        </Grid>
+                                        <TextBlock
+                                            Text="{x:Bind Domain}"
+                                            Style="{StaticResource HintTextBlockStyle}"
+                                            TextWrapping="NoWrap"
+                                            TextTrimming="CharacterEllipsis"
+                                            Visibility="{x:Bind DomainVis}" />
+                                        <local:AutomationGrid ColumnSpacing="3" AutomationProperties.Name="{x:Bind TrackName}">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <Rectangle Grid.Column="0" Height="8" RadiusX="2" RadiusY="2" Style="{x:Bind Cells[0].Style}" ToolTipService.ToolTip="{x:Bind Cells[0].Tip}" />
+                                            <Rectangle Grid.Column="1" Height="8" RadiusX="2" RadiusY="2" Style="{x:Bind Cells[1].Style}" ToolTipService.ToolTip="{x:Bind Cells[1].Tip}" />
+                                            <Rectangle Grid.Column="2" Height="8" RadiusX="2" RadiusY="2" Style="{x:Bind Cells[2].Style}" ToolTipService.ToolTip="{x:Bind Cells[2].Tip}" />
+                                            <Rectangle Grid.Column="3" Height="8" RadiusX="2" RadiusY="2" Style="{x:Bind Cells[3].Style}" ToolTipService.ToolTip="{x:Bind Cells[3].Tip}" />
+                                            <Rectangle Grid.Column="4" Height="8" RadiusX="2" RadiusY="2" Style="{x:Bind Cells[4].Style}" ToolTipService.ToolTip="{x:Bind Cells[4].Tip}" />
+                                        </local:AutomationGrid>
+                                        <TextBlock Text="{x:Bind SegCount}" Style="{StaticResource HintTextBlockStyle}" TextWrapping="NoWrap" Visibility="{x:Bind SegCountVis}" />
+                                        <TextBlock Text="{x:Bind Skipped}" Style="{StaticResource HintTextBlockStyle}" TextWrapping="Wrap" Visibility="{x:Bind SkippedVis}" />
+                                    </StackPanel>
+                                </Border>
+                            </local:AutomationContentControl>
+                        </DataTemplate>
+                    </ItemsRepeater.ItemTemplate>
+                </ItemsRepeater>
+
+                <!-- 形态 A 清单表：一行一个模块，系统 Expander，同一时刻只开一行 -->
+                <ItemsRepeater
+                    x:Name="List"
+                    AutomationProperties.AutomationId="ModulesList"
+                    AutomationProperties.AccessibilityView="Control"
+                    Visibility="Collapsed">
+                    <ItemsRepeater.Layout>
+                        <StackLayout />
+                    </ItemsRepeater.Layout>
+                    <ItemsRepeater.ItemTemplate>
+                        <DataTemplate x:DataType="vm:ModuleRowVm">
+                            <!-- Tag = 行号（可见清单里的位置）：带 x:DataType 的模板根没有 DataContext，开合事件按 Tag 认行；
+                                 Tag 写在 IsExpanded 之前（容器回收复用时 Collapsed 同步触发也读到新一行的 Tag）；
+                                 IsExpanded 绑到 IsOpen——重赋 ItemsSource 时被回收复用的行不会带着旧的开合状态。 -->
+                            <Expander
+                                Tag="{x:Bind Index}"
+                                IsExpanded="{x:Bind IsOpen}"
+                                Expanding="OnRowExpanding"
+                                Collapsed="OnRowCollapsed"
+                                AutomationProperties.Name="{x:Bind AccessibleName}"
+                                HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Stretch"
+                                Margin="0,0,0,4">
+                                <Expander.Header>
+                                    <Grid ColumnSpacing="10">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock
+                                            Grid.Column="0"
+                                            Text="{x:Bind Name}"
+                                            Style="{StaticResource BodyTextBlockStyle}"
+                                            MaxWidth="260"
+                                            TextWrapping="NoWrap"
+                                            TextTrimming="CharacterEllipsis"
+                                            ToolTipService.ToolTip="{x:Bind NameTip}"
+                                            VerticalAlignment="Center" />
+                                        <TextBlock
+                                            Grid.Column="1"
+                                            Text="{x:Bind Domain}"
+                                            Style="{StaticResource HintTextBlockStyle}"
+                                            TextWrapping="NoWrap"
+                                            TextTrimming="CharacterEllipsis"
+                                            Visibility="{x:Bind DomainVis}"
+                                            VerticalAlignment="Center" />
+                                        <TextBlock
+                                            Grid.Column="3"
+                                            Text="{x:Bind SegCount}"
+                                            Style="{StaticResource HintTextBlockStyle}"
+                                            TextWrapping="NoWrap"
+                                            Visibility="{x:Bind SegCountVis}"
+                                            VerticalAlignment="Center" />
+                                        <ContentControl
+                                            Grid.Column="4"
+                                            IsTabStop="False"
+                                            Content="{x:Bind Status}"
+                                            ContentTemplate="{StaticResource ChipTemplate}"
+                                            VerticalAlignment="Center" />
+                                    </Grid>
+                                </Expander.Header>
+                                <TextBlock
+                                    AutomationProperties.AutomationId="ModulesDetailText"
+                                    Text="{x:Bind DetailLine}"
+                                    Style="{StaticResource HintTextBlockStyle}"
+                                    TextWrapping="Wrap"
+                                    IsTextSelectionEnabled="True" />
+                            </Expander>
+                        </DataTemplate>
+                    </ItemsRepeater.ItemTemplate>
+                </ItemsRepeater>
+
+                <!-- 形态 C 状态看板：三列 × 三行的格子，宽态三列并排、窄态上下排。
+                     RowSpacing 由 ApplyBoardLayout 按宽窄设（宽态 0、窄态 12）：宽态三块都在第 0 行，第 1、2 行不该占行距。 -->
+                <local:AutomationGrid
+                    x:Name="Board"
+                    AutomationProperties.AutomationId="ModulesBoard"
+                    ColumnSpacing="12"
+                    RowSpacing="0"
+                    Visibility="Collapsed">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <!-- 第一列：进行中 -->
+                    <Border
+                        x:Name="ColInProgress"
+                        Grid.Column="0"
+                        Grid.Row="0"
+                        Style="{StaticResource ModuleColumnStyle}">
+                        <StackPanel Spacing="8">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <TextBlock
+                                    x:Name="ColInProgressTitle"
+                                    AutomationProperties.AutomationId="ModulesColInProgressTitle"
+                                    Style="{StaticResource BodyStrongTextBlockStyle}"
+                                    VerticalAlignment="Center" />
+                                <Border Style="{StaticResource ChipBorderStyle}" VerticalAlignment="Center">
+                                    <TextBlock
+                                        x:Name="ColInProgressCount"
+                                        AutomationProperties.AutomationId="ModulesColInProgressCount"
+                                        Style="{StaticResource ChipPlainStyle}" />
+                                </Border>
+                            </StackPanel>
+                            <ItemsRepeater
+                                x:Name="ColInProgressList"
+                                AutomationProperties.AutomationId="ModulesColInProgress"
+                                AutomationProperties.AccessibilityView="Control"
+                                Visibility="Collapsed">
+                                <ItemsRepeater.Layout>
+                                    <StackLayout />
+                                </ItemsRepeater.Layout>
+                                <ItemsRepeater.ItemTemplate>
+                                    <!-- 三列各写一份内容相同的内联模板（一个 DataTemplate 实例不能给多个 ItemsRepeater 当 ItemTemplate） -->
+                                    <DataTemplate x:DataType="vm:ModuleTileVm">
+                                        <local:AutomationContentControl AutomationProperties.Name="{x:Bind AccessibleName}">
+                                            <Border Style="{StaticResource ModuleCardStyle}">
+                                                <StackPanel Spacing="4">
+                                                    <TextBlock
+                                                        Text="{x:Bind Name}"
+                                                        Style="{StaticResource BodyTextBlockStyle}"
+                                                        TextWrapping="NoWrap"
+                                                        TextTrimming="CharacterEllipsis"
+                                                        ToolTipService.ToolTip="{x:Bind NameTip}" />
+                                                    <local:AutomationStackPanel
+                                                        Orientation="Horizontal"
+                                                        Spacing="8"
+                                                        AutomationProperties.Name="{x:Bind TrackName}">
+                                                        <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                                                            <FontIcon Style="{x:Bind Dots[0].Style}" Glyph="{x:Bind Dots[0].Glyph}" Visibility="{x:Bind Dots[0].Vis}" />
+                                                            <FontIcon Style="{x:Bind Dots[1].Style}" Glyph="{x:Bind Dots[1].Glyph}" Visibility="{x:Bind Dots[1].Vis}" />
+                                                            <FontIcon Style="{x:Bind Dots[2].Style}" Glyph="{x:Bind Dots[2].Glyph}" Visibility="{x:Bind Dots[2].Vis}" />
+                                                            <FontIcon Style="{x:Bind Dots[3].Style}" Glyph="{x:Bind Dots[3].Glyph}" Visibility="{x:Bind Dots[3].Vis}" />
+                                                            <FontIcon Style="{x:Bind Dots[4].Style}" Glyph="{x:Bind Dots[4].Glyph}" Visibility="{x:Bind Dots[4].Vis}" />
+                                                        </StackPanel>
+                                                        <TextBlock
+                                                            Text="{x:Bind SegCount}"
+                                                            Style="{StaticResource HintTextBlockStyle}"
+                                                            TextWrapping="NoWrap"
+                                                            Visibility="{x:Bind SegCountVis}"
+                                                            VerticalAlignment="Center" />
+                                                    </local:AutomationStackPanel>
+                                                </StackPanel>
+                                            </Border>
+                                        </local:AutomationContentControl>
+                                    </DataTemplate>
+                                </ItemsRepeater.ItemTemplate>
+                            </ItemsRepeater>
+                            <!-- 说明句两个元素、同一时刻最多一个可见：真实个数为 0 → Empty；真实个数 > 0 而可见条目为 0 → Folded；有可见条目 → 两个都 Collapsed -->
+                            <TextBlock
+                                x:Name="ColInProgressEmpty"
+                                AutomationProperties.AutomationId="ModulesColInProgressEmpty"
+                                Style="{StaticResource HintTextBlockStyle}"
+                                TextWrapping="Wrap"
+                                Visibility="Collapsed" />
+                            <TextBlock
+                                x:Name="ColInProgressFolded"
+                                AutomationProperties.AutomationId="ModulesColInProgressFolded"
+                                Style="{StaticResource HintTextBlockStyle}"
+                                TextWrapping="Wrap"
+                                Visibility="Collapsed" />
+                        </StackPanel>
+                    </Border>
+
+                    <!-- 第二列：未开始 -->
+                    <Border
+                        x:Name="ColPending"
+                        Grid.Column="1"
+                        Grid.Row="0"
+                        Style="{StaticResource ModuleColumnStyle}">
+                        <StackPanel Spacing="8">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <TextBlock
+                                    x:Name="ColPendingTitle"
+                                    AutomationProperties.AutomationId="ModulesColPendingTitle"
+                                    Style="{StaticResource BodyStrongTextBlockStyle}"
+                                    VerticalAlignment="Center" />
+                                <Border Style="{StaticResource ChipBorderStyle}" VerticalAlignment="Center">
+                                    <TextBlock
+                                        x:Name="ColPendingCount"
+                                        AutomationProperties.AutomationId="ModulesColPendingCount"
+                                        Style="{StaticResource ChipPlainStyle}" />
+                                </Border>
+                            </StackPanel>
+                            <ItemsRepeater
+                                x:Name="ColPendingList"
+                                AutomationProperties.AutomationId="ModulesColPending"
+                                AutomationProperties.AccessibilityView="Control"
+                                Visibility="Collapsed">
+                                <ItemsRepeater.Layout>
+                                    <StackLayout />
+                                </ItemsRepeater.Layout>
+                                <ItemsRepeater.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:ModuleTileVm">
+                                        <local:AutomationContentControl AutomationProperties.Name="{x:Bind AccessibleName}">
+                                            <Border Style="{StaticResource ModuleCardStyle}">
+                                                <StackPanel Spacing="4">
+                                                    <TextBlock
+                                                        Text="{x:Bind Name}"
+                                                        Style="{StaticResource BodyTextBlockStyle}"
+                                                        TextWrapping="NoWrap"
+                                                        TextTrimming="CharacterEllipsis"
+                                                        ToolTipService.ToolTip="{x:Bind NameTip}" />
+                                                    <local:AutomationStackPanel
+                                                        Orientation="Horizontal"
+                                                        Spacing="8"
+                                                        AutomationProperties.Name="{x:Bind TrackName}">
+                                                        <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                                                            <FontIcon Style="{x:Bind Dots[0].Style}" Glyph="{x:Bind Dots[0].Glyph}" Visibility="{x:Bind Dots[0].Vis}" />
+                                                            <FontIcon Style="{x:Bind Dots[1].Style}" Glyph="{x:Bind Dots[1].Glyph}" Visibility="{x:Bind Dots[1].Vis}" />
+                                                            <FontIcon Style="{x:Bind Dots[2].Style}" Glyph="{x:Bind Dots[2].Glyph}" Visibility="{x:Bind Dots[2].Vis}" />
+                                                            <FontIcon Style="{x:Bind Dots[3].Style}" Glyph="{x:Bind Dots[3].Glyph}" Visibility="{x:Bind Dots[3].Vis}" />
+                                                            <FontIcon Style="{x:Bind Dots[4].Style}" Glyph="{x:Bind Dots[4].Glyph}" Visibility="{x:Bind Dots[4].Vis}" />
+                                                        </StackPanel>
+                                                        <TextBlock
+                                                            Text="{x:Bind SegCount}"
+                                                            Style="{StaticResource HintTextBlockStyle}"
+                                                            TextWrapping="NoWrap"
+                                                            Visibility="{x:Bind SegCountVis}"
+                                                            VerticalAlignment="Center" />
+                                                    </local:AutomationStackPanel>
+                                                </StackPanel>
+                                            </Border>
+                                        </local:AutomationContentControl>
+                                    </DataTemplate>
+                                </ItemsRepeater.ItemTemplate>
+                            </ItemsRepeater>
+                            <TextBlock
+                                x:Name="ColPendingEmpty"
+                                AutomationProperties.AutomationId="ModulesColPendingEmpty"
+                                Style="{StaticResource HintTextBlockStyle}"
+                                TextWrapping="Wrap"
+                                Visibility="Collapsed" />
+                            <TextBlock
+                                x:Name="ColPendingFolded"
+                                AutomationProperties.AutomationId="ModulesColPendingFolded"
+                                Style="{StaticResource HintTextBlockStyle}"
+                                TextWrapping="Wrap"
+                                Visibility="Collapsed" />
+                        </StackPanel>
+                    </Border>
+
+                    <!-- 第三列：已完成 -->
+                    <Border
+                        x:Name="ColComplete"
+                        Grid.Column="2"
+                        Grid.Row="0"
+                        Style="{StaticResource ModuleColumnStyle}">
+                        <StackPanel Spacing="8">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <TextBlock
+                                    x:Name="ColCompleteTitle"
+                                    AutomationProperties.AutomationId="ModulesColCompleteTitle"
+                                    Style="{StaticResource BodyStrongTextBlockStyle}"
+                                    VerticalAlignment="Center" />
+                                <Border Style="{StaticResource ChipBorderStyle}" VerticalAlignment="Center">
+                                    <TextBlock
+                                        x:Name="ColCompleteCount"
+                                        AutomationProperties.AutomationId="ModulesColCompleteCount"
+                                        Style="{StaticResource ChipPlainStyle}" />
+                                </Border>
+                            </StackPanel>
+                            <ItemsRepeater
+                                x:Name="ColCompleteList"
+                                AutomationProperties.AutomationId="ModulesColComplete"
+                                AutomationProperties.AccessibilityView="Control"
+                                Visibility="Collapsed">
+                                <ItemsRepeater.Layout>
+                                    <StackLayout />
+                                </ItemsRepeater.Layout>
+                                <ItemsRepeater.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:ModuleTileVm">
+                                        <local:AutomationContentControl AutomationProperties.Name="{x:Bind AccessibleName}">
+                                            <Border Style="{StaticResource ModuleCardStyle}">
+                                                <StackPanel Spacing="4">
+                                                    <TextBlock
+                                                        Text="{x:Bind Name}"
+                                                        Style="{StaticResource BodyTextBlockStyle}"
+                                                        TextWrapping="NoWrap"
+                                                        TextTrimming="CharacterEllipsis"
+                                                        ToolTipService.ToolTip="{x:Bind NameTip}" />
+                                                    <local:AutomationStackPanel
+                                                        Orientation="Horizontal"
+                                                        Spacing="8"
+                                                        AutomationProperties.Name="{x:Bind TrackName}">
+                                                        <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                                                            <FontIcon Style="{x:Bind Dots[0].Style}" Glyph="{x:Bind Dots[0].Glyph}" Visibility="{x:Bind Dots[0].Vis}" />
+                                                            <FontIcon Style="{x:Bind Dots[1].Style}" Glyph="{x:Bind Dots[1].Glyph}" Visibility="{x:Bind Dots[1].Vis}" />
+                                                            <FontIcon Style="{x:Bind Dots[2].Style}" Glyph="{x:Bind Dots[2].Glyph}" Visibility="{x:Bind Dots[2].Vis}" />
+                                                            <FontIcon Style="{x:Bind Dots[3].Style}" Glyph="{x:Bind Dots[3].Glyph}" Visibility="{x:Bind Dots[3].Vis}" />
+                                                            <FontIcon Style="{x:Bind Dots[4].Style}" Glyph="{x:Bind Dots[4].Glyph}" Visibility="{x:Bind Dots[4].Vis}" />
+                                                        </StackPanel>
+                                                        <TextBlock
+                                                            Text="{x:Bind SegCount}"
+                                                            Style="{StaticResource HintTextBlockStyle}"
+                                                            TextWrapping="NoWrap"
+                                                            Visibility="{x:Bind SegCountVis}"
+                                                            VerticalAlignment="Center" />
+                                                    </local:AutomationStackPanel>
+                                                </StackPanel>
+                                            </Border>
+                                        </local:AutomationContentControl>
+                                    </DataTemplate>
+                                </ItemsRepeater.ItemTemplate>
+                            </ItemsRepeater>
+                            <TextBlock
+                                x:Name="ColCompleteEmpty"
+                                AutomationProperties.AutomationId="ModulesColCompleteEmpty"
+                                Style="{StaticResource HintTextBlockStyle}"
+                                TextWrapping="Wrap"
+                                Visibility="Collapsed" />
+                            <TextBlock
+                                x:Name="ColCompleteFolded"
+                                AutomationProperties.AutomationId="ModulesColCompleteFolded"
+                                Style="{StaticResource HintTextBlockStyle}"
+                                TextWrapping="Wrap"
+                                Visibility="Collapsed" />
+                        </StackPanel>
+                    </Border>
+                </local:AutomationGrid>
+            </Grid>
+
+            <!-- 展开全部（三种形态共用；模块数超过 10 才出现，点开后全部显示、按钮消失） -->
+            <Button
+                x:Name="ShowAllBtn"
+                AutomationProperties.AutomationId="ModulesShowAllBtn"
+                Style="{StaticResource QuietButtonStyle}"
+                HorizontalAlignment="Left"
+                Click="OnShowAllClick"
+                Visibility="Collapsed" />
+        </StackPanel>
+    </local:SectionBox>
+</UserControl>
