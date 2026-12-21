@@ -150,7 +150,7 @@ CLI `list/check/use/off/sync` 是确定性操作；`profile create/kb` 由技能
 
 ## 统一插件市场（ZCode + Cursor，P4）
 
-一个私有市场仓同时服务 ZCode 与 Cursor：`xyztony999/ai-project-engine-marketplace`（main 分支 = 打包产物，勿手工修改）。
+一个公开市场仓同时服务 ZCode 与 Cursor：`xyztony999/ai-project-engine-marketplace`（main 分支 = 打包产物，勿手工修改；MIT，许可证全文随产物走）。
 
 ```powershell
 node engine/cli/bin/engine-cli.js pack --target market   # 本地预览：dist/engine-plugin/market/（不含于 all）
@@ -160,6 +160,7 @@ node engine/cli/bin/engine-cli.js pack --target market   # 本地预览：dist/e
 
 ```
 market/
+├── LICENSE                                              # MIT 全文（插件根与 skills/<name>/ 也各有一份）
 ├── marketplace.json / .claude-plugin/marketplace.json   # ZCode（github 源查找这两处）/ Claude Code
 ├── .cursor-plugin/marketplace.json                      # Cursor（GitHub 市场 / 团队市场共用）
 ├── install-cursor.mjs                                   # Cursor 备用接入脚本（市场添加失败时用）
@@ -167,7 +168,7 @@ market/
     ├── .zcode-plugin/ .cursor-plugin/ .claude-plugin/   # 各客户端按自己的清单目录识别
     ├── logo.svg / icon.png                              # 品牌图标（源：engine/brand/，见下）
     ├── cursor-rules/engine-rules.mdc                    # 打包生成：补 alwaysApply 前置元数据
-    └── payload/
+    └── payload/                                         # 含 payload/LICENSE（MIT）
 ```
 
 ### 品牌图标
@@ -179,7 +180,7 @@ node engine/gui/scripts/gen-icon.mjs   # 重新生成 logo.svg / logo-256.png / 
 npx wrangler pages deploy engine/brand --project-name stack-icons   # 更新公网图标（ZCode 用）
 ```
 
-ZCode 的市场条目 `icon` 只认 `https://` 绝对地址且私有仓 raw 不可匿名访问，因此 PNG 托管在
+ZCode 的市场条目 `icon` 只认 `https://` 绝对地址，因此 PNG 托管在
 Cloudflare Pages（中性项目名 `stack-icons`，地址不含 GitHub 账号与产品名），URL 记录在
 engine-manifest.json `brand.png_url`。Cursor 用随插件分发的 `logo.svg` 相对路径。
 
@@ -194,9 +195,9 @@ WinUI 桌面客户端走独立版本线与 `client-v<版本>` tag（`build-winui
 
 | 客户端 | 首次接入 | 更新 |
 |--------|---------|------|
-| ZCode | 设置 → 插件 → 添加市场，GitHub 源填 `xyztony999/ai-project-engine-marketplace`，安装 `ai-project-engine`（私有仓经本机 git 凭据克隆） | 插件页刷新市场 → 更新 → 开新会话（按版本号判断更新） |
+| ZCode | 设置 → 插件 → 添加市场，GitHub 源填 `xyztony999/ai-project-engine-marketplace`，安装 `ai-project-engine`（公开仓，直接克隆） | 插件页刷新市场 → 更新 → 开新会话（按版本号判断更新） |
 | Cursor | 添加 GitHub 仓库 `xyztony999/ai-project-engine-marketplace` 为插件市场，安装 `ai-project-engine`（个人套餐实测可用，2026-11-08） | 刷新市场 → 更新（按市场仓提交跟踪，缓存目录名即提交 SHA） |
-| Cursor 备用 | 市场添加失败时（如私有仓认证问题）：`git clone` 市场仓 → 运行 `node install-cursor.mjs`（`~/.cursor/plugins/local/` 目录联接） | `node install-cursor.mjs --update` → 重启 Cursor |
+| Cursor 备用 | 市场添加失败时：`git clone` 市场仓 → 运行 `node install-cursor.mjs`（`~/.cursor/plugins/local/` 目录联接） | `node install-cursor.mjs --update` → 重启 Cursor |
 
 Cursor 两种方式只选其一：同时存在会导致同名插件重复加载（改回市场安装前先运行 `node install-cursor.mjs --uninstall`）。
 同事接入：在市场仓 Settings → Collaborators 授予读权限（无需引擎源码仓权限），再按上表操作。

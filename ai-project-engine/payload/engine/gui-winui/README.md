@@ -6,8 +6,8 @@ Windows 客户端：全原生 XAML 应用（WebView2 承载页已随第一期骨
 功能模块区设计 `engine/design/engine-gui-project-modules/00-decisions.md`（D-PM-1~13，WinUI 实施记录同目录 12 号）。
 版本检查与启动失败分因设计 `engine/design/engine-gui-update-check/00-decisions.md`（D-UC-1~15，WinUI 实施记录同目录 12 号）。
 **P2–P6 交付总览与逐期真机验收清单：同目录 `29-summary-p2-p6.md`**（Gate 2 四轮终态 PASS）。
-发布主产物已于 v1.1.0 切换到本客户端，并走独立版本线：版本真源 = 本目录 `EngineGuiWinUI.csproj` 的 `<Version>`（当前 1.2.0），
-`client-v*` tag 生成正式 Release，`main` 推送滚动刷新 `client-latest`（见 `RELEASING.md`）；
+发布主产物已于 v1.1.0 切换到本客户端，并走独立版本线：版本真源 = 本目录 `EngineGuiWinUI.csproj` 的 `<Version>`（当前 1.2612.0），
+`client-v*` tag 生成正式 Release，`main` 推送与手动触发只构建并上传 Actions 构建产物（不建 Release，见 `RELEASING.md`）；
 Tauri 壳（`engine/gui/src-tauri/`）与 Vue 界面源码保留，已退出发布线，待退役清理轮删除。
 
 ## 工程结构（D-WN-1）
@@ -280,12 +280,13 @@ CommunityToolkit.Mvvm 8.4.0 的 Roslyn 分析器变体不对，见 15-design-p6.
 
 - **`build-winui` workflow**（`.github/workflows/build-winui.yml`，独立文件）：`client-v*` tag → 正式 Release
   （先校验 tag 与 csproj `<Version>` 一致；WinUI 自包含 zip + Inno Setup 安装包，标题
-  `engine-gui client vX（WinUI 原生客户端 · 内置引擎 Y）`）；push `main` → 滚动刷新 `client-latest` 预发布；
-  也支持 `workflow_dispatch` 手动触发。引擎版本 `v*` tag 不触发本工作流（只走 publish-marketplace）。
+  `engine-gui client vX（WinUI 原生客户端 · 内置引擎 Y）`）；push `main` / `workflow_dispatch` 手动触发 →
+  只构建并上传 Actions 构建产物（保留 90 天），不建任何 Release（2026-12-21 起；Releases 只留正式版）。
+  引擎版本 `v*` tag 不触发本工作流（只走 publish-marketplace）。
 - 流程：检出 → setup-dotnet（读仓库根 `global.json`，NuGet 缓存按 `packages.lock.json` 哈希）→ setup-node →
   `check-res-keys.mjs`（14 条规则）→ `restore --locked-mode` → 自包含 `publish` → 产物存在性检查
   （`EngineGuiWinUI.pri` 缺失即失败；不得用 `-p:EnableMsixTooling=false` 绕过——产物启动即崩）→ Inno Setup 安装包
-  → zip → upload-artifact（保留 90 天）→ Release / client-latest。
+  → zip → upload-artifact（保留 90 天）→ Release（仅 `client-v*` tag）。
 - 发版硬约定（见仓库根 `RELEASING.md`）：动到 `engine-root` 闭包（`engine/gui/**`、`engine/cli/lib/**`、
   `engine/doc-center/**`、`profiles/**`、`engine-manifest.json`）的引擎改动必须随一次 `client-v*` 发版；
   只改 `.claude/` 的引擎发布不需要客户端发版（CI 自动拦截列为后续增量，engine-gui-update-check D-UC-11 / D-UC-15）。

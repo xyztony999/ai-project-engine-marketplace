@@ -132,6 +132,7 @@ test('market（P4 统一市场）：一个插件目录挂三份清单共享 payl
   write(path.join(dir, 'engine/brand/logo.svg'), '<svg viewBox="0 0 64 64"/>');
   write(path.join(dir, 'engine/brand/logo-256.png'), Buffer.from([0x89, 0x50, 0x4e, 0x47]));
   write(path.join(dir, 'engine/cli/bin/engine-cli.js'), '#!/usr/bin/env node\n');
+  write(path.join(dir, 'LICENSE'), 'MIT License\n\nCopyright (c) 2026 test\n');
   // cli 的 doccenter/stack 用相对路径加载这些文件；精简技能包必须带上，否则命令缺模块
   const guiRuntime = [
     'engine/gui/lib/domains.js', 'engine/gui/lib/docs.js', 'engine/gui/lib/doccenter.js',
@@ -151,6 +152,7 @@ test('market（P4 统一市场）：一个插件目录挂三份清单共享 payl
     nodeAssert.strictEqual(pj.name, name);
     nodeAssert.strictEqual(pj.version, manifest.engine.version);
     nodeAssert.strictEqual(pj.agents, 'payload/agents');
+    nodeAssert.strictEqual(pj.license, 'MIT');
   }
   const cursorPj = JSON.parse(fs.readFileSync(path.join(plugin, '.cursor-plugin', 'plugin.json'), 'utf8'));
   nodeAssert.strictEqual(cursorPj.rules, 'cursor-rules');
@@ -214,6 +216,15 @@ test('market（P4 统一市场）：一个插件目录挂三份清单共享 payl
   const provider = fs.readFileSync(path.join(market, 'dsh-plugin', 'index.js'), 'utf8');
   nodeAssert.ok(provider.includes('registerProvider'), 'provider 入口必须注册技能');
   nodeAssert.ok(!provider.includes('../..'), 'provider 不得越出包根');
+  nodeAssert.strictEqual(pkg.license, 'MIT');
+
+  // MIT 许可：市场根 / 插件根 / payload / DSH 技能目录都随附全文；README 有许可段
+  for (const rel of ['LICENSE', path.join(name, 'LICENSE'), path.join(name, 'payload', 'LICENSE'), path.join('skills', name, 'LICENSE')]) {
+    nodeAssert.ok(existsUnder(market, rel), `缺 LICENSE：${rel}`);
+  }
+  const marketReadme = fs.readFileSync(path.join(market, 'README.md'), 'utf8');
+  nodeAssert.match(marketReadme, /## 许可\n\nMIT/);
+  nodeAssert.ok(!marketReadme.includes('UNLICENSED'));
 });
 
 test('buildShell：zcode 与 claude 双壳结构（plugin.json + 共享 payload）', () => {

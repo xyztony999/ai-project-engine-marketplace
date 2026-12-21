@@ -95,7 +95,7 @@
 - 引擎版本：`engine-manifest.json:6` `engine.version` = `1.2.0`；三处同步（manifest、`engine/cli/package.json:3`、`engine/gui/package.json:3`，均 1.2.0）；`build-winui.yml:62-67` 读 manifest 引擎版本并写入 Release 标题/正文（`:138`、`:141`）。
 - 客户端发布闭包拷贝项（`EngineGuiWinUI.csproj:79-85`）：`engine-manifest.json`、`engine/cli/package.json`（`:80`）、`engine/cli/lib/**`（`:81`）、`engine/gui/server.js`（`:82`）、`engine/gui/lib/**`（`:83`）、`engine/doc-center/**`（`:84`）、`profiles/**`（`:85`）——`engine/cli/package.json` 不在 `engine/cli/lib/**` 里，`engine/gui` 只拷 `server.js` 与 `lib/**`；`RELEASING.md` 里定案文字逐字照抄不动（D-UC-11）。
 - 正式客户端 Release 形态（`build-winui.yml:133-146`）：仅 `client-v*` tag 触发；资产 `engine-gui-winui-X.Y.Z-win-x64.zip` 与 `engine-gui-winui-X.Y.Z-setup-win-x64.exe`；标题 `engine-gui client vX.Y.Z（WinUI 原生客户端 · 内置引擎 内置引擎版本）`。
-- `client-latest` 预发布（`build-winui.yml:147-163`）：`main` 推送时删除重建，`--prerelease`，tag 为 `client-latest`，客户端版本 `0.0.0-短 sha`——不匹配 `client-vX.Y.Z` 且带 prerelease 标记。
+- `client-latest` 预发布（`build-winui.yml:147-163`）：`main` 推送时删除重建，`--prerelease`，tag 为 `client-latest`，客户端版本 `0.0.0-短 sha`——不匹配 `client-vX.Y.Z` 且带 prerelease 标记。（2026-12-21 用户定案：main 推送不再建 `client-latest` 预发布，只传 Actions 构建产物，Releases 只留正式版；客户端的过滤规则不变——仍排除草稿/预发布/非 `client-v*` 标签。）
 - 历史共版 Release：`RELEASING.md:94` 写明 `v1.0.0` ~ `v1.1.5` 是拆分前共版 Release，其 tag 是 `v*` 而非 `client-v*`。
 - `RELEASING.md`：核心原则在 `:3-7`（`:7` 现写「两条线互不强制：改引擎不必发客户端，改客户端不必发引擎」——与新约定冲突，必须改）；引擎发版节 `:11-17`；客户端发版节 `:19-23`；不发版节 `:25-29`；版本号方案 `:31-51`；checklist A 引擎 `:61-72`、B 客户端 `:74-84`；安装升级口径 `:96-99`。
 

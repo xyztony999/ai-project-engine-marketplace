@@ -4,8 +4,8 @@
 
 ## 1. 安装插件
 
-插件统一从一个私有 GitHub 市场分发（**ZCode 和 Cursor 都从这里装**）。市场地址形如
-`github.com/<owner>/ai-project-engine-marketplace`——向维护者索取，并让维护者给你的 GitHub 账号开**读权限**。
+插件统一从一个公开 GitHub 市场分发（**ZCode 和 Cursor 都从这里装**）。市场地址
+`github.com/xyztony999/ai-project-engine-marketplace`——公开仓，不用申请权限，直接添加即可。
 
 **ZCode**：设置 → 插件 → 添加市场 → GitHub 源，填市场仓 `owner/name` → 安装 `ai-project-engine`。
 

@@ -10,7 +10,7 @@
 
 添加 GitHub 仓库为插件市场（填本仓库地址），安装 `ai-project-engine`；Cursor 按本仓库提交跟踪更新，发布后刷新市场即可。
 
-### 备用：脚本接入（市场添加失败时，如私有仓认证问题）
+### 备用：脚本接入（市场添加失败时）
 
 ```bash
 git clone <本仓库地址>
@@ -39,3 +39,7 @@ npx skills add <owner>/<本仓库名>      # 装 skills/ 到 ~/.agents/skills/�
 插件形态亦可：`dsh plugin --profile <p> add <本仓库 git 链接>`（走 .agents/plugins/marketplace.json，整插件安装同 Codex）。
 
 DSH 自带工作流工具与子代理，入口会探测当前会话有哪些能力，再给出可用的执行方式。
+
+## 许可
+
+MIT，全文见本仓库根目录 [LICENSE](LICENSE)。

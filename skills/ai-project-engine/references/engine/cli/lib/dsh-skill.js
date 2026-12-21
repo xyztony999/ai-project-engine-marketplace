@@ -99,6 +99,7 @@ function writeDshProvider(marketDir, name, description, manifest) {
     version: manifest.engine.version,
     description,
     private: true,
+    license: 'MIT',
     type: 'module',
     main: 'dsh-plugin/index.js',
     dsh: { bundle: { patch: './cordis.patch.yml' } },

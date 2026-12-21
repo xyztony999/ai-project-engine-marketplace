@@ -42,6 +42,12 @@ function buildPayload(root, outDir) {
     if (!fs.existsSync(srcAbs)) continue;
     files += copyTree(srcAbs, path.join(outDir, target));
   }
+  // MIT：payload 每个副本随附许可证全文（MIT 要求分发副本时保留版权与许可声明）
+  const licenseSrc = path.join(root, 'LICENSE');
+  if (fs.existsSync(licenseSrc)) {
+    fs.copyFileSync(licenseSrc, path.join(outDir, 'LICENSE'));
+    files++;
+  }
   return { files, version: manifest.engine && manifest.engine.version };
 }
 
@@ -62,7 +68,7 @@ function pluginJson(manifest, kind, brand) {
       'zh-CN': 'AI 工程化流水线引擎：D0-D4 设计、代码生成与双门控交付；profile 可插拔（业务知识库 + 技术栈规范）。',
     },
     author: { name: 'xyztony999' },
-    license: 'UNLICENSED',
+    license: 'MIT',
     keywords: ['pipeline', 'design', 'code-generation', 'profile', 'workflow'],
     commands: 'payload/commands',
     skills: 'payload/skills',
@@ -112,7 +118,7 @@ function buildCursorRules(pluginDir) {
 
 // 品牌图标（manifest.tools.brand 指向 engine/brand/）：logo.svg 随插件分发（Cursor logo 相对路径），
 // logo-256.png 复制为插件根 icon.png；png_url 是 ZCode 市场条目的 icon（ZCode 只认 https:// 绝对地址，
-// 私有仓 raw 地址不可匿名访问，需公网托管，由 manifest.brand.png_url 提供）。
+// 由 manifest.brand.png_url 提供公网托管地址）。
 function copyBrandAssets(root, pluginDir) {
   const manifest = JSON.parse(fs.readFileSync(withinPack(root, 'engine-manifest.json'), 'utf8'));
   const brand = manifest.tools && manifest.tools.brand;
@@ -145,7 +151,7 @@ function buildShell(root, outDir, kind) {
     '本地试点安装：以本目录为源添加本地 marketplace 或直接指向安装；项目仓无需携带引擎拷贝，',
     kind === 'codex' ? '通过 Codex 技能 profile / pipeline / design / feature / validate / validation 调用；先安装市场中的插件。' : '`/profile` 命令经 payload 内 engine-cli 管理项目仓状态。',
     '',
-    '> 许可为占位（UNLICENSED）——对外发布前由维护者选定。',
+    '> 许可：MIT（全文见 payload/LICENSE）。',
   ].join('\n') + '\n';
   fs.writeFileSync(path.join(outDir, 'README.md'), readme);
   return { files, version: manifest.engine.version, dir: outDir };
@@ -176,7 +182,7 @@ function writeZcodeMarket(outRoot, manifest, marketName = `dev-${manifest.engine
 
 // P4 统一市场：一个插件目录挂 zcode/cursor/claude 三份清单、共享一份 payload；
 // 市场根同时写 ZCode（marketplace.json + .claude-plugin/）与 Cursor（.cursor-plugin/）清单。
-// 产物整体推送到私有市场仓，ZCode 以 github 源订阅，Cursor 个人套餐经 install-cursor.mjs 接入。
+// 产物整体推送到市场仓（公开），ZCode 以 github 源订阅，Cursor 个人套餐经 install-cursor.mjs 接入。
 const MARKET_NAME_SUFFIX = '-market';
 function buildMarket(root, outDir) {
   const manifest = JSON.parse(fs.readFileSync(withinPack(root, 'engine-manifest.json'), 'utf8'));
@@ -209,6 +215,14 @@ function buildMarket(root, outDir) {
   }
 
   fs.copyFileSync(path.join(__dirname, '..', 'market', 'install-cursor.mjs'), path.join(outDir, 'install-cursor.mjs'));
+  // MIT：市场根、插件根（payload 内已有一份）、DSH 技能目录都随附许可证全文（引擎仓根无 LICENSE 的最小夹具不失败）
+  const licenseSrc = path.join(root, 'LICENSE');
+  if (fs.existsSync(licenseSrc)) {
+    for (const dst of [path.join(outDir, 'LICENSE'), path.join(pluginDir, 'LICENSE'), path.join(outDir, 'skills', name, 'LICENSE')]) {
+      fs.copyFileSync(licenseSrc, dst);
+      files++;
+    }
+  }
   fs.writeFileSync(path.join(outDir, 'README.md'), [
     `# ${name} 插件市场（${version}）`,
     '',
@@ -222,7 +236,7 @@ function buildMarket(root, outDir) {
     '',
     `添加 GitHub 仓库为插件市场（填本仓库地址），安装 \`${name}\`；Cursor 按本仓库提交跟踪更新，发布后刷新市场即可。`,
     '',
-    '### 备用：脚本接入（市场添加失败时，如私有仓认证问题）',
+    '### 备用：脚本接入（市场添加失败时）',
     '',
     '```bash',
     'git clone <本仓库地址>',
@@ -251,6 +265,10 @@ function buildMarket(root, outDir) {
     '插件形态亦可：`dsh plugin --profile <p> add <本仓库 git 链接>`（走 .agents/plugins/marketplace.json，整插件安装同 Codex）。',
     '',
     'DSH 自带工作流工具与子代理，入口会探测当前会话有哪些能力，再给出可用的执行方式。',
+    '',
+    '## 许可',
+    '',
+    'MIT，全文见本仓库根目录 [LICENSE](LICENSE)。',
     '',
   ].join('\n'));
   return { files, version, dir: outDir, market: marketName };

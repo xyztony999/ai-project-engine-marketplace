@@ -5,7 +5,7 @@
 
 ## 启动
 
-- **桌面客户端**：从 GitHub Releases 下载（固定最新版走 `client-latest` 预发布；正式版用客户端独立版本号 `client-v*`）。
+- **桌面客户端**：从 GitHub Releases 下载（正式版用客户端独立版本号 `client-v*` 的 Release；`main` 推送的构建只进 Actions 构建产物，不建 Release）。
   安装后直接打开——它自己拉起本机服务并加载界面。用发布目录或安装包里的客户端，别直接运行构建输出目录（`bin/`）里的 exe
 - **浏览器形态**：引擎仓 `engine/gui` 下 `npm start`（开发调试用 `npm run dev`）
 
@@ -58,7 +58,7 @@ README、CONTRIBUTING、RELEASING 能看不能就地改，CLAUDE.md 可以改；
 
 ## 版本检查与更新
 
-关于页的「版本检查」一段同时看两条线：客户端线只认 GitHub Releases 上的 `client-v*` 正式版（`client-latest` 预发布不计），引擎线看 GitHub tags 上最新的 `v*`。
+关于页的「版本检查」一段同时看两条线：客户端线只认 GitHub Releases 上的 `client-v*` 正式版（草稿与预发布不计），引擎线看 GitHub tags 上最新的 `v*`。
 
 - 桌面客户端每次启动后会在后台自动查一次；打开关于页时，距上次检查超过 30 分钟会再查一次，30 分钟内复用上次结果；也可以随时点「检查更新」手动刷新
 - 有比当前更新的客户端正式版时显示「下载新版本」，用系统浏览器打开该版本的 Release 页
