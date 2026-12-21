@@ -135,6 +135,10 @@ function renderAction(report) {
     lines.push(`engine-cli sync · root: ${report.root}`);
     lines.push(t('cli.sync.status', { n1: report.status }));
     if (report.updated !== undefined) lines.push(t('cli.sync.result', { n1: report.updated, n2: report.changed, n3: report.symlinkChecked || 0, n4: report.relinked || 0 }));
+    if (report.skipped) {
+      lines.push(t('cli.sync.skipped', { n1: report.skipped }));
+      for (const src of report.missing) lines.push(`  ${src}`);
+    }
   }
   if (report.note) lines.push(report.note);
   return lines.join('\n');
@@ -213,7 +217,8 @@ function main(argv, io) {
         return 2;
       }
       out(args.json ? JSON.stringify(report, null, 2) : renderAction(report));
-      return report.status === 'refused' ? 2 : 0;
+      // partial = 有挂载因源缺失被跳过（目标未动），按 FAIL 退出，交给调用方处理
+      return report.status === 'refused' || report.status === 'partial' ? 2 : 0;
     }
     case 'doccenter': {
       const { runDocCenter } = require('../lib/doccenter');

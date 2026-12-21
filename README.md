@@ -1,4 +1,4 @@
-# ai-project-engine 插件市场（1.2.1）
+# ai-project-engine 插件市场（1.2.2）
 
 本仓库由引擎源码仓 CI（`engine-cli pack --target market`）自动发布，请勿手工修改。
 

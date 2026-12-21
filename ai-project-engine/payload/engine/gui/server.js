@@ -183,7 +183,12 @@ function historyDigest(action, payload) {
     case 'off':
       return { action, combo: null, result: 'off', summary: t('srv.hist.off', { n1: payload.cleaned || 0 }), detail: { cleaned: payload.cleaned || 0 } };
     case 'sync':
-      return { action, combo: null, result: payload.status || 'synced', summary: t('srv.hist.sync', { n1: payload.updated || 0, n2: payload.changed || 0, n3: payload.symlinkChecked || 0 }), detail: { updated: payload.updated || 0, changed: payload.changed || 0, relinked: payload.relinked || 0 } };
+      return {
+        action, combo: null, result: payload.status || 'synced',
+        summary: t('srv.hist.sync', { n1: payload.updated || 0, n2: payload.changed || 0, n3: payload.symlinkChecked || 0 })
+          + (payload.skipped ? t('srv.hist.syncSkipped', { n1: payload.skipped }) : ''),
+        detail: { updated: payload.updated || 0, changed: payload.changed || 0, relinked: payload.relinked || 0, skipped: payload.skipped || 0, missing: payload.missing || [] },
+      };
     case 'fix':
       return { action, combo: null, result: 'fixed', summary: t('srv.hist.fix', { n1: payload.fixed.code, n2: payload.fixed.note }), detail: { code: payload.fixed.code, note: payload.fixed.note } };
     case 'doc-edit':

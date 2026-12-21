@@ -3,7 +3,7 @@
   "kind": "ai-project-engine-manifest",
   "engine": {
     "name": "ai-project-engine",
-    "version": "1.2.1"
+    "version": "1.2.2"
   },
   "docs": {
     "pipeline-definition": "engine/01-pipeline-definition.md",
@@ -44,7 +44,9 @@
       "profiles/node-cli/",
       "profiles/electron-vue3/",
       "profiles/python-fastapi/",
-      "profiles/android-java/"
+      "profiles/android-java/",
+      "profiles/dotnet-core/",
+      "profiles/dotnet-desktop/"
     ],
     "project": [
       "profiles/",

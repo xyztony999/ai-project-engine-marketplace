@@ -268,7 +268,7 @@ assets:
 | C-06 | conventions 引用文件存在 | FAIL |
 | C-07 | assets 引用存在；挂载名与引擎常驻及其他层无冲突 | FAIL |
 | C-08 | techstack.requires_env 在 settings.json env / 环境中存在 | WARN |
-| C-09 | 引擎纯净性：.claude/ 与 engine/ 中 grep 不到该 profile 名（白名单=标注示例行） | FAIL |
+| C-09 | 引擎纯净性：.claude/ 与 engine/ 中 grep 不到该 profile 名（白名单=标注示例行；激活态文件、测试夹具、构建产物目录不扫） | FAIL |
 | C-10 | workspace/INDEX.md（若存在）符合引擎 schema（modules/stages/gates 结构） | WARN |
 | C-11 | knowledge/source-index.md（若存在）假设表中无"未复核"条目（复核状态≠已确认的 ⚠️假设，来自 /profile kb 生成，见 design/kb-bootstrap/02 §4） | WARN |
 
@@ -298,3 +298,4 @@ assets:
 | v2.2 | 2026-09-25 | §6 C-03 口径修正：depends 可空（空=无栈依赖，纯 CLI 业务先例），环检测含纯栈间环；C-01~C-11 已由 engine-cli check 代码化（engine/cli/README.md） |
 | v2.3 | 2026-09-26 | P1-2 路径解耦：§3.2 新增 {engine.root}/{engine.doc.\*}/{engine.cli} 槽位族（解析规则=engine-rules.md「引擎根解析」；清单=仓根 engine-manifest.json）；执行路径手册引用槽位化 |
 | v2.4 | 2026-09-27 | L2 随插件分发落地：依赖解析含引擎随发栈——项目仓 profiles/ 缺失的 **techstack** 回退引擎根（CLI 所在 engine/cli/lib 上溯三级=引擎根，仓/payload 布局同构）合并（bundled 标记；business 不回退）；栈资产挂载/校验双根解析（项目仓优先）；list 只列项目自有 profile；dogfood 首例（📎 参考示例，历史项目实名）=tinypost/debate-timer → react-vite-web |
+| v2.5 | 2026-12-21 | §6 C-09 注明扫描排除项：激活态文件、测试夹具、构建产物目录（bin/obj/www-dist）——本机编译过客户端后 publish 清单会逐行列出 profiles/<栈>/ 路径，曾让所有栈的 check 误报 FAIL |

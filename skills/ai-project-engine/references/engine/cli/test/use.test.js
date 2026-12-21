@@ -3,11 +3,22 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 const core = require('../lib/core');
-const { mkRepo, write } = require('./helper');
+const { mkRepo, write, RULE_V1, SKILL_V1 } = require('./helper');
 
 const readJson = (dir, rel) => JSON.parse(fs.readFileSync(path.join(dir, rel), 'utf8'));
+const readMounts = (dir) => readJson(dir, '.claude/.profile-mounts.json');
+const writeMounts = (dir, mounts) => write(path.join(dir, '.claude/.profile-mounts.json'), JSON.stringify(mounts, null, 2));
+// 符号链接探针：环境不支持时相关用例跳过（与 doctor.test.js 同口径）
+const symlinkUnsupported = (() => {
+  try {
+    const probe = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'sym-')), 'p');
+    fs.symlinkSync(probe + '-target', probe);
+    return false;
+  } catch { return '环境不支持符号链接'; }
+})();
 
 test('use：拒绝技术栈（use 仅接受 business；栈随业务 depends 激活）', () => {
   const dir = mkRepo();
@@ -176,6 +187,67 @@ test('sync：copy 漂移修复 → 内容恢复一致', () => {
 test('sync：纯引擎态 → noop', () => {
   const dir = mkRepo({ active: '' });
   assert.strictEqual(core.syncMounts(dir).status, 'noop');
+});
+
+test('sync：源文件不存在 → 跳过该记录、已挂载目标原样保留（不再先删后崩）', () => {
+  const dir = mkRepo();
+  fs.rmSync(path.join(dir, 'profiles/stack-a/skills/sk-a'), { recursive: true }); // 栈不在这份引擎副本里
+  fs.appendFileSync(path.join(dir, '.claude/rules/r.md'), '手工篡改\n');
+  const r = core.syncMounts(dir);
+  assert.strictEqual(r.status, 'partial');
+  assert.strictEqual(r.skipped, 1);
+  assert.deepStrictEqual(r.missing, ['profiles/stack-a/skills/sk-a']);
+  assert.strictEqual(r.updated, 1, '源还在的记录照常同步');
+  assert.ok(fs.existsSync(path.join(dir, '.claude/skills/sk-a/SKILL.md')), '源缺失记录的目标没被删');
+  assert.strictEqual(fs.readFileSync(path.join(dir, '.claude/rules/r.md'), 'utf8'), RULE_V1);
+  assert.ok(r.note.includes('D-08'), '提示指向 doctor 的 D-08');
+});
+
+test('sync：symlink 记录源缺失 → 链接原样保留', { skip: symlinkUnsupported }, () => {
+  const dir = mkRepo();
+  fs.rmSync(path.join(dir, '.claude/skills/sk-a'), { recursive: true });
+  fs.symlinkSync(path.join(dir, 'profiles/stack-a/skills/sk-a'), path.join(dir, '.claude/skills/sk-a'));
+  const mounts = readMounts(dir);
+  mounts.mounts[1].mode = 'symlink';
+  writeMounts(dir, mounts);
+  fs.rmSync(path.join(dir, 'profiles/stack-a/skills/sk-a'), { recursive: true });
+  const r = core.syncMounts(dir);
+  assert.strictEqual(r.status, 'partial');
+  assert.deepStrictEqual(r.missing, ['profiles/stack-a/skills/sk-a']);
+  assert.ok(fs.lstatSync(path.join(dir, '.claude/skills/sk-a')).isSymbolicLink(), '链接没被动');
+});
+
+test('sync：symlink 记录重连 → 目标取源实际所在（引擎随发栈回退引擎根），与 D-10 期望指向一致', { skip: symlinkUnsupported }, () => {
+  // 项目仓没有该栈资产、引擎根有：随插件/客户端分发的 bundled 栈形态
+  const er = fs.mkdtempSync(path.join(os.tmpdir(), 'engine-cli-er-'));
+  write(path.join(er, 'engine-manifest.json'), '{"apiVersion":1,"engine":{"name":"er","version":"0.0.1"}}');
+  write(path.join(er, 'profiles/stack-a/skills/sk-a/SKILL.md'), SKILL_V1);
+  const dir = mkRepo();
+  fs.rmSync(path.join(dir, 'profiles/stack-a/skills/sk-a'), { recursive: true });
+  const mounts = readMounts(dir);
+  mounts.mounts[1].mode = 'symlink'; // 目标当前是降级留下的普通副本
+  writeMounts(dir, mounts);
+  const prev = process.env.APE_ENGINE_ROOT;
+  process.env.APE_ENGINE_ROOT = er;
+  try {
+    const r = core.syncMounts(dir);
+    assert.strictEqual(r.status, 'synced');
+    assert.strictEqual(r.relinked, 1);
+    assert.strictEqual(fs.readlinkSync(path.join(dir, '.claude/skills/sk-a')), path.join(er, 'profiles/stack-a/skills/sk-a'));
+    assert.strictEqual(core.doctor(dir).verdict, 'PASS');
+  } finally {
+    if (prev === undefined) delete process.env.APE_ENGINE_ROOT; else process.env.APE_ENGINE_ROOT = prev;
+  }
+});
+
+test('bin：sync 有源缺失 → 列出跳过的记录、退出码 2', () => {
+  const bin = require('../bin/engine-cli.js');
+  const dir = mkRepo();
+  fs.rmSync(path.join(dir, 'profiles/stack-a/skills/sk-a'), { recursive: true });
+  const c = { out: [], err: [] };
+  const code = bin.main(['sync', '--root', dir], { out: (s) => c.out.push(s), err: (s) => c.err.push(s) });
+  assert.strictEqual(code, 2);
+  assert.ok(c.out.join('\n').includes('profiles/stack-a/skills/sk-a'));
 });
 
 test('bin：use/off/sync 退出码与输出', () => {

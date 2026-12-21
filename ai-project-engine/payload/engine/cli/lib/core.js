@@ -610,10 +610,14 @@ function existsWithin(root, name, rel) {
 //   2) 行级：含 📎 / 示例来自 / 参考实现 的行放行
 // 排除：激活态文件（settings.json/.profile-mounts.json 合法记录 ACTIVE_PROFILE）
 //       与 engine/cli/test/（其夹具名与真实 profile 无关）
+//       与构建产物目录（bin/obj/www-dist，.gitignore 已忽略）——本机编译过客户端后，
+//       obj/**/PublishOutputs.*.txt 会逐行列出 profiles/<栈>/… 全路径，扫了必误报；
+//       engine/cli/bin 是源码目录（薄壳脚本），不在排除之列
 function scanEnginePurity(root, name) {
   const hits = [];
   const re = new RegExp(`\\b${name}\\b`);
   const STATE_FILES = new Set(['.claude/settings.json', '.claude/.profile-mounts.json']);
+  const BUILD_OUT_DIRS = new Set(['bin', 'obj', 'www-dist']);
   const DOC_LEVEL_DECL = /📎[^\n]*全文级[^\n]*(参考示例|参考实现)/;
   const walk = (relDir) => {
     let entries;
@@ -621,6 +625,7 @@ function scanEnginePurity(root, name) {
     for (const ent of entries) {
       if (ent.name === 'node_modules' || ent.name === '.git') continue;
       const childRel = relDir ? `${relDir}/${ent.name}` : ent.name;
+      if (ent.isDirectory() && BUILD_OUT_DIRS.has(ent.name) && childRel !== 'engine/cli/bin') continue;
       if (STATE_FILES.has(childRel)) continue;
       if (childRel === 'engine/cli/test') continue;
       if (ent.isDirectory()) { walk(childRel); continue; }
@@ -1186,29 +1191,36 @@ function syncMounts(rootArg) {
     return { ...base, status: 'noop', note: t('cli.sync.noopNote') };
   }
   let updated = 0, changed = 0, relinked = 0, symlinkChecked = 0;
+  const missing = []; // 源不存在的记录：跳过，已挂载的目标原样保留
   for (const r of records) {
     if (!r || !r.src || !r.dst) continue;
     if (!isWithinRoot(root, r.src) || !isWithinRoot(root, r.dst)) continue;
+    // 先确认源在（项目仓或引擎根）再动目标：源缺失时先删后复制会删掉已挂载文件再抛错，留下半残状态
+    const srcRel = canonicalSrc(root, r.src);
+    const srcAbs = within(srcRootFor(root, srcRel), srcRel);
+    if (!fs.existsSync(srcAbs)) { missing.push(r.src); continue; }
     if (r.mode === 'symlink') {
       symlinkChecked++;
       const dstAbs = within(root, r.dst);
       const st = fs.lstatSync(dstAbs, { throwIfNoEntry: false });
       if (!st || !st.isSymbolicLink()) {
         removeMounted(root, r.dst);
-        try { fs.symlinkSync(within(root, canonicalSrc(root, r.src)), dstAbs); relinked++; } catch { /* 保持缺失，交 doctor 报告 */ }
+        try { fs.symlinkSync(srcAbs, dstAbs); relinked++; } catch { /* 保持缺失，交 doctor 报告 */ }
       }
       continue;
     }
-    const srcAbs = within(srcRootFor(root, canonicalSrc(root, r.src)), canonicalSrc(root, r.src));
     const before = fingerprintSafe(within(root, r.dst));
     removeMounted(root, r.dst);
-    mountAsset(root, canonicalSrc(root, r.src), r.dst, 'copy');
+    mountAsset(root, srcRel, r.dst, 'copy');
     const after = fingerprintSafe(within(root, r.dst));
     updated++;
     if (before.ok && after.ok && before.fp !== after.fp) changed++;
   }
-  return { ...base, status: 'synced', updated, changed, relinked, symlinkChecked,
-    note: symlinkChecked && !updated ? t('cli.sync.symlinkNote') : t('cli.sync.copyNote') };
+  const partial = missing.length > 0;
+  return { ...base, status: partial ? 'partial' : 'synced', updated, changed, relinked, symlinkChecked,
+    skipped: missing.length, missing,
+    note: partial ? t('cli.sync.srcMissingNote', { n1: missing.length })
+      : symlinkChecked && !updated ? t('cli.sync.symlinkNote') : t('cli.sync.copyNote') };
 }
 
 // 目标仓的引擎版本——优先级：engine-manifest（分发版本）> engine/cli/package.json（复制模式）>

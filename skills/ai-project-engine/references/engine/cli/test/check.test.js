@@ -146,6 +146,17 @@ test('C-09：engine/ 内出现 profile 专名 → FAIL；📎 白名单行放行
   assert.strictEqual(byId(core.checkProfile(dir3, 'demo'), 'C-09').status, 'pass');
 });
 
+test('C-09：构建产物目录（bin/obj/www-dist）不扫；engine/cli/bin 是源码目录照扫', () => {
+  const dir = mkRepo();
+  // 本机编译过客户端后，publish 清单会逐行列出 profiles/<栈>/… 全路径
+  write(path.join(dir, 'engine/gui-winui/obj/x64/Release/win-x64/PublishOutputs.abc.txt'),
+    'E:\\Temp\\publish\\engine-root\\profiles\\demo\\rules\\r.md\n');
+  write(path.join(dir, 'engine/gui/www-dist/assets/index.js'), 'const name = "demo";\n');
+  assert.strictEqual(byId(core.checkProfile(dir, 'demo'), 'C-09').status, 'pass');
+  write(path.join(dir, 'engine/cli/bin/x.js'), 'const name = "demo";\n');
+  assert.strictEqual(byId(core.checkProfile(dir, 'demo'), 'C-09').status, 'fail');
+});
+
 test('C-10：INDEX 结构坏 → WARN', () => {
   const dir = mkRepo();
   fs.writeFileSync(path.join(dir, 'profiles/demo/workspace/INDEX.md'), '---\nnot_modules: 1\n---\n');

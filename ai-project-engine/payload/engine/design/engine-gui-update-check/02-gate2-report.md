@@ -1,6 +1,8 @@
 # Gate 2 验证报告 — engine-gui-update-check（代码→交付门控）
 
 > 📎 **参考示例（demo）——文件级声明**：本报告中出现的版本号（如 `1.2.0`、`9.9.9`、`10.0.0` 等）、tag 名、测试标签（`UC-01`…`UC-15`）、夹具与 stub 响应、示例 URL 一律是中性示例或占位说明，只用于指称设计文档、源码与验证证据的位置，不对应真实发布内容；真实版本以 `engine/gui-winui/EngineGuiWinUI.csproj` 的 `<Version>` 与 `engine-manifest.json` 的 `engine.version` 为准。本报告不记录真实令牌、账号、凭据或私密地址。
+>
+> 📎 全文级参考实现声明：正文「文件改动清单」里出现的 `dotnet-core`、`dotnet-desktop` 等目录名，是 Gate 2 对当时工作区现状的事实记录（另一会话的未跟踪目录），不是本模块的示例，按 C-09 文件级声明约定放行。
 
 | 属性 | 值 |
 |------|-----|

@@ -31,7 +31,7 @@ node engine/cli/bin/engine-cli.js <command> [options]
 | `check [<name>]` | profile 契约校验 C-01~C-11（默认当前激活项；存在 FAIL 则门禁禁止激活） |
 | `use <name>` | 激活：check 门禁 → E-06 冲突预检 → 清理旧挂载 → 层序挂载（E-09 降级）→ 写 settings/CLAUDE.md/mounts（最后写，无半挂载态） |
 | `off` | 摘除激活：清理挂载/注入行，回到纯引擎态（幂等） |
-| `sync` | copy 模式按记录全量重复制；symlink 模式校验指向并重连断链 |
+| `sync` | copy 模式按记录全量重复制；symlink 模式校验并重连。源文件在项目仓和引擎根都找不到的记录跳过，已挂载的目标不动，结果为 `partial`（带 `skipped`/`missing`），退出码 2 |
 | `doccenter [name] [--force]` | 按当前设计文档再生成 `profiles/<激活>/doc-center.json`（GUI 领域视图/功能视图数据源；复用 gui/doccenter 合成器）。`/design`、`/pipeline` 在 D1/D2 领域架构变更后调用；文件被手工编辑过（无 `_generated` 标记）默认 WARN 跳过，`--force` 覆盖 |
 | `stack <verb> [name]` | 技术栈管理（/stack 命令族的确定性部分）：`list`（本地 + 引擎随发 bundled 合并视图，含 ownership 分发登记与链内占用）；`scaffold <name> [--title --layers --env]`（引擎仓槽位化骨架 + ownership 登记，复用 gui/stack-scaffold，新建即 check PASS）；`adopt <name>`（项目内栈纳管至引擎仓，**move**：原件归档项目仓 `.archived/`，depends/`use --stacks` 引用不变）；`forget <name>`（去登记 + 目录归档引擎仓 `archived/`，不删除）。链内占用返回 `status: refused`（exit 2），先 `/profile off`；E-STK-4~8 用法/冲突（exit 3） |
 | `pack [--out] [--target payload\|zcode\|claude\|all]` | 按 engine-manifest 组装插件 payload 与双壳（默认 → `<root>/dist/engine-plugin`；P3） |
@@ -81,7 +81,7 @@ node engine/cli/bin/engine-cli.js <command> [options]
 | C-06 | conventions 引用存在 | enum_pool/common_enums/select_pool（business） |
 | C-07 | assets 存在且无同层冲突 | 源缺失/同层同名→FAIL；跨层同名→WARN（覆盖，激活报告记录） |
 | C-08 | requires_env 已配置 | business=依赖链；直接 check techstack=其自身。缺失→WARN（E-07） |
-| C-09 | 引擎纯净性 | .claude/ + engine/ 文本中 grep profile 专名；白名单=📎/示例来自/参考实现 行；排除激活态文件与 engine/cli/test |
+| C-09 | 引擎纯净性 | .claude/ + engine/ 文本中 grep profile 专名；白名单=📎/示例来自/参考实现 行；排除激活态文件、engine/cli/test 与构建产物目录（bin/obj/www-dist） |
 | C-10 | INDEX.md schema | --- fence 的 yaml 体（闭合 fence 可选）；modules 数组松校验。坏→WARN |
 | C-11 | source-index 假设已复核 | ⚠️ 行须带「已确认」。未复核→WARN |
 
@@ -103,7 +103,7 @@ node engine/cli/bin/engine-cli.js <command> [options]
 ## 测试
 
 ```
-cd engine/cli && npm test    # node --test，71 例（doctor/check/use/pack 等）
+cd engine/cli && npm test    # node --test，107 例（doctor/check/use/pack 等）
 ```
 
 ## Codex 插件
