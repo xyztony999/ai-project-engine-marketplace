@@ -213,6 +213,20 @@ function expectedImports(active, stacks, manifests) {
 
 // ---------- 文件/目录指纹（copy 模式内容比对） ----------
 
+// 去掉文本文件里 CRLF 中的 CR：git 的 autocrlf 让同一份文件在不同环境换行符不同
+// （本机工具写出 LF、CI 构建机检出 CRLF），逐字节比对会把"只是换行符不同"当成内容漂移。
+// 含 NUL 字节的按二进制处理，原样返回。
+function stripCrBeforeLf(buf) {
+  const parts = [];
+  let start = 0;
+  for (let i = 0; i + 1 < buf.length; i++) {
+    if (buf[i] === 0x0d && buf[i + 1] === 0x0a) { parts.push(buf.subarray(start, i)); start = i + 1; }
+  }
+  if (!parts.length) return buf;
+  parts.push(buf.subarray(start));
+  return Buffer.concat(parts);
+}
+
 function hashEntry(abs) {
   const st = fs.lstatSync(abs);
   if (st.isDirectory()) {
@@ -221,7 +235,8 @@ function hashEntry(abs) {
     for (const nm of names) h.update(nm + '\0' + hashEntry(path.join(abs, nm)));
     return 'dir:' + h.digest('hex');
   }
-  return 'file:' + crypto.createHash('sha256').update(fs.readFileSync(abs)).digest('hex');
+  const buf = fs.readFileSync(abs);
+  return 'file:' + crypto.createHash('sha256').update(buf.includes(0) ? buf : stripCrBeforeLf(buf)).digest('hex');
 }
 
 function fingerprintSafe(abs) {
@@ -1190,7 +1205,7 @@ function syncMounts(rootArg) {
   if (!records.length) {
     return { ...base, status: 'noop', note: t('cli.sync.noopNote') };
   }
-  let updated = 0, changed = 0, relinked = 0, symlinkChecked = 0;
+  let updated = 0, changed = 0, relinked = 0, symlinkChecked = 0, unchanged = 0;
   const missing = []; // 源不存在的记录：跳过，已挂载的目标原样保留
   for (const r of records) {
     if (!r || !r.src || !r.dst) continue;
@@ -1210,6 +1225,9 @@ function syncMounts(rootArg) {
       continue;
     }
     const before = fingerprintSafe(within(root, r.dst));
+    const source = fingerprintSafe(srcAbs);
+    // 内容已一致（换行符差异不算）就不重写：免得同步一次只是把项目文件的换行符翻一遍
+    if (before.ok && source.ok && before.fp === source.fp) { unchanged++; continue; }
     removeMounted(root, r.dst);
     mountAsset(root, srcRel, r.dst, 'copy');
     const after = fingerprintSafe(within(root, r.dst));
@@ -1217,10 +1235,11 @@ function syncMounts(rootArg) {
     if (before.ok && after.ok && before.fp !== after.fp) changed++;
   }
   const partial = missing.length > 0;
-  return { ...base, status: partial ? 'partial' : 'synced', updated, changed, relinked, symlinkChecked,
+  return { ...base, status: partial ? 'partial' : 'synced', updated, changed, relinked, symlinkChecked, unchanged,
     skipped: missing.length, missing,
     note: partial ? t('cli.sync.srcMissingNote', { n1: missing.length })
-      : symlinkChecked && !updated ? t('cli.sync.symlinkNote') : t('cli.sync.copyNote') };
+      : symlinkChecked && !updated ? t('cli.sync.symlinkNote')
+      : !updated ? t('cli.sync.upToDateNote') : t('cli.sync.copyNote') };
 }
 
 // 目标仓的引擎版本——优先级：engine-manifest（分发版本）> engine/cli/package.json（复制模式）>

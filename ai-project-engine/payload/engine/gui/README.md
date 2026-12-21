@@ -78,7 +78,7 @@ npm run desktop:bundle                        # 同上 + NSIS 安装包；npm ru
 
 ```
 cd engine/gui && npm test     # node --test，101 例（API 契约层与静态层双态断言；与前端实现解耦）
-cd engine/cli && npm test     # 107 例（core 契约：doctor/check/组合激活/门禁）
+cd engine/cli && npm test     # 111 例（core 契约：doctor/check/组合激活/门禁）
 ```
 
 ## 依赖说明

@@ -5,7 +5,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 const core = require('../lib/core');
-const { mkRepo, write } = require('./helper');
+const { mkRepo, write, RULE_V1 } = require('./helper');
 
 const byId = (report, id) => report.checks.find((c) => c.id === id);
 const readMounts = (dir) => JSON.parse(fs.readFileSync(path.join(dir, '.claude/.profile-mounts.json'), 'utf8'));
@@ -63,6 +63,17 @@ test('目录型挂载内容漂移 → D-11 FAIL', () => {
   write(path.join(dir, '.claude/skills/sk-a/EXTRA.md'), '多余文件\n');
   const report = core.doctor(dir);
   assert.strictEqual(byId(report, 'D-11').status, 'fail');
+});
+
+test('仅换行符不同（LF 源 / CRLF 副本）→ D-11 PASS；二进制文件里的 CRLF 不归一', () => {
+  const dir = mkRepo();
+  fs.writeFileSync(path.join(dir, '.claude/rules/r.md'), RULE_V1.replace(/\n/g, '\r\n'));
+  assert.strictEqual(byId(core.doctor(dir), 'D-11').status, 'pass');
+  // 含 NUL 的按二进制逐字节比：源与副本只差一个 CR 也算漂移
+  const bin = Buffer.from([0x41, 0x00, 0x0d, 0x0a, 0x42]);
+  fs.writeFileSync(path.join(dir, 'profiles/stack-a/rules/r.md'), bin);
+  fs.writeFileSync(path.join(dir, '.claude/rules/r.md'), Buffer.from([0x41, 0x00, 0x0a, 0x42]));
+  assert.strictEqual(byId(core.doctor(dir), 'D-11').status, 'fail');
 });
 
 test('dst 缺失（挂载被删）→ D-09 FAIL', () => {

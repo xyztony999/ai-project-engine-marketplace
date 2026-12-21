@@ -31,7 +31,7 @@ node engine/cli/bin/engine-cli.js <command> [options]
 | `check [<name>]` | profile 契约校验 C-01~C-11（默认当前激活项；存在 FAIL 则门禁禁止激活） |
 | `use <name>` | 激活：check 门禁 → E-06 冲突预检 → 清理旧挂载 → 层序挂载（E-09 降级）→ 写 settings/CLAUDE.md/mounts（最后写，无半挂载态） |
 | `off` | 摘除激活：清理挂载/注入行，回到纯引擎态（幂等） |
-| `sync` | copy 模式按记录全量重复制；symlink 模式校验并重连。源文件在项目仓和引擎根都找不到的记录跳过，已挂载的目标不动，结果为 `partial`（带 `skipped`/`missing`），退出码 2 |
+| `sync` | copy 模式按记录同步：内容与源一致的不重写，不一致的重新复制；symlink 模式校验并重连。文本文件只差换行符（CRLF/LF）算一致。源文件在项目仓和引擎根都找不到的记录跳过，已挂载的目标不动，结果为 `partial`（带 `skipped`/`missing`），退出码 2 |
 | `doccenter [name] [--force]` | 按当前设计文档再生成 `profiles/<激活>/doc-center.json`（GUI 领域视图/功能视图数据源；复用 gui/doccenter 合成器）。`/design`、`/pipeline` 在 D1/D2 领域架构变更后调用；文件被手工编辑过（无 `_generated` 标记）默认 WARN 跳过，`--force` 覆盖 |
 | `stack <verb> [name]` | 技术栈管理（/stack 命令族的确定性部分）：`list`（本地 + 引擎随发 bundled 合并视图，含 ownership 分发登记与链内占用）；`scaffold <name> [--title --layers --env]`（引擎仓槽位化骨架 + ownership 登记，复用 gui/stack-scaffold，新建即 check PASS）；`adopt <name>`（项目内栈纳管至引擎仓，**move**：原件归档项目仓 `.archived/`，depends/`use --stacks` 引用不变）；`forget <name>`（去登记 + 目录归档引擎仓 `archived/`，不删除）。链内占用返回 `status: refused`（exit 2），先 `/profile off`；E-STK-4~8 用法/冲突（exit 3） |
 | `pack [--out] [--target payload\|zcode\|claude\|all]` | 按 engine-manifest 组装插件 payload 与双壳（默认 → `<root>/dist/engine-plugin`；P3） |
@@ -56,7 +56,7 @@ node engine/cli/bin/engine-cli.js <command> [options]
 | D-08 | 挂载 src 存在 | src 不存在 | — |
 | D-09 | 挂载 dst 存在 | dst 不存在 | — |
 | D-10 | 挂载形态与 mode 一致 | symlink/copy 与实际不符、链接指向错误 | — |
-| D-11 | copy 内容与源一致（sha256，目录递归） | 内容漂移 | — |
+| D-11 | copy 内容与源一致（sha256，目录递归；文本文件的 CRLF/LF 差异算一致，二进制逐字节比） | 内容漂移 | — |
 | D-12 | 记录集 = 激活链期望集（assets 推导） | 缺记录 / stale 记录 | — |
 | D-13 | CLAUDE.md 绑定区 | 注入行多/缺、纯引擎态残留注入、激活说明不匹配 | 无激活且无绑定节 |
 
@@ -103,7 +103,7 @@ node engine/cli/bin/engine-cli.js <command> [options]
 ## 测试
 
 ```
-cd engine/cli && npm test    # node --test，107 例（doctor/check/use/pack 等）
+cd engine/cli && npm test    # node --test，111 例（doctor/check/use/pack 等）
 ```
 
 ## Codex 插件

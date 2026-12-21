@@ -179,9 +179,36 @@ test('sync：copy 漂移修复 → 内容恢复一致', () => {
   assert.strictEqual(core.doctor(dir).verdict, 'FAIL');
   const r = core.syncMounts(dir);
   assert.strictEqual(r.status, 'synced');
-  assert.strictEqual(r.updated, 2);
+  assert.strictEqual(r.updated, 1, '只有被改过的那条重写');
   assert.strictEqual(r.changed, 1);
+  assert.strictEqual(r.unchanged, 1, '内容本来一致的记录不重写');
   assert.strictEqual(core.doctor(dir).verdict, 'PASS');
+});
+
+test('sync：再次同步（内容已一致）→ 不重写任何文件', () => {
+  const dir = mkRepo();
+  const target = path.join(dir, '.claude/rules/r.md');
+  const before = fs.statSync(target).mtimeMs;
+  // 保证 mtime 可区分：把修改时间拨到过去
+  const past = new Date(Date.now() - 3600_000);
+  fs.utimesSync(target, past, past);
+  const r = core.syncMounts(dir);
+  assert.strictEqual(r.status, 'synced');
+  assert.strictEqual(r.updated, 0);
+  assert.strictEqual(r.unchanged, 2);
+  assert.strictEqual(fs.statSync(target).mtimeMs, past.getTime(), '文件没被动过');
+});
+
+test('仅换行符不同（LF 源 / CRLF 副本）→ D-11 不算漂移，sync 也不重写', () => {
+  const dir = mkRepo();
+  const target = path.join(dir, '.claude/rules/r.md');
+  fs.writeFileSync(target, RULE_V1.replace(/\n/g, '\r\n'));
+  assert.strictEqual(core.doctor(dir).verdict, 'PASS', '换行符差异不算内容漂移');
+  const bytes = fs.readFileSync(target);
+  const r = core.syncMounts(dir);
+  assert.strictEqual(r.updated, 0);
+  assert.strictEqual(r.unchanged, 2);
+  assert.ok(fs.readFileSync(target).equals(bytes), '副本的换行符保持原样');
 });
 
 test('sync：纯引擎态 → noop', () => {
@@ -248,6 +275,15 @@ test('bin：sync 有源缺失 → 列出跳过的记录、退出码 2', () => {
   const code = bin.main(['sync', '--root', dir], { out: (s) => c.out.push(s), err: (s) => c.err.push(s) });
   assert.strictEqual(code, 2);
   assert.ok(c.out.join('\n').includes('profiles/stack-a/skills/sk-a'));
+});
+
+test('bin：sync 内容已一致 → 提示无需重写、退出码 0', () => {
+  const bin = require('../bin/engine-cli.js');
+  const dir = mkRepo();
+  const c = { out: [], err: [] };
+  const code = bin.main(['sync', '--root', dir], { out: (s) => c.out.push(s), err: (s) => c.err.push(s) });
+  assert.strictEqual(code, 0);
+  assert.ok(c.out.join('\n').includes('没有文件需要重写'));
 });
 
 test('bin：use/off/sync 退出码与输出', () => {

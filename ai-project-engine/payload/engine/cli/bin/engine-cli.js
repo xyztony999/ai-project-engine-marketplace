@@ -135,6 +135,7 @@ function renderAction(report) {
     lines.push(`engine-cli sync · root: ${report.root}`);
     lines.push(t('cli.sync.status', { n1: report.status }));
     if (report.updated !== undefined) lines.push(t('cli.sync.result', { n1: report.updated, n2: report.changed, n3: report.symlinkChecked || 0, n4: report.relinked || 0 }));
+    if (report.unchanged) lines.push(t('cli.sync.unchanged', { n1: report.unchanged }));
     if (report.skipped) {
       lines.push(t('cli.sync.skipped', { n1: report.skipped }));
       for (const src of report.missing) lines.push(`  ${src}`);
