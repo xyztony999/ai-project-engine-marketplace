@@ -8,9 +8,13 @@
     mc:Ignorable="d">
     <!-- 全原生窗口骨架（D-WN-1/D-WN-2）：标准系统标题栏 + 左侧 NavigationView 窗格 + Frame。
          左侧窗格壳（2026-12-13，用户拍板方案 B——「在 WinUI 框架下更好的显示方式」讨论定案）：
-           · 主菜单区 = 项目/技术栈；FooterMenuItems = 设置/关于（Windows 应用设置归宿）。
-           · PaneFooter = 引擎信息 + 主题切换钮——取代 Top 模式时代的 NavTools 绝对定位覆盖层
+           · 主菜单区 = 项目/技术栈；FooterMenuItems = 主题切换/设置/关于（Windows 应用设置归宿）。
+           · PaneFooter = 引擎信息（点击进设置）——取代 Top 模式时代的 NavTools 绝对定位覆盖层
              （当时因 Top 模式 PaneCustomContent 推不到最右而 hack；窗格脚部是原生归宿，覆盖层 hack 消亡）。
+           · 主题切换原也在 PaneFooter 里，是一颗按钮：窗格收成 48px 图标栏后，脚部左右各 12px 边距加两列
+             布局只剩 24px，按钮被挤扁且偏离图标列（2026-12-21 用户指出）。现改为底部菜单项——展开带文字、
+             收起只剩图标，由 NavigationView 自己适配；引擎信息行在收起时放不下，代码侧整块隐藏
+             （ApplyPaneFooterVisibility）。
            · 新建项目入口不放在窗格里：首版放窗格顶（PaneCustomContent），用户指出会受窗格折叠影响——
              模板在 ListSizeCompact 态（窗格收成图标栏）把 PaneContentGrid 宽压到 CompactPaneLength（48px）并把
              PaneCustomContent 左对齐（generic.xaml 实读），放那里的按钮被裁得只剩一小截；
@@ -29,17 +33,14 @@
             IsSettingsVisible="False"
             ItemInvoked="OnNavItemInvoked">
 
-            <!-- 窗格脚：引擎信息（点击进设置）+ 主题切换钮；菜单项由代码侧按 NavigationRegistry 装配 -->
+            <!-- 窗格脚：引擎信息（点击进设置）。主题切换是底部菜单项（FooterMenuItems，代码侧装配） -->
             <NavigationView.PaneFooter>
-                <Grid Margin="12,4,12,12" ColumnSpacing="4">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
+                <Grid
+                    x:Name="PaneFooterPanel"
+                    Margin="12,4,12,12">
                     <Button
                         x:Name="BadgeBtn"
                         AutomationProperties.AutomationId="NavBadge"
-                        Grid.Column="0"
                         Style="{StaticResource QuietButtonStyle}"
                         HorizontalAlignment="Stretch"
                         Click="OnBadgeClick"
@@ -49,18 +50,6 @@
                             Style="{StaticResource CaptionTextBlockStyle}"
                             Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                             TextTrimming="CharacterEllipsis" />
-                    </Button>
-                    <Button
-                        x:Name="ThemeToggleBtn"
-                        AutomationProperties.AutomationId="NavThemeToggle"
-                        Grid.Column="1"
-                        Style="{StaticResource QuietButtonStyle}"
-                        Padding="8,5"
-                        Click="OnThemeToggle">
-                        <FontIcon
-                            x:Name="ThemeIcon"
-                            FontFamily="{ThemeResource SymbolThemeFontFamily}"
-                            FontSize="16" />
                     </Button>
                 </Grid>
             </NavigationView.PaneFooter>

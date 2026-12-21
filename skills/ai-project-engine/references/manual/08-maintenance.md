@@ -90,8 +90,8 @@ shell 工作目录停在 `dist/engine-plugin/market` 里锁住了目录——`cd
 同上一条：部分挂载的源文件不在当前引擎副本里。这些记录被跳过，已挂载的文件没动，其余记录照常同步；命令行退出码 2。按 D-08 的提示把栈补进引擎副本后再同步。
 
 **Q：doctor 报 D-11 内容漂移，文件却看不出差别？**
-引擎 1.2.2、客户端 1.3.1 之前的版本逐字节比较副本和源文件：本机写出的 LF 文件和构建机打包的 CRLF 文件会被当成漂移。
-旧版本里点一次同步就好，内容不会变。引擎 1.2.2、客户端 1.3.1 起只差换行符不再算漂移，同步也不会为换行符重写文件。
+旧版引擎（1.2.2 及以前）和旧版客户端（1.3.1 及以前）逐字节比较副本和源文件：本机写出的 LF 文件和构建机打包的 CRLF 文件会被当成漂移。
+旧版本里点一次同步就好，内容不会变。引擎 1.2612.0、客户端 1.2612.0 起只差换行符不再算漂移，同步也不会为换行符重写文件。
 
 **Q：安全扫描报 www-dist SSRF / doc-center Shell？**
 www-dist 为构建产物，其中 fetch 均为同源本机 API 封装（服务端零出站请求），历轮已源码级核实为误报；
@@ -101,7 +101,7 @@ www-dist 为构建产物，其中 fetch 均为同源本机 API 封装（服务�
 `engine-cli doccenter --force`（无 `_generated` 标记的手工编辑文件默认保护）。
 
 **Q：桌面客户端关于页显示「暂时查不到最新版本」？**
-仓库尚未公开，或匿名 GitHub API 请求失败、被限流时会静默显示这句，不弹错；仓库公开后自然生效，不配置 token（客户端不存凭据）。稍后可点「检查更新」再试。
+匿名 GitHub API 请求失败、被限流时会静默显示这句，不弹错；仓库必须是公开的（私有时匿名请求一律 404，客户端分不清「没有新版本」和「查不到」）。不配置 token（客户端不存凭据）。稍后可点「检查更新」再试。
 
 **Q：多引擎/测试要指定引擎根？**
 环境变量 `APE_ENGINE_ROOT`（须含 engine-manifest.json）。
@@ -112,7 +112,8 @@ www-dist 为构建产物，其中 fetch 均为同源本机 API 封装（服务�
 ## 6. 版本与兼容
 
 - 引擎版本三处同步（`engine-manifest.json` / `engine/cli/package.json` / `engine/gui/package.json`，有测试守着），插件/市场版本跟它走
-- 桌面客户端版本独立，真源 `engine/gui-winui/EngineGuiWinUI.csproj` 的 `<Version>`；tag：引擎 `vX.Y.Z`（publish-marketplace）、客户端 `client-vX.Y.Z`（build-winui）；关于页自动检查 GitHub Releases 的 `client-v*` 正式版（`client-latest` 预发布不计）与引擎线 `v*` tag，启动查一次、关于页 30 分钟内复用结果，引擎线高于内置引擎时提示内置引擎落后、建议更新客户端
+- 版本号规则 `大版本.YYMM.PATCH`（如 `1.2612.0` = 2026 年 12 月第 0 次发版；当月每发一次序号加 1，跨月归零；必须是三段纯数字，客户端按三段解析标签）
+- 桌面客户端版本独立，真源 `engine/gui-winui/EngineGuiWinUI.csproj` 的 `<Version>`；tag：引擎 `vX.YYMM.PATCH`（publish-marketplace）、客户端 `client-vX.YYMM.PATCH`（build-winui）；关于页自动检查 GitHub Releases 的 `client-v*` 正式版（`client-latest` 预发布不计）与引擎线 `v*` tag，启动查一次、关于页 30 分钟内复用结果，引擎线高于内置引擎时提示内置引擎落后、建议更新客户端
 - `apiVersion: 1` 为 profile 契约主版本
 - 插件模式下项目仓不携带引擎拷贝；复制模式（无插件环境）项目仓含 engine/ 树，`{engine.*}` 槽位语义一致
 

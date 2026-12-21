@@ -139,14 +139,14 @@ description: 验证技能 - Gate 1(设计→代码门控) 和 Gate 2(代码→�
 | CH4-011 | 已在池中的枚举标注来源 |
 | CH4-012 | 不在池中的枚举已与用户确认并写入池 |
 | CH4-013 | 枚举池中无重复定义 |
-| CH4-014 | 冗余字段逐对象完成8组标准字段检查 |
+| CH4-014 | 冗余字段逐对象完成标准字段组检查 |
 | CH4-015 | 部门字段已从角色定义和数据权限中提取 |
-| CH4-016a | 合作方冗余：partner_id+partner_code+partner_name成组 |
-| CH4-016b | 物料冗余：10字段成组 |
-| CH4-016c | 币种冗余：currency_id+currency_code+currency_name+exchange_rate成组 |
-| CH4-016d | 公司冗余：company_id+company_code+company_name成组 |
+| CH4-016a | 关联主体冗余成组：{xxx}_id+{xxx}_code+{xxx}_name 同时冗余（如作者：author_id+author_code+author_name） |
+| CH4-016b | 展示字段冗余成组：引用方的展示用字段整组冗余，不单抄一个 |
+| CH4-016c | 带换算的冗余成组：{xxx}_id+{xxx}_code+{xxx}_name+{xxx}_rate 同时冗余 |
+| CH4-016d | 归属方冗余成组：{owner}_id+{owner}_code+{owner}_name 同时冗余 |
 | CH4-016e | 组织/部门冗余：org_id+org_name成组 |
-| CH4-016f | 上游单据冗余：{source}_id必须冗余 |
+| CH4-016f | 上游记录冗余：{source}_id必须冗余 |
 | CH4-017 | 数据溯源表已填充 |
 | CH4-018 | 领域不变量已列出 |
 | CH4-019 | 领域服务表已填充 |

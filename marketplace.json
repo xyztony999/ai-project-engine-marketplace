@@ -4,7 +4,7 @@
     {
       "name": "ai-project-engine",
       "source": "./ai-project-engine",
-      "version": "1.2.2",
+      "version": "1.2612.0",
       "description": "AI 工程化流水线引擎：设计→代码生成→双门控；profile 可插拔。",
       "displayName": "AI Project Engine",
       "displayName_i18n": {

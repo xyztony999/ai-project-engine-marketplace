@@ -23,7 +23,7 @@
 
 | 决策点 | 定案 | 说明 |
 | --- | --- | --- |
-| 壳形态 | **B · 左侧 NavigationView 窗格** | 主菜单区=项目/技术栈；FooterMenuItems=设置/关于；PaneFooter=引擎信息+主题钮（覆盖层 hack 消亡） |
+| 壳形态 | **B · 左侧 NavigationView 窗格** | 主菜单区=项目/技术栈；FooterMenuItems=设置/关于；PaneFooter=引擎信息+主题钮（覆盖层 hack 消亡）。2026-12-21 起主题钮也改入底部菜单项，见 §3.1 |
 | 新建入口位置 | **「项目」页头行右端**（用户纠正后定稿） | 放外壳任何位置都有毛病：悬浮遮卡片；窗格顶随折叠失效（见 §3.2）；页头与技术栈页同款 |
 | 新建入口形态 | **SplitButton 强调色分体钮** | 主半边「+ 从想法新建」直达旗舰动线；下拉「接入已有项目」带参直达手动表单（省一跳） |
 
@@ -34,9 +34,22 @@
 - `PaneDisplayMode="Left"`（固定窗格，不用 Auto——minimal 态窗格覆盖内容，对真实点击断言不友好）；
   `OpenPaneLength=216`；`IsPaneToggleButtonVisible=True`（可收起成图标栏）。
 - 页签项带 FontIcon（项目 E8B7 / 技术栈 E81E / 设置 E713 / 关于 E946）——compact 态仅剩图标仍可辨识。
-- FooterMenuItems = 设置/关于（`NavigationRegistry` 新增 `InPaneFooter` 标记驱动装配；
-  高亮同步 `FindNavItem` 扫主菜单区+脚部两个集合）。
-- PaneFooter = 引擎信息钮（NavBadge）+ 主题切换钮（NavThemeToggle）——AutomationId 不变。
+- FooterMenuItems = 主题切换/设置/关于（设置、关于由 `NavigationRegistry` 的 `InPaneFooter` 标记驱动装配；
+  高亮同步 `FindNavItem` 扫主菜单区+脚部两个集合）。主题切换是动作项不是页签（Tag=`theme`，注册表里没有）：
+  排在设置之上，展开带文字（「切到深色 / 切到浅色」= Shell.ToDark / Shell.ToLight）、收起只剩图标；
+  点了切主题、不导航，下一帧把高亮还给当前页的页签（2026-12-21 /fix，见下）。
+- PaneFooter = 引擎信息钮（NavBadge）——AutomationId 不变。窗格没拉开时整块隐藏（`ApplyPaneFooterVisibility`，
+  只看 `IsPaneOpen`）。
+- **2026-12-21 /fix（用户指出：窗格折叠时主题切换钮布局不对）**：主题切换钮原与引擎信息钮并排在 PaneFooter 的
+  两列 Grid 里（左右边距各 12px）。窗格收成 48px 图标栏后只剩 24px：按钮宽 25px（页签项 50px）、左边偏 15px、
+  偏矮；引擎信息文字被挤成竖排把脚部撑高（隔离实例截图实证）。改为底部菜单项后由 NavigationView 自己适配。
+  实施期两处弯路（如实登记）：① 按 `DisplayMode` 判断收起会漏——展开模式下被用户收起时 `DisplayMode` 仍是
+  `Expanded`，改看 `IsPaneOpen`；② 想让主题项「点了不选中」（`SelectsOnInvoked=false`）——WinUI 菜单项在自动化
+  接口里只有「选中」没有「触发」，读屏软件与自动化就点不动它；派生 `NavigationViewItem` 子类补触发接口也不行
+  （WinUI 不认子类当菜单项，启动即崩 0xC000027B，日志「Cannot apply a Style with TargetType
+  NavigationViewItem … to ContentControl」）。最终保留默认「点了会选中」，在 `ItemInvoked` 里把高亮还给页签——
+  而且必须推迟到下一帧做：同步改选中会打断 WinUI 的调用流程，同一事件被再触发一次，主题切两遍等于没切
+  （临时日志实证）。
 - 移除：NavTools 覆盖层、AddFab、FabButtonStyle、OnFabClick、「悬浮加号仅列表页显示」显隐规则。
 
 ### 3.2 新建入口（ProjectListPage 头行）
@@ -93,6 +106,11 @@ NavigationView 模板在 `ListSizeCompact` 态（窗格收成图标栏）把 `Pa
   P5-B3 改顶缘次序（项目 < 技术栈 < 设置[脚部]）。
 - **窗口尺寸标定（缩放感知）**：驱动以物理像素 `SetWindowPos`，本机不同会话实测 ×1.25/×1.5 两档缩放，
   固定物理值不可移植——`TallWindowForP5`/D18 还原改为「目标逻辑宽 1300 × 实测缩放」（见 §3.5）。
+- **PF 段（2026-12-21 /fix，驱动加 `--pfonly`）**：PF-01 展开态（主题项在设置之上、与页签项同宽、文字取自
+  串表，引擎信息行在档）→ PF-02 收起态（主题项与页签图标项同宽、左边对齐、不矮；引擎信息行不在树上；
+  UIA 触发与**真实鼠标点击**各切一次主题；页签高亮不被抢；文字随当前主题更新）→ PF-03 展开复原。
+  同一判据（`CheckPaneFooter`）并入既有「窗格折叠回归」段。反向验证：修复前构建三行全红
+  （宽 25≠50、左边 69≠54、高 33<45、引擎信息行仍在树上）。
 - 泄漏扫描排除 `TogglePaneButton`（框架控件，文案随 OS 语言，与 SystemMenuBar 同性质）。
 
 ## 5. 验证
@@ -103,6 +121,10 @@ NavigationView 模板在 `ListSizeCompact` 态（窗格收成图标栏）把 `Pa
   P3 28/28、S 27/27、P5 62 过+13 不覆盖+0 败、P6 34/34。
 - 视觉核对（隔离实例 PrintWindow 离屏截图）：深色/浅色主题、窗格展开/收起四态人工核对通过——
   收起态页头入口完好（本设计的目标场景）。
+- **2026-12-21 /fix 复验**（主题切换钮改底部菜单项）：dotnet build（产品+驱动）0 警 0 错；check-res-keys v2
+  通过（523 键，零新增串）；PF-01~03 3/3（`--pfonly`），同一判据并入既有「窗格折叠回归」段；反向验证 =
+  修复前构建三行全红；隔离实例截图核对收起/展开两态。全量 smoke-ui 的结果与没验证项记在
+  fix-2026-12-21-pane-footer-theme-item.md。
 
 ## 6. 开放项（如实登记）
 
@@ -112,3 +134,10 @@ NavigationView 模板在 `ListSizeCompact` 态（窗格收成图标栏）把 `Pa
 实证（最后 8 轮迭代每轮都是 Blocks 的 `LayoutUpdated` → 自请求 `Measure`，250 轮后 `AG_E_LAYOUT_CYCLE`）
 与稳定复现用例（快节奏「打开→进编辑→赋值→保存」修复前 14/14 崩，缩放/窗高/保存前滚动均非必要条件），
 修复后同用例 14+ 遍全不崩。代价与首开耗时实测见 12-design-p3.md R-11（v1.4）。
+
+## 7. 更新记录
+
+| 日期 | 改动 | 来由 |
+| --- | --- | --- |
+| 2026-12-13 | 初稿：左侧窗格壳、新建入口归项目页头（SplitButton）、折行判宽改按内容宽 | 用户两轮选择 |
+| 2026-12-21 | 主题切换钮从窗格脚部改到底部菜单项；窗格没拉开时引擎信息行整块隐藏；PF-01~03 冒烟断言入驱动 | 用户 /fix：窗格折叠时主题切换钮布局不对（fix-2026-12-21-pane-footer-theme-item.md） |

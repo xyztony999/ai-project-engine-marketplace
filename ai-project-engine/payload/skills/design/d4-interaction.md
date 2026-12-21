@@ -187,9 +187,9 @@
 - 外部域数据源：`POST /{domain}/{resource}/proxy/{target}`（域内透传）
 - modalSelect 选择器交互：弹窗选择 + 自动带出 code+name
 
-#### 3.7 币种/货币显示配置
+#### 3.7 金额显示配置
 
-金额字段自动推断 currency 配置，默认 CNY，precision: 2（金额）或 8（单价）。支持静态默认和动态绑定两种模式。
+金额字段自动推断 currency 配置，默认 CNY，precision: 2。支持静态默认和动态绑定两种模式。
 
 ### Step 4：交互确认
 

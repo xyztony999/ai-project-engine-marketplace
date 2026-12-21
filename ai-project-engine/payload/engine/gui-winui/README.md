@@ -77,8 +77,9 @@ engine/gui-winui/
   ViewModels/IncubateWizardViewModel.cs # 孵化向导 VM（第五期：字段校验、引擎目录、预览五行、字段建议、RunWizardAsync；
                                       #   开源：三步，开源时四步——版权人校验与一句话简介、预览追加开源文件 / 许可证版权人两行、开源载荷）
   Views/
-    MainWindow.xaml(.cs)              # 标题栏 + NavigationView Top（单排页签）+ Frame + 导航条右端工具区
-                                      #   （主题切换钮/引擎信息钮）+ 右下角悬浮加号 + Mica 降级链
+    MainWindow.xaml(.cs)              # 标题栏 + 左侧 NavigationView 窗格（项目/技术栈；底部菜单项：主题切换/设置/关于——
+                                      #   展开带文字、收起只剩图标）+ 窗格脚的引擎信息行（窗格没拉开时隐藏）+ Frame
+                                      #   + 顶部更新提示条 + Mica 降级链；新建入口在「项目」页头行（2026-12-13 方案 B）
                                       #   导航页签改走 ItemInvoked（第二期，D-WN-13.2）+ 带参导航 NavigateToProject；
                                       #   顶部更新提示条 UpdateBar（客户端新版本 / 内置引擎落后，可关闭，D-UC-8）
     PageBase.cs                       # 可复用页面基类（S()/ApplyStrings()/Api/Shell + InfoBar 开关
@@ -147,7 +148,7 @@ node engine/gui-winui/tools/check-res-keys.mjs
 #   - 向导段逐步断言页脚按钮次序、第 2 步说明句占位符、点「完成」后对话框必须消失（断言面 A–H 见 Program.cs 头注）
 #   - 第二期起同驱动覆盖「项目详情」（断言面 I–N 见 Program.cs 头注，共 49 行）：详情页头/流水线/历史/状态与操作/
 #     报告面板与 E-07 修复/激活区/备注改绑/落后与不可读等特殊态；夹具 = 随发引擎根 + 向导孵化的临时项目，
-#   - 第三期起各期断言段逐期追加（行级清单以 Program.cs 头注与 P3Rows/SRows/P5Rows/P6Rows/PMRows/OSRows/UCRows 行表为单一事实源）：
+#   - 第三期起各期断言段逐期追加（行级清单以 Program.cs 头注与 P3Rows/SRows/P5Rows/P6Rows/PMRows/OSRows/UCRows/PFRows 行表为单一事实源）：
 #     P3-01…28（文档分区）、S01–S27（领域视图含 S22–S27 像素采样回归）、P5-A1…H9+D16/D17/D18/G5（栈与向导；
 #     H 段想法导入 13 行因本机文件对话框对 UIA 不可驱动按机器自适应记不覆盖）、P6 段 34 行（en 精确相等/泄漏扫描/
 #     越界扫描，26-impl-p6.md §13）+ F 段 F-RC/F-RC-P 真实鼠标点击回归断言；
@@ -172,12 +173,17 @@ node engine/gui-winui/tools/check-res-keys.mjs
 #     PID 核对、清临时目录、恢复语言/设置与隔离核对；StartShell 默认把 stub 地址写入全部子壳的
 #     ENGINE_GUI_UPDATE_API_BASE，产品默认匿名访问 GitHub API、不带 Authorization）；段首先定窗口
 #     （1440×1700 逻辑 × 系统缩放）；--uconly 预写 onboarded=true + defaultParentDir=<home>\uc-projects + lang=zh-CN；
+#   - 左侧窗格 /fix（2026-12-21）追加 PF 段（engine-gui-winui-native 30-design-shell-left-pane.md §4；`--pfonly`
+#     反向验证专用 / `smoke-ui.ps1 -PfOnly` 透传）：PF-01…PF-03（主题切换是底部菜单项——展开态整行带文字且排在
+#     设置之上、收起态与页签图标项同宽对齐且引擎信息行隐藏、UIA 触发与真实鼠标点击各切一次主题后高亮回到当前页签、
+#     展开复原）；同一几何判据并入 A–H 段的「窗格折叠回归」，全量跑也覆盖；--pfonly 预写 onboarded=true +
+#     defaultParentDir=<home>\pf-projects + lang=zh-CN；整包结果见 fix-2026-12-21-pane-footer-theme-item.md；
 #     P6 终态全量 237 ok / 0 FAIL（Gate 2 第 3/4 轮，2026-12-12 记载）；PM 段并入后本次整包实跑 265 ok / 0 FAIL
 #     （基线 239 + PM-01…PM-26 的 26 行；PM-27…PM-29 可选桩项未做桩记不覆盖 3 行，不计 ok/fail）；OS 段并入后
 #     整包实跑见下方实施记录 `engine/design/engine-gui-project-opensource/12-impl-winui.md`（OS-01…OS-30 共 30 行）；
 #     UC 段并入后的整包实跑与反向验证结果见 `engine/design/engine-gui-update-check/12-impl-winui.md`（UC-01…UC-15）
 #     全部写操作落在隔离 HOME/TEMP（21-impl-p2.md §11）
-powershell -ExecutionPolicy Bypass -File engine/gui-winui/tools/smoke-ui.ps1 [-Port 47797] [-WorkDir <dir>] [-Keep] [-UcOnly]
+powershell -ExecutionPolicy Bypass -File engine/gui-winui/tools/smoke-ui.ps1 [-Port 47797] [-WorkDir <dir>] [-Keep] [-UcOnly] [-PfOnly]
 ```
 
 注：构建输出（`bin/`）不带 `engine-root`（发布闭包只在 `publish` 时拷入），直接运行构建输出目录里的 exe 会提示

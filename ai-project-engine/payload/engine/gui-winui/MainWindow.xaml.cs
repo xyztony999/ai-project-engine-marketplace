@@ -3,6 +3,8 @@
 // NavTools 绝对定位覆盖层移除。新建项目入口不在外壳上：首版放窗格顶，用户指出受窗格折叠影响
 //（模板的 ListSizeCompact 态把窗格压到 48px 图标栏并把 PaneCustomContent 左对齐，按钮被裁切），
 // 改放「项目」页头行（ProjectListPage）。
+// 2026-12-21 /fix：主题切换从 PaneFooter 里的按钮改为底部菜单项（排在设置之上，收起只剩图标），
+// 引擎信息行在窗格收起时隐藏——按钮在 48px 图标栏里会被挤扁。
 // 2026-12-11 整改（菜单栏移除）语义保持：壳上不留菜单栏，命令各有归宿。
 // 第二期（D-WN-13）：页签点击走 ItemInvoked、高亮随「归属页签」在 RootFrame.Navigated 里同步；二级页带状态对象
 // 导航（NavigateToProject）；无参重建改为回放当前页的 CaptureState()；窗口标题按页覆盖（PageBase.WindowTitle）。
@@ -28,6 +30,14 @@ public sealed partial class MainWindow : Window
     private bool _updateCheckStarted;
     private bool _closingUpdateBar;
     private string _currentTheme = "dark"; // 服务端 settings.theme 缺省（server.js engine.js readSettings 实读）
+
+    // 主题切换是底部菜单项里的动作项，不是页签：Tag 用注册表里没有的名字，导航查不到它。
+    // 不关 SelectsOnInvoked：WinUI 菜单项在自动化接口里只有「选中」没有「触发」，关掉后读屏软件与自动化
+    // 就点不动它；派生子类补触发接口也不行（WinUI 不认 NavigationViewItem 子类当菜单项，启动即崩，实测）。
+    // 所以点了会被选中，动作执行完把高亮还给当前页的页签。
+    private const string ThemeItemTag = "theme";
+    private readonly FontIcon _themeIcon = new() { FontSize = 16 };
+    private readonly NavigationViewItem _themeItem = new() { Tag = ThemeItemTag };
 
     public MainWindow()
     {
@@ -145,6 +155,10 @@ public sealed partial class MainWindow : Window
             if (item.InPaneFooter) Nav.FooterMenuItems.Add(nvi);
             else Nav.MenuItems.Add(nvi);
         }
+        // 主题切换排在设置之上（菜单项由代码按注册表装配，它是唯一的动作项）
+        _themeItem.Icon = _themeIcon;
+        AutomationProperties.SetAutomationId(_themeItem, "NavThemeToggle");
+        Nav.FooterMenuItems.Insert(0, _themeItem);
         Nav.SelectedItem = Nav.MenuItems.OfType<NavigationViewItem>().FirstOrDefault();
     }
 
@@ -169,7 +183,24 @@ public sealed partial class MainWindow : Window
     private void OnNavItemInvoked(NavigationView sender, NavigationViewItemInvokedEventArgs args)
     {
         if (args.InvokedItemContainer is not NavigationViewItem { Tag: string tag }) return;
+        if (tag == ThemeItemTag)
+        {
+            // 动作项：切主题、不导航。它是菜单项，点了会被选中——下一帧把高亮还给当前页的页签。
+            // 不能在本事件处理中途同步改选中：会打断 WinUI 的调用流程，同一事件被再触发一次，主题切两遍等于没切（实测）。
+            _ = ToggleThemeAsync();
+            _ = DispatcherQueue.TryEnqueue(SyncSelectionToCurrentPage);
+            return;
+        }
         NavigateTo(tag);
+    }
+
+    /// <summary>高亮回到「当前页归属的页签」。</summary>
+    private void SyncSelectionToCurrentPage()
+    {
+        var ownerTag = NavigationRegistry.OwnerTagOf(RootFrame.Content?.GetType());
+        if (ownerTag == null) return;
+        var item = FindNavItem(ownerTag);
+        if (item != null && !ReferenceEquals(Nav.SelectedItem, item)) Nav.SelectedItem = item;
     }
 
     /// <summary>按注册 tag 导航（页签外页面/壳上按钮统一入口；页面经 Services.Window 调用）。</summary>
@@ -246,7 +277,7 @@ public sealed partial class MainWindow : Window
         if (_appWindow != null) _appWindow.Title = title; // 任务栏/Alt-Tab 语境同步
     }
 
-    // ---- 壳上按钮与事件（引擎信息钮/主题切换钮/窗格新建入口） ----
+    // ---- 壳上按钮与事件（引擎信息钮/主题切换项/窗格新建入口） ----
     private void WireShell()
     {
         var shell = Services.Shell;
@@ -255,17 +286,29 @@ public sealed partial class MainWindow : Window
         shell.SettingsChanged += (_, _) => UiWrite(ApplyUpdateBar, "UpdateBar.settings");
         Services.UpdateCheck.Changed += OnUpdateCheckChanged;
         RootFrame.Navigated += OnRootFrameNavigated;
+        // 窗格开合与形态一变就重算引擎信息行的显隐（模板套上前状态还没定，Loaded 再补一次）
+        Nav.RegisterPropertyChangedCallback(NavigationView.IsPaneOpenProperty, (_, _) => ApplyPaneFooterVisibility());
+        Nav.DisplayModeChanged += (_, _) => ApplyPaneFooterVisibility();
+        Nav.Loaded += (_, _) => ApplyPaneFooterVisibility();
     }
 
     private void OnUpdateCheckChanged(object? sender, EventArgs e) => UiWrite(ApplyUpdateBar, "UpdateBar");
 
     private void OnBadgeClick(object sender, RoutedEventArgs e) => NavigateTo(NavigationRegistry.SettingsTag);
 
+    // 窗格没拉开时（收成 48px 图标栏，或 Minimal 模式下整块收起）引擎信息行放不下，整块隐藏。
+    // 只看 IsPaneOpen：展开模式下被用户收起时 DisplayMode 不变（仍是 Expanded），按形态判断会漏掉这种收起。
+    private void ApplyPaneFooterVisibility()
+    {
+        var visibility = Nav.IsPaneOpen ? Visibility.Visible : Visibility.Collapsed;
+        if (PaneFooterPanel.Visibility != visibility) PaneFooterPanel.Visibility = visibility;
+    }
+
     /// <summary>添加项目页直达（「项目」页头新建入口的导航出口，2026-12-13）：mode = AddProjectPage.ManualModeParam
     /// 带参进手动表单；其余值进缺省模式。页内两模式卡仍可随时互切。</summary>
     public void NavigateToAdd(string mode) => RootFrame.Navigate(typeof(AddProjectPage), mode);
 
-    private async void OnThemeToggle(object sender, RoutedEventArgs e)
+    private async Task ToggleThemeAsync()
     {
         var next = Services.Shell.CurrentTheme == "light" ? "dark" : "light";
         try
@@ -308,14 +351,14 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    // 切换钮图标表示「点了会切到什么」：当前浅色→月亮（Segoe Fluent QuietHours），当前深色→太阳（Brightness）
+    // 图标与文字都表示「点了会切到什么」：当前浅色→月亮「切到深色」，当前深色→太阳「切到浅色」
     private void ApplyThemeToggle()
     {
         bool light = _currentTheme == "light";
         UiWrite(() =>
         {
-            ThemeIcon.Glyph = light ? "\uE708" : "\uE706";
-            ToolTipService.SetToolTip(ThemeToggleBtn, S(light ? "Shell.ToDark" : "Shell.ToLight"));
+            _themeIcon.Glyph = light ? "\uE708" : "\uE706";
+            _themeItem.Content = S(light ? "Shell.ToDark" : "Shell.ToLight");
         }, "ThemeToggle.icon");
     }
 
@@ -336,6 +379,7 @@ public sealed partial class MainWindow : Window
         {
             foreach (var item in Nav.MenuItems.OfType<NavigationViewItem>().Concat(Nav.FooterMenuItems.OfType<NavigationViewItem>()))
             {
+                if (ReferenceEquals(item, _themeItem)) continue; // 主题项文字随当前主题走（ApplyThemeToggle）
                 var entry = NavigationRegistry.Find((string?)item.Tag ?? "");
                 if (entry != null) item.Content = entry.Title;
             }
