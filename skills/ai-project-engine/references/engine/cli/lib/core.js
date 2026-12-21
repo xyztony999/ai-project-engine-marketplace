@@ -643,6 +643,8 @@ function scanEnginePurity(root, name) {
       if (ent.isDirectory() && BUILD_OUT_DIRS.has(ent.name) && childRel !== 'engine/cli/bin') continue;
       if (STATE_FILES.has(childRel)) continue;
       if (childRel === 'engine/cli/test') continue;
+      // engine/design 是设计/报告归档：历史记录（会引用真实栈名与项目名），不随挂载进项目仓，不扫（2026-12-21）
+      if (childRel === 'engine/design') continue;
       if (ent.isDirectory()) { walk(childRel); continue; }
       if (!/\.(md|json|js|cjs|mjs|yaml|yml|html|txt)$/.test(ent.name)) continue;
       let text;

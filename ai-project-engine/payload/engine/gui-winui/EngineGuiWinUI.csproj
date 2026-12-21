@@ -14,8 +14,8 @@
     <TargetPlatformMinVersion>10.0.17763.0</TargetPlatformMinVersion>
     <RootNamespace>EngineGuiWinUI</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <!-- 应用图标（exe 资源：标题栏/任务栏/资源管理器）——复用品牌图标（源=gui/src-tauri/icons/icon.ico 的副本，
-         16~256 六尺寸；Tauri 退役后本副本即唯一图标源）。缺它时窗口左上角是系统默认白方块。 -->
+    <!-- 应用图标（exe 资源：标题栏/任务栏/资源管理器）——由 engine/gui/scripts/gen-icon.mjs 从 engine/brand/brand.mjs
+         生成（16~256 六尺寸；Tauri 已移除，本文件即唯一图标产物）。缺它时窗口左上角是系统默认白方块。 -->
     <ApplicationIcon>Assets\engine-gui.ico</ApplicationIcon>
     <!-- 直接 csproj 构建（不经 solution）时 MSBuild 缺省 Platform=AnyCPU，WinUI3 仅支持具体平台——就地归一为 x64 -->
     <Platforms>x64</Platforms>

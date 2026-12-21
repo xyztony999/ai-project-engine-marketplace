@@ -1,18 +1,19 @@
 # 技术栈 Profile：.NET 共享核心栈（C#/.NET 8 类库）
 # 契约：engine/02-profile-spec.md §2.3
+# 槽位：{Product}=产品名（激活业务 profile 名转 PascalCase，如 foo-bar → FooBar）；{product}=其小写形态；{CORE_ROOT}=代码根（env CORE_ROOT）
 apiVersion: 1
 profile:
   name: dotnet-core
   type: techstack
-  title: .NET 共享核心栈（C# 12 / .NET 8 / SQLite / HttpClient / xUnit）
+  title: .NET 共享核心栈（C# 12 / .NET 8 / SQLite / xUnit）
   depends: []
 
 stack:
   layers: [backend]
   requires_env: [CORE_ROOT]
   build:
-    command: "dotnet build dotnet/Core/TinyPost.Core.sln --nologo && dotnet test dotnet/Core/TinyPost.Core.sln --nologo --no-build"
-    module_pattern: "dotnet/Core/src/TinyPost.Core"
+    command: "dotnet build {CORE_ROOT}/{Product}.Core.sln --nologo && dotnet test {CORE_ROOT}/{Product}.Core.sln --nologo --no-build"
+    module_pattern: "{CORE_ROOT}/src/{Product}.Core"
   codegen:
     orchestrator_agent: agents/backend-orchestrator.md
     specs: skills/core-specs/SKILL.md

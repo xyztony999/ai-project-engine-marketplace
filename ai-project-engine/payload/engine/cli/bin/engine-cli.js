@@ -12,12 +12,15 @@ const { t, initLang, resolveLang, normalizeLang } = require('../lib/i18n');
 const usageText = () => t('cli.usage');
 
 function parseArgs(argv) {
-  const args = { command: null, name: null, root: null, out: null, target: 'all', stacks: null, withBusiness: null, json: false, version: false, force: false, title: null, layers: null, requiresEnv: null, stackTarget: null, lang: null, errors: [] };
+  const args = { command: null, name: null, root: null, out: null, target: 'all', stacks: null, withBusiness: null, json: false, version: false, force: false, title: null, layers: null, requiresEnv: null, stackTarget: null, lang: null, apply: false, tag: false, set: null, errors: [] };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--json') args.json = true;
     else if (a === '--version') args.version = true;
     else if (a === '--force') args.force = true;
+    else if (a === '--apply') args.apply = true;
+    else if (a === '--tag') args.tag = true;
+    else if (a === '--set') { const v = argv[++i]; if (!v) { args.errors.push(t('cli.args.setRequired')); break; } args.set = v; }
     else if (a === '--lang') args.lang = argv[++i] ?? null;
     else if (a === '--target') args.target = argv[++i];
     else if (a === '--out') args.out = argv[++i];
@@ -38,7 +41,7 @@ function parseArgs(argv) {
     } else if (a === 'help' || a === '--help' || a === '-h') args.command = 'help';
     else if (a.startsWith('--')) args.errors.push(t('cli.args.unknownOption', { n1: a }));
     else if (args.command === null) args.command = a;
-    else if (args.name === null && (args.command === 'check' || args.command === 'use')) args.name = a;
+    else if (args.name === null && (args.command === 'check' || args.command === 'use' || args.command === 'release')) args.name = a;
     else if (args.command === 'stack' && args.name === null) args.name = a; // stack <verb> [stackName]
     else if (args.command === 'stack' && args.stackTarget === null) args.stackTarget = a;
     else args.errors.push(t('cli.args.extraPositional', { n1: a }));
@@ -273,6 +276,50 @@ function main(argv, io) {
         out(JSON.stringify(report, null, 2)); // scaffold/adopt/forget 报告字段语义强，统一 JSON 呈现再由调用方转述
       }
       return report.status === 'refused' ? 2 : 0;
+    }
+    case 'release': {
+      const { planRelease, applyRelease, commitRelease } = require('../lib/release');
+      if (args.tag && !args.apply) { err(t('cli.release.err.tagNeedsApply')); return 3; }
+      if (args.name !== 'engine' && args.name !== 'client') { err(t('cli.release.err.line') + '\n\n' + t('cli.release.usage')); return 3; }
+      let root;
+      try { root = core.validateRoot(args.root); } catch (e) {
+        if (e instanceof core.RootError) { err(e.message); return 3; }
+        throw e;
+      }
+      const plan = planRelease(root, { line: args.name, set: args.set });
+      if (!plan.ok) {
+        switch (plan.code) {
+          case 'notEngine': err(t('cli.release.err.notEngine', { n1: plan.detail })); return 2;
+          case 'setInvalid': err(t('cli.release.err.setInvalid', { n1: plan.detail })); return 2;
+          case 'monthEarlier': err(t('cli.release.err.monthEarlier', { n1: plan.detail.current, n2: plan.detail.today })); return 2;
+          case 'mismatch': err(t('cli.release.err.mismatch', plan.detail)); return 2;
+          case 'dirty': err(t('cli.release.err.dirty')); return 2;
+          case 'tagExists': err(t('cli.release.err.tagExists', { n1: plan.detail })); return 2;
+          default: err(t('cli.release.err.git', { n1: String(plan.detail || plan.code) })); return 2;
+        }
+      }
+      const files = [...new Set(plan.edits.map((e) => e.file))];
+      const lines = [
+        t('cli.release.header', { n1: plan.line, n2: plan.root }),
+        t('cli.release.plan', { n1: plan.current, n2: plan.next, n3: plan.tag }),
+        t('cli.release.edits'),
+        ...files.map((f) => `  ${f}`),
+      ];
+      if (!args.apply) {
+        if (args.json) out(JSON.stringify({ ok: true, line: plan.line, root: plan.root, current: plan.current, next: plan.next, tag: plan.tag, edits: plan.edits }, null, 2));
+        else out(lines.concat(t('cli.release.dryRun')).join('\n'));
+        return 0;
+      }
+      const applied = applyRelease(root, plan);
+      if (!applied.ok) { err(t('cli.release.err.applyEdit', { n1: applied.detail.file, n2: applied.detail.find })); return 2; }
+      const done = commitRelease(root, plan, { tag: args.tag });
+      if (!done.ok) { err(t('cli.release.err.git', { n1: String(done.detail) })); return 2; }
+      lines.push(t('cli.release.applied', { n1: applied.changed.length, n2: applied.changed.join(', ') }));
+      lines.push(t('cli.release.committed', { n1: done.sha }));
+      lines.push(done.tagged ? t('cli.release.tagged', { n1: done.tagged, n2: done.branch }) : t('cli.release.nextSteps', { n1: plan.tag }));
+      if (args.json) out(JSON.stringify({ ok: true, line: plan.line, current: plan.current, next: plan.next, tag: plan.tag, changed: applied.changed, sha: done.sha, branch: done.branch, tagged: done.tagged }, null, 2));
+      else out(lines.join('\n'));
+      return 0;
     }
     case 'pack': {
       const path = require('node:path');

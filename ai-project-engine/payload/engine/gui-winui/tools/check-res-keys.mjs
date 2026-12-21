@@ -199,6 +199,13 @@ const ZH_NATIVE_ONLY = {
   'Shell.EngineBehind': 'engine-gui-update-check 00-decisions D-UC-7（原生独有，Vue 本轮不改）',
   'Shell.ViewAbout': 'engine-gui-update-check 00-decisions D-UC-7（原生独有，Vue 本轮不改）',
   'Shell.BootFailedNoEngine': 'engine-gui-update-check 00-decisions D-UC-7（原生独有，Vue 本轮不改）',
+  // 应用内下载安装包（2026-12-21 增量；原生独有，Vue 没有对应能力）
+  'PageAbout.DownloadInstaller': '应用内下载安装包（2026-12-21 增量，原生独有，Vue 不改）',
+  'PageAbout.Downloading': '应用内下载安装包（2026-12-21 增量，原生独有，Vue 不改）',
+  'PageAbout.DownloadedExe': '应用内下载安装包（2026-12-21 增量，原生独有，Vue 不改）',
+  'PageAbout.DownloadedZip': '应用内下载安装包（2026-12-21 增量，原生独有，Vue 不改）',
+  'PageAbout.DownloadFailed': '应用内下载安装包（2026-12-21 增量，原生独有，Vue 不改）',
+  'PageAbout.DownloadCanceled': '应用内下载安装包（2026-12-21 增量，原生独有，Vue 不改）',
 };
 
 // en 覆写白名单（zh 能映射到 Vue 键、但 en 按设计不逐字的键；每条附理由）

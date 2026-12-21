@@ -88,8 +88,8 @@ function dedupeObjects(list) {
   return merged;
 }
 
-// ---- 「聚合→表」映射对（领域地图 03 修订）：unigate 型叙述段 `Deck→dm_deck/dm_version；Asset→dm_asset` ----
-// 表名取标识符连续段（遇非标识符跳过——CJK 叙词不是表）；整段 <2 对则拒绝（防散文误配，如 deck-loop 单句映射）
+// ---- 「聚合→表」映射对（领域地图 03 修订）：叙述段形如 `Entity→tbl_entity/tbl_entity_ver；Asset→tbl_asset` ----
+// 表名取标识符连续段（遇非标识符跳过——CJK 叙词不是表）；整段 <2 对则拒绝（防散文误配，如单句里只有一个映射对）
 const IDENT = /^[A-Za-z][A-Za-z0-9_]*$/;
 function parseMappingPairs(text) {
   const pairs = {};
@@ -152,7 +152,7 @@ function parseDomainModel(text) {
       continue;
     }
     // 对象清单表：判定列字样因文档而异（建模判定/分类），归属列（归属/所属域）同理——
-    // 真实 deck-loop 表头为 `对象|分类|所属域|…`，此前只认「判定/归属」导致真实文件 0 命中（Gate2 首版失实的根源）
+    // 真实表头为 `对象|分类|所属域|…`，此前只认「判定/归属」文案导致真实文件 0 命中（Gate2 首版失实的根源）
     const obj = colOf(header, '对象');
     const verdict = colOf(header, '判定') >= 0 ? colOf(header, '判定') : colOf(header, '分类');
     if (obj >= 0 && verdict >= 0) {
@@ -162,7 +162,7 @@ function parseDomainModel(text) {
       const fields = colOf(header, '字段');
       const note = header.length - 1; // 末列作规则注记
       for (const r of rows) {
-        // 归属列缺失（deck-loop §2 靠节标题定域）时用节标题去尾缀
+        // 归属列缺失（该节无表格、靠节标题定域）时用节标题去尾缀
         const dom = cell(r, domain) || t.section.replace(/领域对象清单$/, '').trim();
         const entry = {
           name: cell(r, obj), kind: cell(r, verdict), domain: dom,
@@ -196,7 +196,7 @@ function parseDataModel(text) {
       }
     }
   }
-  // 「聚合与持久映射」节叙述段 → 映射对（unigate 型；该节无表格时即聚合根来源）
+  // 「聚合与持久映射」节叙述段 → 映射对（叙述段型；该节无表格时即聚合根来源）
   const sec = text.match(/聚合与持久映射[\s\S]*?(?=\n## |\s*$)/);
   if (sec) out.pairs = parseMappingPairs(sec[0]);
   if (!out.aggregates.length) {

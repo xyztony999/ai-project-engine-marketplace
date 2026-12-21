@@ -1,7 +1,7 @@
 <script setup>
 // 领域视图分区（老契约管线接入）：数据统一来自 GET /api/projects/:id/funcview——
 // lib/doccenter.js 老契约 { domains, domainDetails }（项目仓 profiles/<active>/doc-center.json 逐字优先，
-// 缺失时生成器按架构合成并写回），deck-loop（DDD）与 fallback 项目同构，不再吃快照双端点。
+// 缺失时生成器按架构合成并写回），DDD 项目与 fallback 项目同构，不再吃快照双端点。
 // L1=分层域图（层框+序号+层间依赖连接符+内嵌域间依赖图）：domains[id].layer 分层（rich passthrough 域清单
 // 分层；fallback/裸仓生成器补「业务域」单层，旧落盘文件无 layer 同样归单层——层框形态恒在）；
 // related passthrough 驱动域间依赖边，契约无 related 时保持层间连接符、隐藏跨域边（不硬造）。

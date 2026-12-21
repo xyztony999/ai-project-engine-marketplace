@@ -4,6 +4,7 @@ description: .NET 共享核心栈规约：D3 契约模板、工程架构、代�
 ---
 
 > 📎 全文级参考示例声明（参考实现）：本文中的项目路径、文件名与标识符仅为参考示例，执行以项目实际与激活 profile 槽位为准。
+> **槽位**：`{Product}`=产品名（激活业务 profile 名转 PascalCase，如 `foo-bar` → `FooBar`）；`{product}`=其小写形态；`{CORE_ROOT}`=代码根（环境变量 `CORE_ROOT`，约定 `dotnet/Core`）。
 
 # .NET 共享核心栈 — 规约索引
 

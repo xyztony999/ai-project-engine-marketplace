@@ -23,8 +23,9 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
-$Dotnet = "C:\Program Files\dotnet\dotnet.exe"
-$Proj = "D:\Project\ai-project-engine\engine\gui-winui"
+$Proj = Split-Path -Parent $PSScriptRoot    # 工程根 engine/gui-winui（脚本在 tools/ 下，按脚本位置解析，不写死本机路径）
+$Dotnet = (Get-Command dotnet -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty Source)
+if (-not $Dotnet) { $Dotnet = "C:\Program Files\dotnet\dotnet.exe" }
 
 $failures = New-Object System.Collections.Generic.List[string]
 function Fail([string]$msg) { $failures.Add($msg); Write-Host "  [FAIL] $msg" }

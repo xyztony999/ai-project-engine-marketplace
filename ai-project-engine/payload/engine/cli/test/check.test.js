@@ -157,6 +157,14 @@ test('C-09：构建产物目录（bin/obj/www-dist）不扫；engine/cli/bin 是
   assert.strictEqual(byId(core.checkProfile(dir, 'demo'), 'C-09').status, 'fail');
 });
 
+test('C-09：engine/design 设计归档不扫（历史记录引用栈名不算违规）；同级 engine/notes.md 照扫', () => {
+  const dir = mkRepo();
+  write(path.join(dir, 'engine/design/some-batch/12-impl.md'), '# 实施记录\ndemo 栈的设计文档引用了 demo 这个名字\n');
+  assert.strictEqual(byId(core.checkProfile(dir, 'demo'), 'C-09').status, 'pass');
+  write(path.join(dir, 'engine/notes.md'), '# 笔记\ndemo 出现在引擎文本文档\n');
+  assert.strictEqual(byId(core.checkProfile(dir, 'demo'), 'C-09').status, 'fail');
+});
+
 test('C-10：INDEX 结构坏 → WARN', () => {
   const dir = mkRepo();
   fs.writeFileSync(path.join(dir, 'profiles/demo/workspace/INDEX.md'), '---\nnot_modules: 1\n---\n');

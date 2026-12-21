@@ -1,7 +1,7 @@
 'use strict';
 // 功能视图端点 e2e（GET /api/projects/:id/funcview——老契约管线按项目取数）：
 // DDD（rich passthrough layer/related + spine + domainDetails）/ fallback（生成器补「业务域」单层）/
-// rich 无域清单（unigate 型聚合单域）/ 浅档裸仓（sources 非空不再误拦兜底卡）/ 未激活空契约 /
+// rich 无域清单（叙述段型聚合单域）/ 浅档裸仓（sources 非空不再误拦兜底卡）/ 未激活空契约 /
 // 已有 doc-center.json 逐字优先 / 与 /dc/api/domains 全局单激活语义隔离。
 
 const test = require('node:test');
@@ -146,7 +146,7 @@ test('功能视图 funcview e2e：老契约按项目取数 + 生成器层标 + �
     const richId = await reg(richDir, 'DDD 演示');
 
     const rich = (await api(base, 'GET', `/api/projects/${richId}/funcview`)).data.result;
-    assert.strictEqual(rich.domains['创作迭代'].layer, '核心域'); // 域清单分层 passthrough（deck-loop 型 L1 层框数据面）
+    assert.strictEqual(rich.domains['创作迭代'].layer, '核心域'); // 域清单分层 passthrough（L1 层框数据面）
     assert.strictEqual(rich.domains['素材品牌'].layer, '支撑域');
     assert.strictEqual(rich.domains['创作迭代'].related, '导出'); // 关联列 passthrough（域间依赖边来源，不硬造）
     assert.strictEqual(rich.domains['素材品牌'].related, '创作迭代（被引用）');
@@ -187,7 +187,7 @@ test('功能视图 funcview e2e：老契约按项目取数 + 生成器层标 + �
     assert.ok(!global.domains['创作准备']);
     assert.ok(fb.domains['创作准备'] && !fb.domains['创作迭代']);
 
-    // ── 3) rich 无域清单（仅 data-model，unigate 型）：archTree 兜底域 +「聚合与库表」单域，不再空载荷白板 ──
+    // ── 3) rich 无域清单（仅 data-model，叙述段型）：archTree 兜底域 +「聚合与库表」单域，不再空载荷白板 ──
     const aggDir = mkRepo();
     write(path.join(aggDir, 'profiles/demo/workspace/02-detailed/api/data-model-demo.md'), AGG_ONLY_DATA_MD);
     write(path.join(aggDir, 'profiles/demo/workspace/00-architecture/business-arch.md'), BUSINESS_ARCH_MD);

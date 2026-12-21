@@ -52,6 +52,7 @@ const SKILL_BODY = `# AI Project Engine（DSH 技能形态）
 | 只生成后端代码（B1-B7，按激活栈编排） | \`references/commands/feature.md\` |
 | 验收门控（Gate 2） | \`references/commands/validate.md\` + \`references/skills/validation/SKILL.md\` |
 | 修一个问题 / 做小改动（轻量，不跑全量门控） | \`references/commands/fix.md\` + \`references/skills/fix/SKILL.md\` |
+| 看一眼改动有没有问题（轻量代码评审，只评不改） | \`references/commands/review.md\` + \`references/skills/review/SKILL.md\` |
 | 技术栈管理（list/create/adopt/edit/forget） | \`references/commands/stack.md\` |
 
 ## 执行纪律
@@ -82,7 +83,7 @@ function buildDshSkill(marketDir, pluginDir, manifest) {
     const srcAbs = path.join(payload, rel);
     if (fs.existsSync(srcAbs)) files += copyTree(srcAbs, path.join(skillDir, 'references', rel));
   }
-  const description = 'AI 工程化流水线引擎：需求→设计(D0-D4)→代码生成→双门控交付；profile 管理 /design /pipeline /feature /validate /stack 全流程';
+  const description = 'AI 工程化流水线引擎：需求→设计(D0-D4)→代码生成→双门控交付；profile 管理 /design /pipeline /feature /validate /review /fix /stack 全流程';
   fs.writeFileSync(path.join(skillDir, 'SKILL.md'), `---\nname: ${name}\ndescription: ${description}\n---\n\n${SKILL_BODY}`);
 
   // ---- DSH 技能 provider 插件（官方 @deepseek-ai/dsh-skill-badge 同构）----

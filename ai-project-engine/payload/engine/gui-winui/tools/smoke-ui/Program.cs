@@ -12518,7 +12518,7 @@ internal static class Program
 
     private static void SegUc01()
     {
-        var r = new Row("UC-01", "纯函数：tag/当前版本解析正反例、数值比较、两线过滤取大、PickReleaseUrl 回退、EvaluateClient/Engine 各态、BootFailure.KeyFor、snake_case 载荷解析");
+        var r = new Row("UC-01", "纯函数：tag/当前版本解析正反例、数值比较、两线过滤取大、PickReleaseUrl 回退、PickUpdateAsset 资产挑选与 URL 白名单、EvaluateClient/Engine 各态、BootFailure.KeyFor、snake_case 载荷解析");
         r.Is("当前客户端版本夹具（csproj <Version>）非空", _ucClientVersion.Length > 0, $"读到=「{_ucClientVersion}」");
         var s = Settings();
         _ucEngineVersion = JStr(s, "engineVersion");
@@ -12559,6 +12559,18 @@ internal static class Program
             UpdateCheckCore.TryParseReleasesJson(releasesJson, out var rels) && rels.Count == 2 && rels[0].TagName == "client-v9.9.9"
             && !rels[0].Draft && !rels[0].Prerelease && rels[0].HtmlUrl == "https://example.com/releases/client-v9.9.9"
             && rels[0].PublishedAt == "2026-01-02T00:00:00Z", "字段映射不符");
+        // 应用内下载资产（2026-12-21 增量）：解析 assets、优先 setup.exe、回落 zip；非 github.com / 非 https / 名字不符一律不选
+        const string releasesWithAssets = "[{\"tag_name\":\"client-v9.9.10\",\"draft\":false,\"prerelease\":false,\"html_url\":\"https://github.com/xyztony999/ai-project-engine/releases/tag/client-v9.9.10\",\"assets\":[{\"name\":\"engine-gui-winui-9.9.10-win-x64.zip\",\"browser_download_url\":\"https://github.com/xyztony999/ai-project-engine/releases/download/client-v9.9.10/engine-gui-winui-9.9.10-win-x64.zip\"},{\"name\":\"engine-gui-winui-9.9.10-setup-win-x64.exe\",\"browser_download_url\":\"https://github.com/xyztony999/ai-project-engine/releases/download/client-v9.9.10/engine-gui-winui-9.9.10-setup-win-x64.exe\"}]}]";
+        var assetOk = UpdateCheckCore.TryParseReleasesJson(releasesWithAssets, out var relsA) && relsA.Count == 1 && (relsA[0].Assets?.Count ?? 0) == 2
+            && UpdateCheckCore.PickUpdateAsset(relsA[0].Assets)?.Name == "engine-gui-winui-9.9.10-setup-win-x64.exe";
+        var zipOnly = new[] { new ReleaseAsset("engine-gui-winui-9.9.10-win-x64.zip", "https://github.com/xyztony999/ai-project-engine/releases/download/client-v9.9.10/engine-gui-winui-9.9.10-win-x64.zip") };
+        var badHost = new[] { new ReleaseAsset("engine-gui-winui-9.9.10-setup-win-x64.exe", "https://evil.example/engine-gui-winui-9.9.10-setup-win-x64.exe") };
+        var badScheme = new[] { new ReleaseAsset("engine-gui-winui-9.9.10-setup-win-x64.exe", "http://github.com/xyztony999/ai-project-engine/releases/download/x/y.exe") };
+        var badName = new[] { new ReleaseAsset("notes.txt", "https://github.com/xyztony999/ai-project-engine/releases/download/x/notes.txt") };
+        r.Is("应用内下载资产挑选：解析 assets、优先 setup.exe、回落 zip；非 github.com / 非 https / 非目标名一律不选",
+            assetOk && UpdateCheckCore.PickUpdateAsset(zipOnly)?.Name == "engine-gui-winui-9.9.10-win-x64.zip"
+            && UpdateCheckCore.PickUpdateAsset(badHost) == null && UpdateCheckCore.PickUpdateAsset(badScheme) == null && UpdateCheckCore.PickUpdateAsset(badName) == null
+            && UpdateCheckCore.PickUpdateAsset(null) == null, "资产挑选/白名单不符");
         r.Is("TryParseTagsJson 解析 [{\"name\":\"v1.2.0\",\"commit\":{\"sha\":\"deadbeef\"}}]",
             UpdateCheckCore.TryParseTagsJson("[{\"name\":\"v1.2.0\",\"commit\":{\"sha\":\"deadbeef\"}}]", out var tg) && tg.Count == 1 && tg[0] == "v1.2.0", "解析不符");
         r.Is("坏 JSON / 根非数组 / 字段类型不符返回 false",

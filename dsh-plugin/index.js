@@ -9,7 +9,7 @@ const RESOURCE_BASE = {
   kind: 'directory',
   path: fileURLToPath(new URL('../skills/ai-project-engine/', import.meta.url)),
 }
-const DESCRIPTION = "AI 工程化流水线引擎：需求→设计(D0-D4)→代码生成→双门控交付；profile 管理 /design /pipeline /feature /validate /stack 全流程"
+const DESCRIPTION = "AI 工程化流水线引擎：需求→设计(D0-D4)→代码生成→双门控交付；profile 管理 /design /pipeline /feature /validate /review /fix /stack 全流程"
 const CANDIDATE = {
   name: 'ai-project-engine',
   description: DESCRIPTION,

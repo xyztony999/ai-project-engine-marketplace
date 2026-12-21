@@ -535,7 +535,10 @@ test('BT-OS-20 版权人缺省：git 不可用返回 null；超时返回 null �
   const stub = path.join(bin, process.platform === 'win32' ? 'git.exe' : 'git');
   fs.copyFileSync(process.execPath, stub);
   const stuck = path.join(work, 'stuck.js');
-  fs.writeFileSync(stuck, 'setInterval(() => {}, 1e6);\n');
+  // 同步阻塞（Atomics.wait 不烧 CPU）：stub 是 node 可执行文件被当 git 调用，--require 先于主脚本加载，
+  // 阻塞后进程真正挂住，spawnSync 的 timeout 才会生效。用 setInterval 时 node 找不到主脚本会立刻退出——
+  // Linux 上启动快到 20ms 就返回，断言「耗时 ≥ 超时值」必红（2026-12-21 ci 首轮实证）。
+  fs.writeFileSync(stuck, 'Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0);\n');
   const env = { PATH: bin, NODE_OPTIONS: '--require ' + stuck };
   const started = Date.now();
   const name = scaffold.gitUserName({ env, timeout: 50, cwd: work });

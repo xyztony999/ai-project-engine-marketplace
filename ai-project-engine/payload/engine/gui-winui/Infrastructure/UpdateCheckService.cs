@@ -5,6 +5,7 @@
 namespace EngineGuiWinUI;
 
 using System.Net.Http;
+using System.Text.RegularExpressions;
 
 public sealed class UpdateCheckService
 {
@@ -110,7 +111,8 @@ public sealed class UpdateCheckService
             var snapshot = new UpdateCheckSnapshot(
                 DateTimeOffset.UtcNow,
                 client.Ok, client.Ok ? client.Version : null, client.Ok ? client.Tag : null, client.Ok ? client.Url : null,
-                engine.Ok, engine.Ok ? engine.Version : null, engine.Ok ? engine.Tag : null);
+                engine.Ok, engine.Ok ? engine.Version : null, engine.Ok ? engine.Tag : null,
+                client.Ok ? client.AssetName : null, client.Ok ? client.AssetUrl : null);
             lock (_gate)
             {
                 _snapshot = snapshot;
@@ -185,10 +187,11 @@ public sealed class UpdateCheckService
                 if (!ShouldContinue(page, batch.Count, hasNext)) break;
             }
             var latest = UpdateCheckCore.SelectLatestClientRelease(all);
-            if (latest == null) return new ClientLine(true, null, null, null);
+            if (latest == null) return new ClientLine(true, null, null, null, null, null);
             if (!UpdateCheckCore.TryParseClientTag(latest.TagName, out var version))
                 return ClientLine.Failed;
-            return new ClientLine(true, version.ToString(), latest.TagName, UpdateCheckCore.PickReleaseUrl(latest));
+            var asset = UpdateCheckCore.PickUpdateAsset(latest.Assets);
+            return new ClientLine(true, version.ToString(), latest.TagName, UpdateCheckCore.PickReleaseUrl(latest), asset?.Name, asset?.Url);
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
@@ -280,9 +283,52 @@ public sealed class UpdateCheckService
     private static void LogFailure(string line, string detail) =>
         ServerHost.Log($"更新检查失败: {line} {detail}");
 
-    private readonly record struct ClientLine(bool Ok, string? Version, string? Tag, string? Url)
+    // ---- 应用内下载安装包（D-UC 增量 2026-12-21：手动触发，非静默安装；URL 白名单 + 文件名白名单） ----
+
+    private static readonly HttpClient DownloadHttp = new(new HttpClientHandler { UseProxy = true })
     {
-        public static ClientLine Failed => new(false, null, null, null);
+        Timeout = Timeout.InfiniteTimeSpan, // 安装包几十 MB：不设总超时，靠调用方的 CancellationToken
+    };
+
+    private static readonly Regex SafeAssetName = new(@"^[A-Za-z0-9][A-Za-z0-9._-]*\.(exe|zip)$", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
+
+    /// <summary>下载目录：%TEMP%/engine-gui-updates（同名文件覆盖）。</summary>
+    public static string UpdateDownloadDirectory => Path.Combine(Path.GetTempPath(), "engine-gui-updates");
+
+    /// <summary>下载客户端新版本资产到临时目录并返回完整路径。URL 须过 UpdateCheckCore.IsAllowedAssetUrl；
+    /// 文件名须为安全的 .exe/.zip 基名（无路径分隔符）。失败抛异常，由调用方转成界面文案并记日志。</summary>
+    public static async Task<string> DownloadUpdateAssetAsync(string url, string fileName, IProgress<(long Done, long Total)>? progress, CancellationToken ct)
+    {
+        if (!UpdateCheckCore.IsAllowedAssetUrl(url)) throw new InvalidOperationException("asset url not allowed");
+        var name = Path.GetFileName(fileName ?? "");
+        if (string.IsNullOrEmpty(name) || !string.Equals(name, fileName, StringComparison.Ordinal) || !SafeAssetName.IsMatch(name))
+            throw new InvalidOperationException("asset name not allowed");
+        Directory.CreateDirectory(UpdateDownloadDirectory);
+        var target = Path.Combine(UpdateDownloadDirectory, name);
+        var part = target + ".part";
+        using (var res = await DownloadHttp.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct))
+        {
+            res.EnsureSuccessStatusCode();
+            var total = res.Content.Headers.ContentLength ?? 0;
+            await using var src = await res.Content.ReadAsStreamAsync(ct);
+            await using var dst = new FileStream(part, FileMode.Create, FileAccess.Write, FileShare.None, 81920, useAsync: true);
+            var buffer = new byte[81920];
+            long done = 0;
+            int n;
+            while ((n = await src.ReadAsync(buffer.AsMemory(0, buffer.Length), ct)) > 0)
+            {
+                await dst.WriteAsync(buffer.AsMemory(0, n), ct);
+                done += n;
+                progress?.Report((done, total));
+            }
+        }
+        File.Move(part, target, overwrite: true);
+        return target;
+    }
+
+    private readonly record struct ClientLine(bool Ok, string? Version, string? Tag, string? Url, string? AssetName, string? AssetUrl)
+    {
+        public static ClientLine Failed => new(false, null, null, null, null, null);
     }
 
     private readonly record struct EngineLine(bool Ok, string? Version, string? Tag)

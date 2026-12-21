@@ -466,7 +466,7 @@ function synthesizeFallback(snap) {
   return { domains: domainsOut, domainDetails: {} };
 }
 
-// rich 无域清单（仅 data-model，unigate 型）：archTree 兜底域（同 fallback 形态）+「聚合与库表」单域——
+// rich 无域清单（仅 data-model，叙述段型）：archTree 兜底域（同 fallback 形态）+「聚合与库表」单域——
 // 聚合根/库表数据不因缺 domain-model 域清单而整域白板；spine=聚合根卡，objects=聚合根三色图
 function synthesizeAggOnly(snap) {
   const base = (snap.archTree || []).length
@@ -496,7 +496,7 @@ function synthesizeAggOnly(snap) {
 function synthesize(snap) {
   if (snap.level === 'rich') {
     if ((snap.domains || []).length) return synthesizeRich(snap);
-    if ((snap.aggregates || []).length) return synthesizeAggOnly(snap); // 仅 data-model（unigate 型）
+    if ((snap.aggregates || []).length) return synthesizeAggOnly(snap); // 仅 data-model（叙述段型）
     return null;
   }
   if (snap.level === 'fallback' && (snap.archTree || []).length) return synthesizeFallback(snap);

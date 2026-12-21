@@ -196,7 +196,8 @@ test('sync：再次同步（内容已一致）→ 不重写任何文件', () => 
   assert.strictEqual(r.status, 'synced');
   assert.strictEqual(r.updated, 0);
   assert.strictEqual(r.unchanged, 2);
-  assert.strictEqual(fs.statSync(target).mtimeMs, past.getTime(), '文件没被动过');
+  // 文件系统时间戳精度不一（Linux ext4 实测回读为 .999 的亚毫秒舍入）：容差 2ms 内算没被动过
+  assert.ok(Math.abs(fs.statSync(target).mtimeMs - past.getTime()) <= 2, `文件没被动过（mtime=${fs.statSync(target).mtimeMs}）`);
 });
 
 test('仅换行符不同（LF 源 / CRLF 副本）→ D-11 不算漂移，sync 也不重写', () => {

@@ -2,7 +2,7 @@
 
 三视图工作台：**项目列表（只读卡片）→ 项目详情（状态与操作 / 激活 / 文档）+ 全局设置（引擎位置）**。
 每仓实时读取引擎版本 / 激活链 / doctor 判定；文档视图承接原 doc-center 能力（树 / markdown 渲染 /
-INDEX 状态板 / 全文搜索 / mermaid 图）。**Electron 已退场**（00-decisions D-2/D-6）：桌面形态由 **Tauri 壳**承载（7.7MB exe：WebView2 窗口 + spawn 系统 node 跑 server + 端口占用复用 + 单实例锁 + 退出双保险收尸）；浏览器 `--app` 为零构建备选。
+INDEX 状态板 / 全文搜索 / mermaid 图）。**Electron 已退场**（00-decisions D-2/D-6），**Tauri 壳已移除**（2026-12-21）：桌面客户端改为 WinUI 3 原生客户端（`engine/gui-winui/`）；本工作台是浏览器形态（`npm start` / `npm run app` 的 `--app` 窗口），用于开发调试。
 
 ```
 server.js        零依赖 HTTP 服务（127.0.0.1）：API + www-dist 静态层（未构建返回降级页）+ --open[=app] 启动器
@@ -29,8 +29,6 @@ npm run build                                # 构建 Vue 前端 → www-dist/�
 node engine/gui/server.js [--port 47730]     # 打开 http://127.0.0.1:47730
 npm run app                                  # server + 自动打开 Edge/Chrome --app 独立窗口（端口占用则复用实例）
 npm run dev                                  # 开发模式（Vite :5173 热更新，/api 与 /vendor 代理到 47730）
-npm run desktop                               # 构建 Tauri 桌面壳 → src-tauri/target/release/engine-gui.exe（7.7MB，需 Rust+MSVC）
-npm run desktop:bundle                        # 同上 + NSIS 安装包；npm run desktop:dev = 壳开发模式
 ```
 
 - **列表页**：卡片只读摘要（doctor 徽章/激活链/开源标签），整卡点击进详情；hover 显现「移除」。

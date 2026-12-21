@@ -55,7 +55,7 @@ test('总览新鲜度：挂载内容漂移 → overview FAIL → sync → overvi
     // 健康基线（与用户场景「修好后应显示的状态」同形）
     assert.strictEqual(await verdictOf(), 'PASS');
 
-    // 制造拷贝挂载内容漂移（D-11 fail）——用户场景「deck-loop doctor fail」的等价态
+    // 制造拷贝挂载内容漂移（D-11 fail）——就地 doctor fail 的等价态
     fs.writeFileSync(path.join(dir, '.claude/rules/r.md'), '# r\n被外部改动的规则内容\n');
     assert.strictEqual(await verdictOf(), 'FAIL', '总览必须即时反映坏真值（现场重算，无缓存）');
 

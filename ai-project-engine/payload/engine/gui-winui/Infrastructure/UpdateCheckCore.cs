@@ -40,7 +40,23 @@ public sealed class GitHubReleaseDto
 
     [JsonPropertyName("published_at")]
     public string? PublishedAt { get; set; }
+
+    [JsonPropertyName("assets")]
+    public List<GitHubAssetDto>? Assets { get; set; }
 }
+
+/// <summary>GitHub Release 资产条目（只取应用内下载需要的名称与下载地址，D-UC 增量 2026-12-21）。</summary>
+public sealed class GitHubAssetDto
+{
+    [JsonPropertyName("name")]
+    public string? Name { get; set; }
+
+    [JsonPropertyName("browser_download_url")]
+    public string? BrowserDownloadUrl { get; set; }
+}
+
+/// <summary>Release 资产（解析后的内存形态：名称 + 下载 URL）。</summary>
+public sealed record ReleaseAsset(string Name, string Url);
 
 /// <summary>GitHub tags 条目（commit 等未知字段忽略、不强类型）。</summary>
 public sealed class GitHubTagDto
@@ -49,10 +65,10 @@ public sealed class GitHubTagDto
     public string? Name { get; set; }
 }
 
-/// <summary>单条 Release 候选（解析后的内存形态）。</summary>
-public sealed record ReleaseCandidate(string TagName, bool Draft, bool Prerelease, string? HtmlUrl, string? PublishedAt);
+/// <summary>单条 Release 候选（解析后的内存形态；Assets 可空——无资产的 Release 或老夹具）。</summary>
+public sealed record ReleaseCandidate(string TagName, bool Draft, bool Prerelease, string? HtmlUrl, string? PublishedAt, IReadOnlyList<ReleaseAsset>? Assets = null);
 
-/// <summary>一轮检查的内存结果快照（CheckedAt 为 UTC；Latest* 是不带前缀的 X.Y.Z）。</summary>
+/// <summary>一轮检查的内存结果快照（CheckedAt 为 UTC；Latest* 是不带前缀的 X.Y.Z；Asset* 是应用内下载目标，可空）。</summary>
 public sealed record UpdateCheckSnapshot(
     DateTimeOffset CheckedAt,
     bool ClientCheckOk,
@@ -61,7 +77,9 @@ public sealed record UpdateCheckSnapshot(
     string? LatestClientUrl,
     bool EngineCheckOk,
     string? LatestEngine,
-    string? LatestEngineTag);
+    string? LatestEngineTag,
+    string? LatestClientAssetName = null,
+    string? LatestClientAssetUrl = null);
 
 public enum UpdateClientState
 {
@@ -152,7 +170,16 @@ public static class UpdateCheckCore
             foreach (var d in dtos)
             {
                 if (d is null) continue;
-                list.Add(new ReleaseCandidate(d.TagName ?? "", d.Draft, d.Prerelease, d.HtmlUrl, d.PublishedAt));
+                List<ReleaseAsset>? assets = null;
+                if (d.Assets != null)
+                {
+                    foreach (var a in d.Assets)
+                    {
+                        if (a is null) continue;
+                        (assets ??= new List<ReleaseAsset>()).Add(new ReleaseAsset(a.Name ?? "", a.BrowserDownloadUrl ?? ""));
+                    }
+                }
+                list.Add(new ReleaseCandidate(d.TagName ?? "", d.Draft, d.Prerelease, d.HtmlUrl, d.PublishedAt, assets));
             }
             releases = list;
             return true;
@@ -259,6 +286,35 @@ public static class UpdateCheckCore
             && uri.Host.Length > 0)
             return url;
         return ReleasesUrl;
+    }
+
+    // ---- 应用内下载安装包（D-UC 增量 2026-12-21：手动触发，非静默安装） ----
+
+    /// <summary>资产 URL 白名单：只允许 GitHub 的 https 下载地址（github.com），防 API 载荷被换成任意 URL。</summary>
+    public static bool IsAllowedAssetUrl(string? url)
+    {
+        if (string.IsNullOrWhiteSpace(url)) return false;
+        if (!Uri.TryCreate(url.Trim(), UriKind.Absolute, out var uri)) return false;
+        return uri.Scheme == Uri.UriSchemeHttps
+            && string.Equals(uri.Host, "github.com", StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>从 Release 资产里挑应用内下载的目标：优先 *-setup-win-x64.exe（安装包），回落 *-win-x64.zip（便携版）；
+    /// URL 须过 IsAllowedAssetUrl。没有合格资产返回 null（界面退回浏览器下载入口）。</summary>
+    public static ReleaseAsset? PickUpdateAsset(IEnumerable<ReleaseAsset>? assets)
+    {
+        if (assets == null) return null;
+        ReleaseAsset? zip = null;
+        foreach (var a in assets)
+        {
+            if (a == null) continue;
+            var name = (a.Name ?? "").Trim();
+            var url = (a.Url ?? "").Trim();
+            if (name.Length == 0 || !IsAllowedAssetUrl(url)) continue;
+            if (name.EndsWith("-setup-win-x64.exe", StringComparison.OrdinalIgnoreCase)) return new ReleaseAsset(name, url);
+            if (zip == null && name.EndsWith("-win-x64.zip", StringComparison.OrdinalIgnoreCase)) zip = new ReleaseAsset(name, url);
+        }
+        return zip;
     }
 
     // ---- 状态判定纯函数（D-UC-9 / D-UC-6 状态表） ----

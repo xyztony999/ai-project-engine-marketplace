@@ -3,7 +3,7 @@
   "kind": "ai-project-engine-manifest",
   "engine": {
     "name": "ai-project-engine",
-    "version": "1.2612.0"
+    "version": "1.2612.1"
   },
   "docs": {
     "pipeline-definition": "engine/01-pipeline-definition.md",
@@ -32,6 +32,7 @@
       ".claude/skills/design/",
       ".claude/skills/validation/",
       ".claude/skills/fix/",
+      ".claude/skills/review/",
       "profiles/vue3-engine/",
       "profiles/react-vite-web/",
       "profiles/go-vue3/",

@@ -5,7 +5,7 @@ const { t } = require('../../cli/lib/i18n');
 // C-10 松校验）。阶段全集/命令映射固化于此，对齐 engine/01-pipeline-definition.md。
 //
 // 多模块聚合（2026-11-11 修复）：项目级状态聚合**全部 modules**，不再只看 modules[0]——
-// 单模块项目行为不变；多模块项目（如 dev-toolbox 的迁移切片型 INDEX）此前被第一个
+// 单模块项目行为不变；多模块项目（迁移切片型 INDEX）此前被第一个
 // 模块锁死（引导切片无 api/interaction → 永远停在 design）。
 // 聚合规则：只统计**声明了该 stage/gate 的模块**（缺 key 不拖累，引导/记录型模块天然
 // 不参与未声明的段）；n/a|not_applicable|skip 视为"该模块不适用此段"直接排除；

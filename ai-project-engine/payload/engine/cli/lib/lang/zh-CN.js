@@ -2,7 +2,7 @@
 // 引擎 CLI/server 输出字典——由 engine-i18n 轮映射表生成（engine/design/engine-i18n/02 §5）。
 // 纪律：zh 值=现状逐字搬运；两语言 keyset 严格相等由 node --test 强制。
 module.exports = {
-  "cli.usage": "用法：engine-cli <command> [options]\n\n命令：\n  list              列出 profiles/ 下全部 profile 与当前激活链\n  doctor            激活态对账（mounts ↔ settings ↔ CLAUDE.md ↔ 磁盘挂载）\n  check [<name>]    profile 契约校验 C-01~C-11（默认当前激活项；存在 FAIL 则禁止激活）\n  use <name>        激活业务 profile（check 门禁 → 冲突预检 → 清理旧挂载 → 层序挂载 → 落盘）\n  use --stacks <a,b> [--with <business>]\n                    组合激活：直选技术栈（可叠加业务；缺 --with 为纯栈态；栈可为引擎随发栈）\n  off               摘除激活，回到纯引擎态\n  sync              copy 模式下按记录全量重复制挂载（symlink 模式校验指向）\n  doccenter [name]  按当前设计文档再生成 profiles/<激活>/doc-center.json（GUI 领域视图数据源；\n                    手工编辑过的文件默认跳过，--force 覆盖；/design /pipeline 领域架构变更后调用）\n  stack <verb> [name]\n                    技术栈管理：list（本地+引擎随发合并视图）/ scaffold（引擎仓骨架+ownership 登记）/\n                    adopt（项目内栈纳管至引擎仓，move 归档）/ forget（引擎仓移除纳管，归档不删除）\n  pack [--out <目录>] [--target payload|zcode|claude|codex|market|all]\n                    按 engine-manifest 组装插件 payload 与 ZCode/Claude/Codex 壳（默认 all → <root>/dist/engine-plugin）；\n                    market = 统一市场（一插件目录挂 ZCode/Cursor/Claude 清单，供市场仓发布，不含于 all）\n  help              显示本帮助\n\n选项：\n  --root <path>     目标项目仓根目录（默认当前目录）—— 多仓就绪，GUI 面板依赖此参数\n  --json            机器可读输出（供 agent/CI/GUI 消费）\n  --lang <zh|en>    输出语言（zh/en；缺省跟随环境，ENGINE_LANG 环境变量同效）\n  --version         显示版本",
+  "cli.usage": "用法：engine-cli <command> [options]\n\n命令：\n  list              列出 profiles/ 下全部 profile 与当前激活链\n  doctor            激活态对账（mounts ↔ settings ↔ CLAUDE.md ↔ 磁盘挂载）\n  check [<name>]    profile 契约校验 C-01~C-11（默认当前激活项；存在 FAIL 则禁止激活）\n  use <name>        激活业务 profile（check 门禁 → 冲突预检 → 清理旧挂载 → 层序挂载 → 落盘）\n  use --stacks <a,b> [--with <business>]\n                    组合激活：直选技术栈（可叠加业务；缺 --with 为纯栈态；栈可为引擎随发栈）\n  off               摘除激活，回到纯引擎态\n  sync              copy 模式下按记录全量重复制挂载（symlink 模式校验指向）\n  doccenter [name]  按当前设计文档再生成 profiles/<激活>/doc-center.json（GUI 领域视图数据源；\n                    手工编辑过的文件默认跳过，--force 覆盖；/design /pipeline 领域架构变更后调用）\n  stack <verb> [name]\n                    技术栈管理：list（本地+引擎随发合并视图）/ scaffold（引擎仓骨架+ownership 登记）/\n                    adopt（项目内栈纳管至引擎仓，move 归档）/ forget（引擎仓移除纳管，归档不删除）\n  pack [--out <目录>] [--target payload|zcode|claude|codex|market|all]\n                    按 engine-manifest 组装插件 payload 与 ZCode/Claude/Codex 壳（默认 all → <root>/dist/engine-plugin）；\n                    market = 统一市场（一插件目录挂 ZCode/Cursor/Claude 清单，供市场仓发布，不含于 all）\n  release <engine|client> [--set <版本>] [--apply] [--tag]\n                    引擎仓发版助手（只适用于 ai-project-engine 引擎仓）：检查 → 算下一个日期版号 → bump（README/RELEASING/徽章同步）→ 提交 → 打 tag；默认只打印计划\n  help              显示本帮助\n\n选项：\n  --root <path>     目标项目仓根目录（默认当前目录）—— 多仓就绪，GUI 面板依赖此参数\n  --json            机器可读输出（供 agent/CI/GUI 消费）\n  --lang <zh|en>    输出语言（zh/en；缺省跟随环境，ENGINE_LANG 环境变量同效）\n  --version         显示版本",
   "cli.stack.usage": "用法：stack <list|scaffold|adopt|forget> [name]\n  list              本地栈 + 引擎随发栈合并视图\n  scaffold <name>   引擎仓生成槽位化骨架并登记 ownership（--title --layers --env）\n  adopt <name>      项目内栈纳管至引擎仓（move：原件归档 .archived/）\n  forget <name>     引擎仓移除纳管（目录归档 archived/，不删除）",
   "cli.action.status": "状态: {n1}{n2}",
   "cli.action.mountMode": "（挂载模式 {n1}）",
@@ -370,4 +370,24 @@ module.exports = {
   "srv.doccenter.pathEscapes": "路径越界：{n1}",
   "srv.domains.pathEscapes": "路径越界",
   "srv.common.none": "无",
+  "cli.args.setRequired": "--set 需要一个版本号（大版本.YYMM.PATCH）",
+  "cli.release.usage": "用法：engine-cli release <engine|client> [--set <版本>] [--apply] [--tag]\n  只适用于 ai-project-engine 引擎仓本身（其他项目按各自的 RELEASING.md 发版）\n  engine | client  引擎线（v*：manifest/cli/gui 三处 + README + RELEASING 基线）或客户端线（client-v*：csproj Version + README + RELEASING 基线）\n  --set <版本>     指定版本号（大版本.YYMM.PATCH）；缺省按当前日期算：同月 PATCH+1、跨月归零\n  --apply          写入 bump 并 git commit（默认只打印计划）\n  --tag            配合 --apply：再打 tag 并推送分支与 tag（触发对应 CI）",
+  "cli.release.header": "engine-cli release · 线：{n1} · 根：{n2}",
+  "cli.release.plan": "版本：{n1} → {n2}（tag {n3}）",
+  "cli.release.edits": "将修改的文件：",
+  "cli.release.dryRun": "这是计划（未改任何文件）；加 --apply 执行，--apply --tag 连带打 tag 推送。",
+  "cli.release.applied": "已修改 {n1} 个文件：{n2}",
+  "cli.release.committed": "已提交：{n1}",
+  "cli.release.tagged": "已打 tag 并推送：{n1}（分支 {n2} 已推送）",
+  "cli.release.nextSteps": "下一步：git push origin HEAD && git tag {n1} && git push origin {n1}（或加 --tag 一次做完）",
+  "cli.release.err.notEngine": "这不是 ai-project-engine 引擎仓（{n1}）。本命令只服务引擎仓的两条版本线；其他项目按它自己的 RELEASING.md 发版。",
+  "cli.release.err.line": "请指定版本线：engine 或 client。",
+  "cli.release.err.setInvalid": "版本号格式不对：{n1}（应为 大版本.YYMM.PATCH，如 1.2612.1）",
+  "cli.release.err.monthEarlier": "当前版本 {n1} 的年月晚于今天（{n2}）——请用 --set 指定版本号。",
+  "cli.release.err.mismatch": "引擎版本三处不一致（manifest {n1} / cli {n2} / gui {n3}）——先手动对齐再发版。",
+  "cli.release.err.dirty": "工作区不干净（有未提交改动）——先提交或暂存再发版。",
+  "cli.release.err.tagExists": "tag {n1} 已存在——同版本号覆盖重发请按 RELEASING.md §五 手工删 tag 重打。",
+  "cli.release.err.applyEdit": "改 {n1} 失败：未找到唯一匹配（{n2}）",
+  "cli.release.err.git": "git 操作失败：{n1}",
+  "cli.release.err.tagNeedsApply": "--tag 需要和 --apply 一起用。",
 };

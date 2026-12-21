@@ -1,5 +1,6 @@
 # 技术栈 Profile：.NET 双端桌面栈（WinUI 3 + Avalonia UI）
 # 契约：engine/02-profile-spec.md §2.3
+# 槽位：{Product}=产品名（激活业务 profile 名转 PascalCase，如 foo-bar → FooBar）；{DESKTOP_ROOT}=客户端代码根（env DESKTOP_ROOT）
 apiVersion: 1
 profile:
   name: dotnet-desktop
@@ -11,8 +12,8 @@ stack:
   layers: [frontend]
   requires_env: [DESKTOP_ROOT]
   build:
-    command: "dotnet build dotnet/Clients/TinyPost.Clients.sln --nologo && dotnet test dotnet/Clients/TinyPost.Clients.sln --nologo --no-build"
-    module_pattern: "dotnet/Clients"
+    command: "dotnet build {DESKTOP_ROOT}/{Product}.Clients.sln --nologo && dotnet test {DESKTOP_ROOT}/{Product}.Clients.sln --nologo --no-build"
+    module_pattern: "{DESKTOP_ROOT}/src"
   codegen:
     orchestrator_agent: agents/frontend-orchestrator.md
     frontend_agent: agents/frontend-orchestrator.md

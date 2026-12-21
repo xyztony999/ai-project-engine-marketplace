@@ -189,7 +189,27 @@
                             Style="{ThemeResource AccentButtonStyle}"
                             Click="OnDownloadUpdateClick"
                             Visibility="Collapsed" />
+                        <Button
+                            x:Name="DownloadInstallerBtn"
+                            AutomationProperties.AutomationId="AboutDownloadInstallerBtn"
+                            Style="{StaticResource QuietButtonStyle}"
+                            Click="OnDownloadInstallerClick"
+                            Visibility="Collapsed" />
+                        <ProgressBar
+                            x:Name="DownloadProgress"
+                            AutomationProperties.AutomationId="AboutDownloadProgress"
+                            Width="140"
+                            Minimum="0"
+                            Maximum="100"
+                            VerticalAlignment="Center"
+                            Visibility="Collapsed" />
                     </StackPanel>
+                    <TextBlock
+                        x:Name="DownloadStatusText"
+                        AutomationProperties.AutomationId="AboutDownloadStatus"
+                        Style="{StaticResource HintTextBlockStyle}"
+                        TextWrapping="Wrap"
+                        Visibility="Collapsed" />
                 </StackPanel>
             </Border>
 
