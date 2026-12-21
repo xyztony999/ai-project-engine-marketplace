@@ -1,6 +1,6 @@
 {
   "name": "ai-project-engine-gui",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "private": true,
   "license": "MIT",
   "description": "engine 跨项目工作台：Vue 3 + Vite 前端，Tauri 桌面壳为唯一客户端形态（npm start 仅开发调试）；直连 engine/cli lib/core，mermaid 为运行时依赖",

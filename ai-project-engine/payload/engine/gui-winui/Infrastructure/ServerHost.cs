@@ -2,6 +2,9 @@
 //   端口探活 → 占用复用｜spawn node gui/server.js --port <p>（CREATE_NO_WINDOW）→ 150ms 轮询 ≤20s；
 //   收尸双保险：优雅 Kill（MainWindow.Closed 调 Shutdown）+ Job Object KILL_ON_JOB_CLOSE 兜强杀崩溃
 //   （Infrastructure/JobObject.cs，144B 结构体修正版）。
+// 启动失败分因（engine-gui-update-check D-UC-10）：返回 ServerStartResult（BootFailure.cs）——
+//   server.js 缺失=EngineRootMissing（发布目录外直接跑 bin exe 之类）；node spawn 抛异常=NodeFailed；
+//   20s 端口未就绪=PortTimeout；成功/端口复用=Started。
 // 端口参数化（D-WN-3.2）：Program.Main 经 LaunchOptions 解析 --port 注入（缺省 47730），冒烟隔离用。
 namespace EngineGuiWinUI;
 
@@ -40,13 +43,13 @@ internal static class ServerHost
         catch { return false; }
     }
 
-    // 端口占用 → 复用既有实例；未占用 → spawn + 等待就绪。返回 false 即壳侧错误态。
-    public static async Task<bool> EnsureServerAsync(CancellationToken ct)
+    // 端口占用 → 复用既有实例；未占用 → spawn + 等待就绪。返回非 Started 即壳侧错误态（按原因分流文案）。
+    public static async Task<ServerStartResult> EnsureServerAsync(CancellationToken ct)
     {
         if (IsPortInUse())
         {
             Log($"端口 {Host}:{Port} 已被占用 → 复用既有 server 实例");
-            return true;
+            return ServerStartResult.Started;
         }
 
         // exe 相对定位：engine-root/engine/gui/server.js（engine-root=引擎根镜像 + engine=模块目录，
@@ -54,8 +57,8 @@ internal static class ServerHost
         var serverJs = Path.Combine(AppContext.BaseDirectory, "engine-root", "engine", "gui", "server.js");
         if (!File.Exists(serverJs))
         {
-            Log($"server.js 缺失: {serverJs}（发布闭包损坏？）");
-            return false;
+            Log($"server.js 缺失: {serverJs}（发布闭包损坏，或直接运行了构建输出目录？）");
+            return ServerStartResult.EngineRootMissing;
         }
 
         var psi = new ProcessStartInfo
@@ -74,7 +77,7 @@ internal static class ServerHost
         {
             Log($"server spawn 失败: {e.Message}（PATH 中无 node.exe？）");
             Child = null;
-            return false;
+            return ServerStartResult.NodeFailed;
         }
         Log($"server 已 spawn: node {serverJs} --port {Port} (pid {Child!.Id})");
 
@@ -86,17 +89,17 @@ internal static class ServerHost
         return await WaitPortAsync(ct);
     }
 
-    private static async Task<bool> WaitPortAsync(CancellationToken ct)
+    private static async Task<ServerStartResult> WaitPortAsync(CancellationToken ct)
     {
         var start = DateTimeOffset.UtcNow;
         while (DateTimeOffset.UtcNow - start < WaitTimeout)
         {
             ct.ThrowIfCancellationRequested();
-            if (IsPortInUse()) return true;
+            if (IsPortInUse()) return ServerStartResult.Started;
             await Task.Delay(150, ct);
         }
         Log("server 未在 20s 内就绪（node 未安装或启动失败）——窗口将显示错误态");
-        return false;
+        return ServerStartResult.PortTimeout;
     }
 
     // 优雅收尸（MainWindow.Closed）：杀子进程（含进程树）。Job Object 另兜崩溃/强杀路径（D-WN-3.3）。

@@ -505,5 +505,21 @@
   "AddWiz.OsFilesValue": "LICENSE · CONTRIBUTING.md · README.md · RELEASING.md",
   "AddWiz.OsRow": "许可证 / 版权人",
   "AddWiz.OsRowValue": "{n1} · 版权人 {n2}",
-  "AddWiz.CreatedOs": "，已生成开源架子"
+  "AddWiz.CreatedOs": "，已生成开源架子",
+  "PageAbout.UpdateTitle": "版本检查",
+  "PageAbout.ClientLatest": "客户端最新版本",
+  "PageAbout.EngineLatest": "引擎最新版本",
+  "PageAbout.CheckBtn": "检查更新",
+  "PageAbout.Checking": "正在检查更新…",
+  "PageAbout.ClientUpToDate": "客户端已是最新版本",
+  "PageAbout.ClientNewAvailable": "发现客户端新版本 {n1}（当前 {n2}）",
+  "PageAbout.EngineUpToDate": "内置引擎已是最新版本",
+  "PageAbout.EngineBehind": "内置引擎落后：内置 {n1}，最新 {n2}，建议更新客户端",
+  "PageAbout.UpdateUnavailable": "暂时查不到最新版本，稍后可以再试",
+  "PageAbout.EngineVersionUnknown": "没读到内置引擎版本，无法比较",
+  "PageAbout.UpdateDownload": "下载新版本",
+  "Shell.UpdateAvailable": "发现客户端新版本 {n1}（当前 {n2}）——打开「关于」页下载",
+  "Shell.EngineBehind": "内置引擎落后：内置 {n1}，最新 {n2}——建议更新客户端，详情见「关于」页",
+  "Shell.ViewAbout": "查看",
+  "Shell.BootFailedNoEngine": "找不到内置引擎（engine-root）——请运行发布目录或安装包里的客户端，不要直接运行构建输出目录（bin）里的 exe"
 }

@@ -3,6 +3,8 @@
 // 主题状态收敛在本 VM（CurrentTheme 唯一事实源）：导航条切换钮/设置页/首启向导三入口共用。
 // 2026-12-11：菜单栏移除后，原先的菜单命令与请求事件（退出/刷新总览/关于/切主题）随之删除——
 // 入口都在界面上直接可见，不再经 VM 中转。
+// 启动失败分因（engine-gui-update-check D-UC-10）：BootFailureKey 存本次失败对应的文案键
+// （缺 engine-root → Shell.BootFailedNoEngine；缺 node / 端口超时 → Shell.BootFailed），语言切换按原因重取。
 namespace EngineGuiWinUI;
 
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -18,6 +20,10 @@ public partial class ShellViewModel : ObservableObject
 
     [ObservableProperty]
     public partial string BootMessage { get; set; }
+
+    /// <summary>启动失败原因对应的串表键（构造器初始化 Shell.BootFailed；BootAsync 失败时按 ServerStartResult 更新）。</summary>
+    [ObservableProperty]
+    public partial string BootFailureKey { get; set; }
 
     /// <summary>主题已应用事件（参数 dark|light）——外壳即时换肤 + 导航条图标/设置页选中态联动。</summary>
     public event EventHandler<string>? ThemeChanged;
@@ -41,6 +47,7 @@ public partial class ShellViewModel : ObservableObject
     {
         BootState = ShellBootState.Booting;
         BootMessage = "";
+        BootFailureKey = BootFailure.NodeKey;
     }
 
     public void SetBootState(ShellBootState state, string message = "")
@@ -50,22 +57,24 @@ public partial class ShellViewModel : ObservableObject
     }
 
     /// <summary>D-WN-3 启动序列：探活→复用｜spawn→等待≤20s；随后 GET /api/settings 应用语言与主题
-    /// （服务端 settings 为双客户端事实源）。引擎解析失败（裸 build 无引擎闭包）不阻断骨架启动。</summary>
+    /// （服务端 settings 为双客户端事实源）。引擎解析失败（裸 build 无引擎闭包）不阻断骨架启动。
+    /// 启动失败按 ServerStartResult 分因取文案键（engine-gui-update-check D-UC-10）。</summary>
     public async Task BootAsync(CancellationToken ct)
     {
         SetBootState(ShellBootState.Booting, LocalizationService.GetString("Shell.BootStarting"));
-        bool ready;
+        ServerStartResult result;
         try
         {
-            ready = await ServerHost.EnsureServerAsync(ct);
+            result = await ServerHost.EnsureServerAsync(ct);
         }
         catch (OperationCanceledException)
         {
             return; // 窗口已关
         }
-        if (!ready)
+        if (result != ServerStartResult.Started)
         {
-            SetBootState(ShellBootState.Failed, LocalizationService.GetString("Shell.BootFailed"));
+            BootFailureKey = BootFailure.KeyFor(result);
+            SetBootState(ShellBootState.Failed, LocalizationService.GetString(BootFailureKey));
             return;
         }
         await ApplyServerPreferencesAsync();

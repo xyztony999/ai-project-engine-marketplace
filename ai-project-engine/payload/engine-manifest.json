@@ -3,7 +3,7 @@
   "kind": "ai-project-engine-manifest",
   "engine": {
     "name": "ai-project-engine",
-    "version": "1.2.0"
+    "version": "1.2.1"
   },
   "docs": {
     "pipeline-definition": "engine/01-pipeline-definition.md",

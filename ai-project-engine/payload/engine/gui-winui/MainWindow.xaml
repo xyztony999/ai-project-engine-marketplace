@@ -65,7 +65,32 @@
                 </Grid>
             </NavigationView.PaneFooter>
 
-            <Frame x:Name="RootFrame" />
+            <!-- 壳层内容：顶部更新提示条（engine-gui-update-check D-UC-8）+ 页面 Frame。
+                 UpdateBar 默认折叠不占高度；有新客户端版本（Informational）或内置引擎落后（Warning）时展开，
+                 可关闭（本次会话不再自动弹出），动作钮「查看」进关于页。 -->
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+                <InfoBar
+                    x:Name="UpdateBar"
+                    AutomationProperties.AutomationId="ShellUpdateBar"
+                    Grid.Row="0"
+                    IsOpen="False"
+                    Visibility="Collapsed"
+                    IsClosable="True"
+                    Severity="Informational"
+                    Closed="OnUpdateBarClosed">
+                    <InfoBar.ActionButton>
+                        <Button
+                            x:Name="UpdateBarBtn"
+                            AutomationProperties.AutomationId="ShellUpdateBarBtn"
+                            Click="OnUpdateBarAction" />
+                    </InfoBar.ActionButton>
+                </InfoBar>
+                <Frame x:Name="RootFrame" Grid.Row="1" />
+            </Grid>
         </NavigationView>
 
         <!-- 启动遮罩（D-WN-3.5）：探活/spawn 期间覆盖内容；失败落壳原生错误态（InfoBar + 重试/退出钮）。
@@ -81,6 +106,7 @@
             <TextBlock x:Name="BootMsg" HorizontalAlignment="Center" TextAlignment="Center" Style="{ThemeResource BodyTextBlockStyle}" Opacity="0.85" />
             <InfoBar
                 x:Name="BootErrorBar"
+                AutomationProperties.AutomationId="BootErrorBar"
                 IsOpen="False"
                 IsClosable="False"
                 Severity="Error" />

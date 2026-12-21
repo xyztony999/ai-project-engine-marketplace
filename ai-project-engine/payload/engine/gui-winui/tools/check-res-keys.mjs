@@ -182,6 +182,23 @@ const ZH_NATIVE_ONLY = {
   'Common.ApiMissingField': 'P6 新键（15-design-p6.md §4.3）',
   'Common.ApiNotJson': 'P6 新键（15-design-p6.md §4.3）',
   'Common.ApiParseFailed': 'P6 新键（15-design-p6.md §4.3）',
+  // engine-gui-update-check（00-decisions D-UC-7：16 条版本检查与启动失败缺引擎文案；Vue 本轮不改，全部原生独有）
+  'PageAbout.UpdateTitle': 'engine-gui-update-check 00-decisions D-UC-7（原生独有，Vue 本轮不改）',
+  'PageAbout.ClientLatest': 'engine-gui-update-check 00-decisions D-UC-7（原生独有，Vue 本轮不改）',
+  'PageAbout.EngineLatest': 'engine-gui-update-check 00-decisions D-UC-7（原生独有，Vue 本轮不改）',
+  'PageAbout.CheckBtn': 'engine-gui-update-check 00-decisions D-UC-7（原生独有，Vue 本轮不改）',
+  'PageAbout.Checking': 'engine-gui-update-check 00-decisions D-UC-7（原生独有，Vue 本轮不改）',
+  'PageAbout.ClientUpToDate': 'engine-gui-update-check 00-decisions D-UC-7（原生独有，Vue 本轮不改）',
+  'PageAbout.ClientNewAvailable': 'engine-gui-update-check 00-decisions D-UC-7（原生独有，Vue 本轮不改）',
+  'PageAbout.EngineUpToDate': 'engine-gui-update-check 00-decisions D-UC-7（原生独有，Vue 本轮不改）',
+  'PageAbout.EngineBehind': 'engine-gui-update-check 00-decisions D-UC-7（原生独有，Vue 本轮不改）',
+  'PageAbout.UpdateUnavailable': 'engine-gui-update-check 00-decisions D-UC-7（原生独有，Vue 本轮不改）',
+  'PageAbout.EngineVersionUnknown': 'engine-gui-update-check 00-decisions D-UC-7（原生独有，Vue 本轮不改）',
+  'PageAbout.UpdateDownload': 'engine-gui-update-check 00-decisions D-UC-7（原生独有，Vue 本轮不改）',
+  'Shell.UpdateAvailable': 'engine-gui-update-check 00-decisions D-UC-7（原生独有，Vue 本轮不改）',
+  'Shell.EngineBehind': 'engine-gui-update-check 00-decisions D-UC-7（原生独有，Vue 本轮不改）',
+  'Shell.ViewAbout': 'engine-gui-update-check 00-decisions D-UC-7（原生独有，Vue 本轮不改）',
+  'Shell.BootFailedNoEngine': 'engine-gui-update-check 00-decisions D-UC-7（原生独有，Vue 本轮不改）',
 };
 
 // en 覆写白名单（zh 能映射到 Vue 键、但 en 按设计不逐字的键；每条附理由）

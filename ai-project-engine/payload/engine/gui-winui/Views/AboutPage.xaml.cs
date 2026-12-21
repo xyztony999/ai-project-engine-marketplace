@@ -1,19 +1,28 @@
-// 关于页（D-WN-6.5）：品牌头 + 信息四行 + 开源五行。外链 = Infrastructure/NativeLauncher（第三期自本页私有方法
-// 提炼，D-P3-10——协议白名单收在一处，文档链接与关于页走同一条路）；客户端版本读程序集版本（csproj Version=1.0.4，
-// 与 Vue 过渡客户端 package.json 版本同值）；引擎 CLI/位置来自 GET /api/settings。
+// 关于页（D-WN-6.5）：品牌头 + 信息四行 + 版本检查（engine-gui-update-check D-UC-6）+ 开源五行。
+// 外链 = Infrastructure/NativeLauncher（第三期自本页私有方法提炼，D-P3-10——协议白名单收在一处，文档链接与关于页
+// 走同一条路）；仓库/发布/问题反馈链接与更新检查同源（UpdateCheckCore 常量，D-UC-4）。
+// 客户端版本读程序集版本（UpdateCheckCore.CurrentClientVersion，与更新检查比较同一份值）；
+// 引擎 CLI/位置来自 GET /api/settings；版本检查段 = 客户端线（client-v* 正式 Release）+ 引擎线（v* tags），
+// 进入/重建时按 30 分钟缓存刷新（force=false），手动「检查更新」强制新请求；失败静默显示轻声态。
 namespace EngineGuiWinUI;
 
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 
 public sealed partial class AboutPage : PageBase
 {
-    // AboutView.vue REPO 同值（外链契约：浏览器/系统处理器打开，不在应用内导航）
-    private const string RepoUrl = "https://github.com/xyztony999/ai-project-engine";
+    private string? _engineVersion;
+    private string? _downloadUrl;
+    private bool _alive = true;
+    private bool _settingsLoaded;
+    private bool _loggedClientVersionUnknown;
 
     public AboutPage()
     {
         InitializeComponent();
+        Services.UpdateCheck.Changed += OnUpdateCheckChanged;
+        Unloaded += OnPageUnloaded;
     }
 
     // 窗口标题按页覆盖（D-WN-13.6）：gui.app.titleAbout 格式（App.vue:39 同源），含应用名
@@ -24,14 +33,18 @@ public sealed partial class AboutPage : PageBase
     private void OnAboutScrollSizeChanged(object sender, SizeChangedEventArgs e) =>
         AboutHost.MinHeight = e.NewSize.Height;
 
-    private static string AppVersion
+    private void OnPageUnloaded(object sender, RoutedEventArgs e)
     {
-        get
-        {
-            var v = typeof(AboutPage).Assembly.GetName().Version;
-            return v == null ? "—" : $"{v.Major}.{v.Minor}.{v.Build}";
-        }
+        _alive = false;
+        Services.UpdateCheck.Changed -= OnUpdateCheckChanged;
     }
+
+    private void OnUpdateCheckChanged(object? sender, EventArgs e)
+    {
+        if (_alive) RenderUpdate();
+    }
+
+    private static string AppVersion => UpdateCheckCore.CurrentClientVersion;
 
     protected override void ApplyStrings()
     {
@@ -47,9 +60,18 @@ public sealed partial class AboutPage : PageBase
         RuntimeValue.Text = S("PageAbout.RuntimeValue");
         ClientVerValue.Text = AppVersion;
 
+        UpdateHead.Text = S("PageAbout.UpdateTitle");
+        ClientLatestKey.Text = S("PageAbout.ClientLatest");
+        EngineLatestKey.Text = S("PageAbout.EngineLatest");
+        CheckBtn.Content = S("PageAbout.CheckBtn");
+        AutomationProperties.SetName(CheckBtn, S("PageAbout.CheckBtn"));
+        DownloadBtn.Content = S("PageAbout.UpdateDownload");
+        AutomationProperties.SetName(DownloadBtn, S("PageAbout.UpdateDownload"));
+        AutomationProperties.SetName(UpdateRing, S("PageAbout.Checking"));
+
         OpenHead.Text = S("PageAbout.OpenTitle");
         RepoKey.Text = S("PageAbout.Repo");
-        RepoLink.Content = RepoUrl.Replace("https://", ""); // Vue 同形态：显示裸域名路径
+        RepoLink.Content = UpdateCheckCore.RepoUrl.Replace("https://", ""); // Vue 同形态：显示裸域名路径
         ReleasesKey.Text = S("PageAbout.Releases");
         ReleasesLink.Content = S("PageAbout.Releases");
         IssuesKey.Text = S("PageAbout.Issues");
@@ -59,6 +81,8 @@ public sealed partial class AboutPage : PageBase
         ManualKey.Text = S("PageAbout.Manual");
         ManualValue.Text = S("PageAbout.ManualValue");
 
+        _ = RefreshUpdateCheckAsync(force: false);
+        RenderUpdate();
         _ = LoadEngineInfoAsync();
     }
 
@@ -67,21 +91,154 @@ public sealed partial class AboutPage : PageBase
         try
         {
             var s = await Api.GetSettingsAsync();
+            if (!_alive) return;
             EngineCliValue.Text = s.Ok ? s.EngineVersion ?? "—" : "—";
             EngineRootValue.Text = s.Ok ? s.EffectiveRoot ?? "—" : "—";
+            _engineVersion = s.Ok ? s.EngineVersion : null;
+            _settingsLoaded = true;
+            Shell.NoteSettings(s); // 壳层更新提示条经 CurrentSettings 取内置引擎版本（D-UC-5）
+            RenderUpdate();
         }
         catch (Exception e)
         {
+            ServerHost.Log($"关于页读取引擎信息失败: {e.Message}");
+            if (!_alive) return;
             EngineCliValue.Text = "—";
             EngineRootValue.Text = "—";
-            ServerHost.Log($"关于页读取引擎信息失败: {e.Message}");
+            _engineVersion = null;
+            _settingsLoaded = true;
+            RenderUpdate();
         }
     }
 
+    private async Task RefreshUpdateCheckAsync(bool force)
+    {
+        try
+        {
+            await Services.UpdateCheck.CheckAsync(force);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+        catch (Exception e)
+        {
+            ServerHost.Log($"关于页检查更新失败: [{e.GetType().Name}] {e.Message}");
+        }
+        if (_alive) RenderUpdate();
+    }
+
+    // ---- 版本检查段渲染（D-UC-6 状态表）：客户端线与引擎线独立显示 ----
+    private void RenderUpdate()
+    {
+        if (!_alive) return;
+        var svc = Services.UpdateCheck;
+        var snapshot = svc.Snapshot;
+        var checking = svc.IsChecking || snapshot == null;
+        var clientEval = UpdateCheckCore.EvaluateClient(snapshot, AppVersion);
+        var engineEval = UpdateCheckCore.EvaluateEngine(snapshot, _engineVersion);
+        var clientChecking = checking || clientEval.State == UpdateClientState.Checking;
+        // 内置引擎版本（GET /api/settings）未回来前不先报「没读到」——引擎状态行暂收起，回来后再按结果渲染
+        var engineChecking = checking || !_settingsLoaded || engineEval.State == UpdateEngineState.Checking;
+
+        // 检查中保留上次值（无则 —）；完成后显示该线最新值（失败 / 无结果 —）
+        ClientLatest.Text = clientChecking ? snapshot?.LatestClient ?? "—" : clientEval.LatestVersion ?? "—";
+        EngineLatest.Text = checking ? snapshot?.LatestEngine ?? "—" : engineEval.LatestVersion ?? "—";
+
+        CheckBtn.IsEnabled = !svc.IsChecking;
+        UpdateRing.IsActive = svc.IsChecking;
+        UpdateRing.Visibility = svc.IsChecking ? Visibility.Visible : Visibility.Collapsed;
+
+        if (clientChecking)
+        {
+            UpdateStatusText.Text = S("PageAbout.Checking");
+        }
+        else
+        {
+            switch (clientEval.State)
+            {
+                case UpdateClientState.UpdateAvailable:
+                    UpdateStatusText.Text = S("PageAbout.ClientNewAvailable", clientEval.LatestVersion ?? "—", AppVersion);
+                    break;
+                case UpdateClientState.UpToDate:
+                    UpdateStatusText.Text = S("PageAbout.ClientUpToDate");
+                    break;
+                case UpdateClientState.CurrentUnknown:
+                    if (!_loggedClientVersionUnknown)
+                    {
+                        _loggedClientVersionUnknown = true;
+                        ServerHost.Log($"更新检查: 当前客户端版本无法解析: {AppVersion}");
+                    }
+                    UpdateStatusText.Text = S("PageAbout.UpdateUnavailable");
+                    break;
+                default:
+                    UpdateStatusText.Text = S("PageAbout.UpdateUnavailable");
+                    break;
+            }
+        }
+
+        // 下载按钮：仅客户端有新版本时可见；目标 URL 写入 HelpText（不点开真实浏览器也能核对）
+        if (!checking && clientEval.State == UpdateClientState.UpdateAvailable)
+        {
+            _downloadUrl = PickDownloadUrl(snapshot);
+            DownloadBtn.Visibility = Visibility.Visible;
+            AutomationProperties.SetHelpText(DownloadBtn, _downloadUrl);
+        }
+        else
+        {
+            _downloadUrl = null;
+            DownloadBtn.Visibility = Visibility.Collapsed;
+        }
+
+        if (engineChecking)
+        {
+            EngineStatusText.Visibility = Visibility.Collapsed;
+            return;
+        }
+        EngineStatusText.Visibility = Visibility.Visible;
+        switch (engineEval.State)
+        {
+            case UpdateEngineState.Behind:
+                EngineStatusText.Style = (Style)Application.Current.Resources["CautionTextBlockStyle"];
+                EngineStatusText.Text = S("PageAbout.EngineBehind", _engineVersion ?? "—", engineEval.LatestVersion ?? "—");
+                break;
+            case UpdateEngineState.UpToDate:
+                EngineStatusText.Style = (Style)Application.Current.Resources["HintTextBlockStyle"];
+                EngineStatusText.Text = S("PageAbout.EngineUpToDate");
+                break;
+            case UpdateEngineState.CurrentUnknown:
+                EngineStatusText.Style = (Style)Application.Current.Resources["HintTextBlockStyle"];
+                EngineStatusText.Text = S("PageAbout.EngineVersionUnknown");
+                break;
+            default:
+                EngineStatusText.Style = (Style)Application.Current.Resources["HintTextBlockStyle"];
+                EngineStatusText.Text = S("PageAbout.UpdateUnavailable");
+                break;
+        }
+    }
+
+    private static string PickDownloadUrl(UpdateCheckSnapshot? snapshot)
+    {
+        if (snapshot == null) return UpdateCheckCore.ReleasesUrl;
+        var candidate = new ReleaseCandidate(snapshot.LatestClientTag ?? "", false, false, snapshot.LatestClientUrl, null);
+        return UpdateCheckCore.PickReleaseUrl(candidate);
+    }
+
+    // ---- 版本检查交互（D-UC-6 第 4 条） ----
+    private void OnCheckUpdateClick(object sender, RoutedEventArgs e)
+    {
+        if (Services.UpdateCheck.IsChecking) return;
+        _ = RefreshUpdateCheckAsync(force: true);
+        RenderUpdate();
+    }
+
+    private void OnDownloadUpdateClick(object sender, RoutedEventArgs e) =>
+        _ = NativeLauncher.OpenAsync(_downloadUrl ?? UpdateCheckCore.ReleasesUrl);
+
     // ---- 外链：经 NativeLauncher（第三期提炼，D-P3-10——协议白名单收在一处，文档链接与关于页同路） ----
-    private void OnRepoClick(object sender, RoutedEventArgs e) => _ = NativeLauncher.OpenAsync(RepoUrl);
+    private void OnRepoClick(object sender, RoutedEventArgs e) => _ = NativeLauncher.OpenAsync(UpdateCheckCore.RepoUrl);
 
-    private void OnReleasesClick(object sender, RoutedEventArgs e) => _ = NativeLauncher.OpenAsync($"{RepoUrl}/releases");
+    private void OnReleasesClick(object sender, RoutedEventArgs e) => _ = NativeLauncher.OpenAsync(UpdateCheckCore.ReleasesUrl);
 
-    private void OnIssuesClick(object sender, RoutedEventArgs e) => _ = NativeLauncher.OpenAsync($"{RepoUrl}/issues");
+    private void OnIssuesClick(object sender, RoutedEventArgs e) => _ = NativeLauncher.OpenAsync($"{UpdateCheckCore.RepoUrl}/issues");
 }

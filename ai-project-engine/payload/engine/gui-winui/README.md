@@ -4,6 +4,7 @@ Windows 客户端：全原生 XAML 应用（WebView2 承载页已随第一期骨
 设计：`engine/design/engine-gui-winui-native/00-decisions.md`（D-WN-1~11）+ `00-roadmap.md`（P1~P6 分期）+
 `10-design-overview.md`（P2–P6 共用总体设计，D-WN-12~22）；分期设计 11~15 号、逐期实施记录 01/02/21/22/23/24/26 号；
 功能模块区设计 `engine/design/engine-gui-project-modules/00-decisions.md`（D-PM-1~13，WinUI 实施记录同目录 12 号）。
+版本检查与启动失败分因设计 `engine/design/engine-gui-update-check/00-decisions.md`（D-UC-1~15，WinUI 实施记录同目录 12 号）。
 **P2–P6 交付总览与逐期真机验收清单：同目录 `29-summary-p2-p6.md`**（Gate 2 四轮终态 PASS）。
 发布主产物已于 v1.1.0 切换到本客户端，并走独立版本线：版本真源 = 本目录 `EngineGuiWinUI.csproj` 的 `<Version>`（当前 1.2.0），
 `client-v*` tag 生成正式 Release，`main` 推送滚动刷新 `client-latest`（见 `RELEASING.md`）；
@@ -17,9 +18,11 @@ engine/gui-winui/
   app.manifest                        # PerMonitorV2 DPI + UTF-8 代码页
   packages.lock.json                  # NuGet 锁定还原（CI 步骤 5 --locked-mode；改 PackageReference 后须
                                       #   restore --force-evaluate 重生成并入库，否则 CI 以 NU1004 失败）
+  EngineGuiWinUI.csproj               # 版本真源 <Version>（关于页「客户端版本」与更新检查比较基准；client-v* tag 须与之一致）
   Infrastructure/
     LaunchOptions.cs                  # --port（缺省 47730）/ --mutex-name（缺省 Global\engine-gui-winui）
-    ServerHost.cs                     # 探活→复用｜spawn node server.js →轮询≤20s；优雅 Kill
+    ServerHost.cs                     # 探活→复用｜spawn node server.js →轮询≤20s；优雅 Kill；
+                                      #   启动失败分因 ServerStartResult（缺 engine-root / node spawn 失败 / 端口超时）
     JobObject.cs                      # Win32 Job KILL_ON_JOB_CLOSE（144B 结构体修正版，强杀兜底）
     SingleInstance.cs                 # 命名 Mutex + 二启聚焦（Mutex 名参数化，冒烟隔离）
     EngineApi.cs                      # 本机服务 HTTP 客户端（HttpClient+System.Net.Http.Json）；
@@ -40,6 +43,11 @@ engine/gui-winui/
                                       #   JS trim 语义含 ﻿、toFixed(1) 用 AwayFromZero；NAME_RE 全工程一份）
     DocLinks.cs                       # 文档相对链接解析（第三期跨期件，resolveDocHref 逐行平移的静态纯函数）
     NativeLauncher.cs                 # 外链统一出口（第三期跨期件；http/https/mailto 白名单收在一处，关于页同路）
+    UpdateCheckCore.cs                # 版本检查纯逻辑（无 WinUI 依赖）：仓库常量 / SemVer 解析比较 /
+                                      #   GitHub 载荷 snake_case 显式映射与解析 / 过滤取大 / 状态判定（engine-gui-update-check）
+    BootFailure.cs                    # 纯 C#（无 WinUI 依赖）：ServerStartResult 枚举与文案键映射 BootFailure.KeyFor
+    UpdateCheckService.cs             # GitHub REST releases/tags 并行取数、8s 超时、分页≤5、失败静默、
+                                      #   内存缓存 30 分钟 + 单飞；测试用 ENGINE_GUI_UPDATE_API_BASE 覆盖基址（匿名、不存凭据）
     JsonRead.cs                       # 弱契约 JSON 读取（报告类载荷容错读，第二期）
     LocalTime.cs                      # UTC ISO → 本地时区 + 界面语言短格式（历史行时间，第二期）
     NativeClipboard.cs                # 剪贴板写入（流水线「复制」；窗口不在前台等失败时返回 false 由调用方降级，第二期；
@@ -48,7 +56,7 @@ engine/gui-winui/
     NativePickers.cs                  # FolderPicker + InitializeWithWindow（壳内直调无桥）；
                                       #   第五期加 PickIdeaFileAsync（.md/.markdown/.txt 过滤 + 「所有文件」兜底）
     WindowIcon.cs                     # 标题栏/任务栏品牌图标（WM_SETICON——窗口类不自动取 exe 图标）
-    Services.cs                       # ShellViewModel/EngineApi 取用点 + 跨页待显消息接力（第二期）；
+    Services.cs                       # ShellViewModel/EngineApi/UpdateCheckService 取用点 + 跨页待显消息接力（第二期）；
                                       #   第五期加 severity 重载与 TakePendingNoticeFull（孵化被拒不误标成功）
   Assets/engine-gui.ico                # 应用图标（csproj ApplicationIcon；品牌六尺寸）
   ViewModels/ShellViewModel.cs        # 启动状态机 + 主题/语言/功能模块显示形态 + 设置变更通知（CommunityToolkit.Mvvm）
@@ -71,14 +79,16 @@ engine/gui-winui/
   Views/
     MainWindow.xaml(.cs)              # 标题栏 + NavigationView Top（单排页签）+ Frame + 导航条右端工具区
                                       #   （主题切换钮/引擎信息钮）+ 右下角悬浮加号 + Mica 降级链
-                                      #   导航页签改走 ItemInvoked（第二期，D-WN-13.2）+ 带参导航 NavigateToProject
+                                      #   导航页签改走 ItemInvoked（第二期，D-WN-13.2）+ 带参导航 NavigateToProject；
+                                      #   顶部更新提示条 UpdateBar（客户端新版本 / 内置引擎落后，可关闭，D-UC-8）
     PageBase.cs                       # 可复用页面基类（S()/ApplyStrings()/Api/Shell + InfoBar 开关
                                       #   + CaptureState/WindowTitle/ShowMsg，第二期）
     NavigationRegistry.cs             # 导航注册单一事实源（页签/非页签页；项目详情页归属「项目」页签，第二期）
     AdaptiveGridLayout.cs / WrapLayout.cs   # 自写 NonVirtualizingLayout：卡片自适应等宽网格（末行靠左）/ 换行排布
                                       #   （卡片芯片行、详情页锚点胶囊行与芯片行）
     ProjectListPage / AddProjectPage / SettingsPage / AboutPage   # 四页（D-WN-6 已实现；设置页五节：引擎位置 /
-                                      #   样式风格 / 功能模块显示形态 / 语言 / 新建项目默认位置，engine-gui-project-modules）
+                                      #   样式风格 / 功能模块显示形态 / 语言 / 新建项目默认位置，engine-gui-project-modules；
+                                      #   关于页加版本检查段：客户端/引擎最新版本、检查更新、下载入口，engine-gui-update-check）
     ProjectDetailPage.xaml(.cs)       # 项目详情页（第二期）：页头导航行 + 项目头 + 分区列 + 消息条 + 页级状态面板
     OnboardingDialog.xaml(.cs)        # 首启向导三步（ContentDialog 自绘页脚；onboarded=false 触发）
     ConfirmDialog.xaml(.cs)           # 应用内确认对话框（第二期跨期复用件；自绘页脚）
@@ -137,7 +147,7 @@ node engine/gui-winui/tools/check-res-keys.mjs
 #   - 向导段逐步断言页脚按钮次序、第 2 步说明句占位符、点「完成」后对话框必须消失（断言面 A–H 见 Program.cs 头注）
 #   - 第二期起同驱动覆盖「项目详情」（断言面 I–N 见 Program.cs 头注，共 49 行）：详情页头/流水线/历史/状态与操作/
 #     报告面板与 E-07 修复/激活区/备注改绑/落后与不可读等特殊态；夹具 = 随发引擎根 + 向导孵化的临时项目，
-#   - 第三期起各期断言段逐期追加（行级清单以 Program.cs 头注与 P3Rows/SRows/P5Rows/P6Rows/PMRows/OSRows 行表为单一事实源）：
+#   - 第三期起各期断言段逐期追加（行级清单以 Program.cs 头注与 P3Rows/SRows/P5Rows/P6Rows/PMRows/OSRows/UCRows 行表为单一事实源）：
 #     P3-01…28（文档分区）、S01–S27（领域视图含 S22–S27 像素采样回归）、P5-A1…H9+D16/D17/D18/G5（栈与向导；
 #     H 段想法导入 13 行因本机文件对话框对 UIA 不可驱动按机器自适应记不覆盖）、P6 段 34 行（en 精确相等/泄漏扫描/
 #     越界扫描，26-impl-p6.md §13）+ F 段 F-RC/F-RC-P 真实鼠标点击回归断言；
@@ -153,12 +163,28 @@ node engine/gui-winui/tools/check-res-keys.mjs
 #     不覆盖：悬停说明（UIA 不暴露）、添加页识别中/失败两态（本机回环毫秒级完成，由 Vue 走查覆盖））；段首先定
 #     窗口尺寸（1440×1700 逻辑 × 系统缩放）；--osonly 预写 onboarded=true + defaultParentDir=<home>\os-projects +
 #     lang=zh-CN；
+#   - 第九期追加 UC 段（版本检查与启动失败分因，engine-gui-update-check 00-decisions v1.1 D-UC-12；`--uconly`
+#     反向验证专用 / `smoke-ui.ps1 -UcOnly` 透传）：UC-01…UC-15（纯函数解析/比较/过滤/状态/KeyFor/载荷解析；
+#     本地 HttpListener stub 默认 404 静默 + 启动检查 2 次请求与 30 分钟缓存；手动检查逐态（已是最新/新客户端过滤/
+#     引擎落后/两线都新/分页 Link/检查中防重入/限流与坏 JSON/下载 URL 回退）；启动自动检查与壳层提示条；
+#     PUT en 重启后关于页与提示条 en 逐字 + 泄漏/越界扫描 0 + 切回中文；复制发布目录分别验缺 engine-root 与
+#     缺 Node（PATH=隔离空目录）两类启动失败文案，独立端口（47793–47799 空闲）与 Mutex，按 PID 结束；收尾停 stub、
+#     PID 核对、清临时目录、恢复语言/设置与隔离核对；StartShell 默认把 stub 地址写入全部子壳的
+#     ENGINE_GUI_UPDATE_API_BASE，产品默认匿名访问 GitHub API、不带 Authorization）；段首先定窗口
+#     （1440×1700 逻辑 × 系统缩放）；--uconly 预写 onboarded=true + defaultParentDir=<home>\uc-projects + lang=zh-CN；
 #     P6 终态全量 237 ok / 0 FAIL（Gate 2 第 3/4 轮，2026-12-12 记载）；PM 段并入后本次整包实跑 265 ok / 0 FAIL
 #     （基线 239 + PM-01…PM-26 的 26 行；PM-27…PM-29 可选桩项未做桩记不覆盖 3 行，不计 ok/fail）；OS 段并入后
-#     整包实跑见下方实施记录 `engine/design/engine-gui-project-opensource/12-impl-winui.md`（OS-01…OS-30 共 30 行）
+#     整包实跑见下方实施记录 `engine/design/engine-gui-project-opensource/12-impl-winui.md`（OS-01…OS-30 共 30 行）；
+#     UC 段并入后的整包实跑与反向验证结果见 `engine/design/engine-gui-update-check/12-impl-winui.md`（UC-01…UC-15）
 #     全部写操作落在隔离 HOME/TEMP（21-impl-p2.md §11）
-powershell -ExecutionPolicy Bypass -File engine/gui-winui/tools/smoke-ui.ps1 [-Port 47797] [-WorkDir <dir>] [-Keep]
+powershell -ExecutionPolicy Bypass -File engine/gui-winui/tools/smoke-ui.ps1 [-Port 47797] [-WorkDir <dir>] [-Keep] [-UcOnly]
 ```
+
+注：构建输出（`bin/`）不带 `engine-root`（发布闭包只在 `publish` 时拷入），直接运行构建输出目录里的 exe 会提示
+「找不到内置引擎（engine-root）」（`Shell.BootFailedNoEngine`，engine-gui-update-check D-UC-10）——请用
+`dotnet publish` 输出目录或安装包运行。
+更新检查的 GitHub API 基址可用仅供测试的环境变量 `ENGINE_GUI_UPDATE_API_BASE` 覆盖（绝对 http/https URL；回环地址
+禁用代理，产品界面不暴露、不写配置文件）；产品默认匿名访问 GitHub API，不发送 `Authorization`、不保存凭据。
 
 NuGet：Microsoft.WindowsAppSDK 1.8.260921001 + CommunityToolkit.Mvvm 8.4.2。本机运行依赖：PATH 需 Node.js 18+。
 构建依赖 .NET SDK 10.0.405（仓库根 global.json 钉版，rollForward=disable；D-P6-10）——.NET 8 SDK 编译不了本工程
@@ -254,8 +280,9 @@ CommunityToolkit.Mvvm 8.4.0 的 Roslyn 分析器变体不对，见 15-design-p6.
   `check-res-keys.mjs`（14 条规则）→ `restore --locked-mode` → 自包含 `publish` → 产物存在性检查
   （`EngineGuiWinUI.pri` 缺失即失败；不得用 `-p:EnableMsixTooling=false` 绕过——产物启动即崩）→ Inno Setup 安装包
   → zip → upload-artifact（保留 90 天）→ Release / client-latest。
-- 已知取舍：发布闭包真源（`engine-manifest.json`、`engine/cli/**`、`engine/gui/**`、`engine/doc-center/**`、
-  `profiles/**`）变动后是否需要重打 tag 由维护者决定（见仓库根 `RELEASING.md`）。
+- 发版硬约定（见仓库根 `RELEASING.md`）：动到 `engine-root` 闭包（`engine/gui/**`、`engine/cli/lib/**`、
+  `engine/doc-center/**`、`profiles/**`、`engine-manifest.json`）的引擎改动必须随一次 `client-v*` 发版；
+  只改 `.claude/` 的引擎发布不需要客户端发版（CI 自动拦截列为后续增量，engine-gui-update-check D-UC-11 / D-UC-15）。
 - 改了 `PackageReference` 后：本地 `dotnet restore engine/gui-winui/EngineGuiWinUI.csproj --force-evaluate`
   并入库 `packages.lock.json`，否则 CI 在锁定还原处以 NU1004 失败（已实测）。
 
@@ -277,6 +304,10 @@ CommunityToolkit.Mvvm 8.4.0 的 Roslyn 分析器变体不对，见 15-design-p6.
 ## 壳生命周期（D-WN-3）
 
 - 端口探活（400ms）→ 占用复用｜spawn `node engine-root/engine/gui/server.js --port <p>` → 150ms 轮询 ≤20s。
+- 启动失败按原因分两类文案（engine-gui-update-check D-UC-10；`ServerHost.EnsureServerAsync` 返回 `ServerStartResult`）：
+  缺 `engine-root/engine/gui/server.js` → `Shell.BootFailedNoEngine`（请运行发布目录或安装包里的客户端，不要直接运行
+  构建输出目录（`bin`）里的 exe）；`node` spawn 失败或 20s 端口未就绪 → 原 `Shell.BootFailed`（Node.js v18+ / PATH 提示）。
+  20s 轮询不变；失败文案随语言切换按原因键重取（`ShellViewModel.BootFailureKey`）。
 - 收尸双保险：优雅 `Kill(entireProcessTree)`（Window.Closed）+ Job Object `KILL_ON_JOB_CLOSE` 兜强杀/崩溃
   （结构体按 winnt.h 布局 marshal 144B，gate1 实证内核唯一接受值；绑定失败记 Win32 错误码进日志）。
 - 单实例：命名 Mutex（参数化）+ 二启聚焦退出（窗口标题 zh/en 双语言候选匹配）。
@@ -289,6 +320,8 @@ CommunityToolkit.Mvvm 8.4.0 的 Roslyn 分析器变体不对，见 15-design-p6.
 - 语言三值=服务端 settings.lang（auto|zh-CN|en），auto=系统显示语言归一（zh*→zh-CN、其余→en-US）；
   语言切换显式 SetLanguage（不依赖 PrimaryLanguageOverride，#1687 语义不变）。
 - 切换后外壳重建当前页刷新文案（页面重建粒度，整应用重载列为后续优化）。
+- 版本检查与启动失败缺引擎的 16 条新键（engine-gui-update-check D-UC-7）全部列进 `tools/check-res-keys.mjs` 的
+  `ZH_NATIVE_ONLY`（Vue 过渡客户端本轮不改；zh 原生独有的键 en 自由，R5/R6 对账规则不变）。
 
 ## 实施期根因修复（元素级冒烟抓获，02-impl-pages.md §6）
 

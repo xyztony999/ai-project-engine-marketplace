@@ -5,7 +5,8 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:views="using:EngineGuiWinUI">
     <!-- 关于页（D-WN-6.5，AboutView.vue IA）：品牌头（渐变 logo SVG→XAML Path 重绘）+ 信息四行
-         （客户端版本[程序集版本]/引擎 CLI/引擎位置/运行方式）+ 开源五行（仓库/发布/问题反馈外链——
+         （客户端版本[程序集版本]/引擎 CLI/引擎位置/运行方式）+ 版本检查（engine-gui-update-check D-UC-6：
+         客户端/引擎最新版本两行 + 两线状态 + 检查更新 + 下载新版本）+ 开源五行（仓库/发布/问题反馈外链——
          Launcher.LaunchUriAsync 壳内直开，缺陷3 根治面；MIT/操作手册两行）。
          路径/版本值区 IsTextSelectionEnabled=true（D-WN-7.4）。 -->
     <!-- 2026-12-11 整改：布局规则同其它页——根 ScrollViewer 关横向滚动；内容列限宽 760、水平居中。
@@ -112,6 +113,83 @@
                             IsTextSelectionEnabled="True"
                             TextWrapping="Wrap" />
                     </Grid>
+                </StackPanel>
+            </Border>
+
+            <!-- 版本检查（engine-gui-update-check D-UC-6）：客户端线（GitHub Releases client-v* 正式版）与
+                 引擎线（GitHub tags v*）独立显示；检查中按钮禁用 + 进度环；有新客户端版本才出现下载按钮。 -->
+            <Border Style="{StaticResource SectionBorderStyle}">
+                <StackPanel Spacing="8">
+                    <TextBlock
+                        x:Name="UpdateHead"
+                        AutomationProperties.AutomationId="AboutUpdateHead"
+                        Style="{StaticResource SectionHeadStyle}" />
+                    <Grid ColumnSpacing="16">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock
+                            x:Name="ClientLatestKey"
+                            AutomationProperties.AutomationId="AboutClientLatestKey"
+                            VerticalAlignment="Top"
+                            MinWidth="140" />
+                        <TextBlock
+                            x:Name="ClientLatest"
+                            AutomationProperties.AutomationId="AboutClientLatest"
+                            Grid.Column="1"
+                            IsTextSelectionEnabled="True"
+                            TextWrapping="Wrap"
+                            Text="—" />
+                    </Grid>
+                    <Grid ColumnSpacing="16">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock
+                            x:Name="EngineLatestKey"
+                            AutomationProperties.AutomationId="AboutEngineLatestKey"
+                            VerticalAlignment="Top"
+                            MinWidth="140" />
+                        <TextBlock
+                            x:Name="EngineLatest"
+                            AutomationProperties.AutomationId="AboutEngineLatest"
+                            Grid.Column="1"
+                            IsTextSelectionEnabled="True"
+                            TextWrapping="Wrap"
+                            Text="—" />
+                    </Grid>
+                    <TextBlock
+                        x:Name="UpdateStatusText"
+                        AutomationProperties.AutomationId="AboutUpdateStatus"
+                        Style="{StaticResource HintTextBlockStyle}" />
+                    <TextBlock
+                        x:Name="EngineStatusText"
+                        AutomationProperties.AutomationId="AboutEngineStatus"
+                        Style="{StaticResource HintTextBlockStyle}"
+                        Visibility="Collapsed" />
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button
+                            x:Name="CheckBtn"
+                            AutomationProperties.AutomationId="AboutCheckUpdateBtn"
+                            Style="{StaticResource QuietButtonStyle}"
+                            Click="OnCheckUpdateClick" />
+                        <ProgressRing
+                            x:Name="UpdateRing"
+                            AutomationProperties.AutomationId="AboutUpdateRing"
+                            Width="16"
+                            Height="16"
+                            IsActive="False"
+                            Visibility="Collapsed"
+                            VerticalAlignment="Center" />
+                        <Button
+                            x:Name="DownloadBtn"
+                            AutomationProperties.AutomationId="AboutDownloadUpdateBtn"
+                            Style="{ThemeResource AccentButtonStyle}"
+                            Click="OnDownloadUpdateClick"
+                            Visibility="Collapsed" />
+                    </StackPanel>
                 </StackPanel>
             </Border>
 

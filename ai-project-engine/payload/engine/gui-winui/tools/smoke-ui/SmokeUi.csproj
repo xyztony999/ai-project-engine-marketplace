@@ -18,4 +18,11 @@
     <PackageReference Include="FlaUI.UIA3" Version="5.0.0" />
   </ItemGroup>
 
+  <!-- 第九期 UC 段（engine-gui-update-check D-UC-9 第 6 条）：链接两个纯文件（无 WinUI 依赖、无 IO/HTTP）做 UC-01
+       纯函数断言；只进 dev-only 驱动工程，不进应用编译面/发布闭包。 -->
+  <ItemGroup>
+    <Compile Include="..\..\Infrastructure\UpdateCheckCore.cs" Link="UpdateCheckCore.cs" />
+    <Compile Include="..\..\Infrastructure\BootFailure.cs" Link="BootFailure.cs" />
+  </ItemGroup>
+
 </Project>

@@ -8,6 +8,9 @@ internal static class Services
     public static ShellViewModel Shell { get; } = new();
     public static EngineApi Api { get; } = new();
 
+    /// <summary>版本检查服务（进程内单例，内存缓存 30 分钟；engine-gui-update-check D-UC-9）。</summary>
+    public static UpdateCheckService UpdateCheck { get; } = new();
+
     /// <summary>主窗口（页面 Frame 导航入口 + FolderPicker 的 InitializeWithWindow 宿主）。</summary>
     public static MainWindow? Window { get; set; }
 

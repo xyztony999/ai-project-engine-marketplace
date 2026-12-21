@@ -5,11 +5,13 @@
 # 与 smoke.ps1 的关系：同契约（独立目录/独立端口/隔离 HOME-USERPROFILE-TEMP/不触碰用户实例），
 # 但驱动真实 UI——端口缺省 47797、Mutex 缺省 Global\engine-gui-winui-smoke-ui（与 smoke.ps1 的 47799 正交）。
 #
-# 用法：powershell -ExecutionPolicy Bypass -File engine\gui-winui\tools\smoke-ui.ps1 [-Port 47797] [-WorkDir <dir>] [-Keep]
+# 用法：powershell -ExecutionPolicy Bypass -File engine\gui-winui\tools\smoke-ui.ps1 [-Port 47797] [-WorkDir <dir>] [-Keep] [-UcOnly]
+#   -UcOnly：反向验证专用，向驱动透传 --uconly（只跑第九期 UC 段：版本检查与启动失败分因；D-UC-12）
 param(
     [int]$Port = 47797,
     [string]$WorkDir = "",
-    [switch]$Keep
+    [switch]$Keep,
+    [switch]$UcOnly
 )
 
 $ErrorActionPreference = "Stop"
@@ -47,13 +49,17 @@ if ($LASTEXITCODE -ne 0) { Write-Host "驱动构建失败（exit $LASTEXITCODE�
 
 # ---- 3. 驱动断言 ----
 Write-Host "[3/3] FlaUI 元素断言…"
-& $Dotnet run --project $DriverProj -c Release -- `
-    --exe (Join-Path $PublishDir "EngineGuiWinUI.exe") `
-    --port $Port `
-    --mutex "Global\engine-gui-winui-smoke-ui" `
-    --home $IsoHome `
-    --tmp $IsoTmp `
-    --strings (Join-Path $Proj "Strings")
+$driverArgs = @(
+    "--project", $DriverProj, "-c", "Release", "--",
+    "--exe", (Join-Path $PublishDir "EngineGuiWinUI.exe"),
+    "--port", $Port,
+    "--mutex", "Global\engine-gui-winui-smoke-ui",
+    "--home", $IsoHome,
+    "--tmp", $IsoTmp,
+    "--strings", (Join-Path $Proj "Strings")
+)
+if ($UcOnly) { $driverArgs += "--uconly" }
+& $Dotnet run @driverArgs
 $exit = $LASTEXITCODE
 
 if (-not $Keep) {

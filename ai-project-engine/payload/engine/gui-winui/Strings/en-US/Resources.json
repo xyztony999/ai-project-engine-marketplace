@@ -505,5 +505,21 @@
   "AddWiz.OsFilesValue": "LICENSE · CONTRIBUTING.md · README.md · RELEASING.md",
   "AddWiz.OsRow": "License / copyright holder",
   "AddWiz.OsRowValue": "{n1} · copyright holder {n2}",
-  "AddWiz.CreatedOs": ", with the open-source files"
+  "AddWiz.CreatedOs": ", with the open-source files",
+  "PageAbout.UpdateTitle": "Update check",
+  "PageAbout.ClientLatest": "Latest client version",
+  "PageAbout.EngineLatest": "Latest engine version",
+  "PageAbout.CheckBtn": "Check for updates",
+  "PageAbout.Checking": "Checking for updates…",
+  "PageAbout.ClientUpToDate": "The client is up to date",
+  "PageAbout.ClientNewAvailable": "Client update {n1} is available (current {n2})",
+  "PageAbout.EngineUpToDate": "The bundled engine is up to date",
+  "PageAbout.EngineBehind": "The bundled engine is behind: bundled {n1}, latest {n2}; update the client to get the latest engine",
+  "PageAbout.UpdateUnavailable": "Could not check for updates right now; try again later",
+  "PageAbout.EngineVersionUnknown": "Could not read the bundled engine version to compare",
+  "PageAbout.UpdateDownload": "Download update",
+  "Shell.UpdateAvailable": "Client update {n1} is available (current {n2}) — open About to download",
+  "Shell.EngineBehind": "The bundled engine is behind: bundled {n1}, latest {n2} — update the client; see About for details",
+  "Shell.ViewAbout": "View",
+  "Shell.BootFailedNoEngine": "The bundled engine (engine-root) was not found — run the client from the release folder or installer instead of the exe in the build output folder (bin)"
 }

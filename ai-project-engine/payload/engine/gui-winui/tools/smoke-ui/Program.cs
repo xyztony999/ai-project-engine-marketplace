@@ -193,6 +193,22 @@
 //      切 en 逐字与切回中文、不可读行、七个夹具收尾与创建位置还原。隐私：OS-22 是唯一读本机 git 用户名的行——
 //      失败详情只写「相等 / 不相等」，断言后立刻把版权人换成占位符。不覆盖（Info 登记）：悬停说明（UIA 不暴露）；
 //      添加页「识别中」/「识别失败」两态（本机回环毫秒级完成，驱动拦不了——由 Vue 走查覆盖）。
+//   ---- 第九期（UC-01…UC-15；engine-gui-update-check 00-decisions v1.1 D-UC-12 / D-UC-13 的 WinUI 断言清单）----
+//   UC. 版本检查与启动失败分因：接在 OS 之后全量跑在最后；--uconly 反向验证专用（预写隔离 settings.json
+//      onboarded=true + defaultParentDir=<home>\uc-projects + lang=zh-CN，跳过前面各期直接跑本段）。
+//      Main 在第一次 StartShell 之前起本地 System.Net.HttpListener stub（系统分配端口，默认 404 静默——
+//      全量其余各段不访问真实 GitHub）；StartShell 默认把 stub 地址写入全部子壳的 ENGINE_GUI_UPDATE_API_BASE
+//      （D-UC-4 / D-UC-9 第 6 条 / D-UC-12 第 3 条），可选参数只用于额外覆盖（UC-14 的 PATH）与失败夹具。
+//      UC-01 纯函数（链接编译 UpdateCheckCore.cs / BootFailure.cs）：解析正反例/比较/过滤取大/URL 回退/
+//      两线各态/KeyFor/snake_case 载荷解析；UC-02…UC-10 段内切换 stub Mode 点「检查更新」测各态（404 静默与
+//      30 分钟缓存、已是最新、新客户端与过滤/壳层提示关闭、引擎落后、两线都新、分页 Link、检查中防重入、
+//      限流/部分失败/坏 JSON、下载 URL 回退）；UC-11 重启壳验启动自动检查与关于页复用缓存；UC-12 PUT en
+//      重启验英文逐字与泄漏/越界扫描 0 再切回中文；UC-13/14 复制发布目录去掉 engine-root / 保留 engine-root
+//      但 PATH=隔离空目录，独立端口（47793–47799 内空闲）与独立 Mutex 验启动失败两类文案（按 PID 结束、
+//      清理临时目录）；UC-15 收尾（停 stub、按 PID 核对壳退出、清临时目录、恢复语言与设置、隔离核对）。
+//      UC-05 在 UC-04 关闭壳层提示条之后重启壳一次：关闭标志按会话记忆（D-UC-8），新会话才能验「引擎落后」
+//      的 Warning 条；偏差原因记在 12-impl-winui.md。段首先定窗口（1440×1700 逻辑 × 系统缩放，同
+//      TallWindowForOS；每次重启后重定）。
 // 期望值三类来源（11-design-p2.md §5.1）：客户端文案 = 运行时从 Strings/{zh-CN,en-US}/Resources.json 取
 //   当前界面语言的那一枚（界面语言从顶部页签名认出，zh / en 各只认自己那一枚——半翻译的串过不了）；
 //   服务端文案与数据 = 驱动自己发 HTTP 回读同一端点；缩进 JSON / 本地化时间 = 驱动按与被测端相同的算法自算。
@@ -225,6 +241,7 @@ using FlaUI.Core.AutomationElements;
 using FlaUI.Core.Conditions;
 using FlaUI.Core.Definitions;
 using FlaUI.UIA3;
+using EngineGuiWinUI;
 
 internal static class Program
 {
@@ -271,6 +288,7 @@ internal static class Program
     private static bool _p6Only; // --p6only：反向验证专用，跳过 A–H 与 P2–P5 各段直接跑 P6（预写 onboarded=true + defaultParentDir=隔离目录，P6 段归属守卫要用）
     private static bool _pmOnly; // --pmonly：反向验证专用，跳过 A–N 与 P3–P6 各段直接跑 PM（预写 onboarded=true + defaultParentDir=隔离目录，不写 moduleLayout）
     private static bool _osOnly; // --osonly：反向验证专用，跳过前面七期直接跑 OS（预写 onboarded=true + defaultParentDir=<home>\os-projects + lang=zh-CN）
+    private static bool _ucOnly; // --uconly：反向验证专用，跳过前面八期直接跑 UC（预写 onboarded=true + defaultParentDir=<home>\uc-projects + lang=zh-CN）
     private static int _p5Cycle; // --p5cycle N：布局环压力段（隐含 --p5only）——栈详情「打开→编辑→追加→保存→重开」跑 N 轮，每步核对壳进程存活
     private static string? _dbgOut; // --dbgout <文件>：以调试器身份拉起壳，把壳进程的原生调试输出（WinUI 布局环追踪等）落文件，ShellDebugger.cs
     private static int _port;
@@ -334,8 +352,35 @@ internal static class Program
             };
             File.WriteAllText(Path.Combine(cfgOs, "settings.json"), JsonSerializer.Serialize(presetOs));
         }
+        if (_ucOnly)
+        {
+            // UC 反向验证专用（D-UC-12）：预写 onboarded=true + defaultParentDir=<home>\uc-projects + lang=zh-CN
+            var cfgUc = Path.Combine(_home!, ".ai-project-engine");
+            Directory.CreateDirectory(cfgUc);
+            var presetUc = new Dictionary<string, object?>
+            {
+                ["onboarded"] = true,
+                ["defaultParentDir"] = Path.GetFullPath(Path.Combine(_home!, "uc-projects")),
+                ["lang"] = "zh-CN",
+            };
+            File.WriteAllText(Path.Combine(cfgUc, "settings.json"), JsonSerializer.Serialize(presetUc));
+        }
+        // 第九期 UC 段夹具：客户端当前版本取 csproj <Version>（不硬编码），引擎当前版本在 UC-01 从 GET /api/settings 回读；
+        // 本地更新检查 stub 在第一次 StartShell 之前起好，由 StartShell 默认注入全部子壳的 ENGINE_GUI_UPDATE_API_BASE
+        // （D-UC-4 / D-UC-9 第 6 条 / D-UC-12 第 3 条）。
+        _ucClientVersion = UcReadCsprojVersion();
+        try
+        {
+            UpdateStub.Start();
+        }
+        catch (Exception e)
+        {
+            Console.WriteLine($"本地更新检查 stub 启动失败: {e.Message}");
+            return 1;
+        }
         var resw = LoadResw(_stringsDir); // key → [zh, en] 值（断言期望值不硬编码在驱动里）
         Console.WriteLine($"smoke-ui 驱动启动: {_exePath}（port={_port}, mutex={_mutex}, home={_home}）");
+        Console.WriteLine($"更新检查 stub: {UpdateStub.BaseUrl}（默认 404 静默）");
         StartShell();
 
         try
@@ -352,6 +397,7 @@ internal static class Program
         finally
         {
             KillShell();
+            UpdateStub.Stop();
         }
 
         Console.WriteLine();
@@ -363,7 +409,7 @@ internal static class Program
         }
         if (_envNotCovered > 0)
             Console.WriteLine($"说明：{_envNotCovered} 处真实鼠标断言因当前桌面锁屏未执行——按不覆盖登记（不计 ok/fail；见上方 [info] 行，解屏后仍走原断言）。");
-        Console.WriteLine("smoke-ui 通过：窗口标题/左侧导航窗格（无菜单栏·脚部主题钮与引擎信息）/「项目」页头新建入口（强调色分体按钮·下拉直达手动表单·窗格收起后仍在）/首启向导三步/列表空态文案/设置主题选项卡文字/关于关键行/入口进添加页/非空列表卡片/列表铺满宽度 + 项目详情（进详情与返回·页头·锚点胶囊·落后尾注与升级横幅·流水线三态与复制·历史首行与展开更多·check/doctor/sync/off 报告与 E-07 修复·确认框消失·激活区与链内·门禁拒绝·备注·改绑·重新激活·不可读/项目不存在/引擎不可用） + 文档中心（胶囊与分区上屏·文档树与回读·阅读与不可编辑·渲染样例逐块·链接四路·搜索命中无命中静默·反链两列与条目打开·编辑保存逐字回读·放弃确认两路·树点击确认·超限错误条·空文档态·不可读不发请求·引擎不可用分区级） + 领域视图（L1 全景与依赖图·钻取与 L1 消失·对象清单与鱼骨肋卡·聚合根实体卡展开收起·切域大仓域·返回全景·极简域空面板·空态三路·不可读行·胶囊「领域」·页面导航与胶囊滚回·引擎失效刷新内容不动·验收缺陷像素回归：域卡/层框配色与相邻异色·主干卡蓝渐变·两图顶部带无幻影线·括注灰字·浅色切域条可见） + 技术栈与向导（页签与列表卡=回读·栈详情四态与文件树逐行·真渲染与编辑保存逐字·放弃确认·正文链接三路·添加页双模式与孵化全链路三连·使用方联动·新建栈向导两步与创建回读·未注册注册·空态与引擎不可用；想法导入 H 段按设计条款不覆盖——发布形态下导入文件选择器不弹，产品缺陷已登记上报） + en 通道（首启向导 en 重启后逐字·切 en 原元素消失与设置/列表/关于/添加页 en 精确·语言三钮与服务端 lang 回读·NavBadge 半角括注·详情页四枚胶囊·栈页与栈详情页头·泄漏扫描 0·越界扫描 0·版本落后卡尾注与升级横幅 en·升级被拒括注·持久化重启仍 en·对称回切 zh/auto）全部成立。");
+        Console.WriteLine("smoke-ui 通过：窗口标题/左侧导航窗格（无菜单栏·脚部主题钮与引擎信息）/「项目」页头新建入口（强调色分体按钮·下拉直达手动表单·窗格收起后仍在）/首启向导三步/列表空态文案/设置主题选项卡文字/关于关键行/入口进添加页/非空列表卡片/列表铺满宽度 + 项目详情（进详情与返回·页头·锚点胶囊·落后尾注与升级横幅·流水线三态与复制·历史首行与展开更多·check/doctor/sync/off 报告与 E-07 修复·确认框消失·激活区与链内·门禁拒绝·备注·改绑·重新激活·不可读/项目不存在/引擎不可用） + 文档中心（胶囊与分区上屏·文档树与回读·阅读与不可编辑·渲染样例逐块·链接四路·搜索命中无命中静默·反链两列与条目打开·编辑保存逐字回读·放弃确认两路·树点击确认·超限错误条·空文档态·不可读不发请求·引擎不可用分区级） + 领域视图（L1 全景与依赖图·钻取与 L1 消失·对象清单与鱼骨肋卡·聚合根实体卡展开收起·切域大仓域·返回全景·极简域空面板·空态三路·不可读行·胶囊「领域」·页面导航与胶囊滚回·引擎失效刷新内容不动·验收缺陷像素回归：域卡/层框配色与相邻异色·主干卡蓝渐变·两图顶部带无幻影线·括注灰字·浅色切域条可见） + 技术栈与向导（页签与列表卡=回读·栈详情四态与文件树逐行·真渲染与编辑保存逐字·放弃确认·正文链接三路·添加页双模式与孵化全链路三连·使用方联动·新建栈向导两步与创建回读·未注册注册·空态与引擎不可用；想法导入 H 段按设计条款不覆盖——发布形态下导入文件选择器不弹，产品缺陷已登记上报） + en 通道（首启向导 en 重启后逐字·切 en 原元素消失与设置/列表/关于/添加页 en 精确·语言三钮与服务端 lang 回读·NavBadge 半角括注·详情页四枚胶囊·栈页与栈详情页头·泄漏扫描 0·越界扫描 0·版本落后卡尾注与升级横幅 en·升级被拒括注·持久化重启仍 en·对称回切 zh/auto） + 版本检查与启动失败分因（UC-01…UC-15 纯函数·404 静默与 30 分钟缓存·手动检查·新客户端过滤与壳层提示关闭·引擎落后·两线都新·分页 Link·检查中防重入·限流/坏 JSON·下载 URL 回退·启动自动检查·en 逐字与泄漏/越界 0·缺 engine-root 与缺 Node 两类启动失败文案）全部成立。");
         return 0;
     }
 
@@ -497,6 +543,12 @@ internal static class Program
         {
             // 反向验证专用：直接跑 OS 段（项目开源标记与开源架子；夹具自行孵化，settings.json 已预写 onboarded=true + defaultParentDir + lang=zh-CN）
             RunOSSegments(resw, window, cf, automation);
+            return;
+        }
+        if (_ucOnly)
+        {
+            // 反向验证专用：直接跑 UC 段（版本检查与启动失败分因；settings.json 已预写 onboarded=true + defaultParentDir + lang=zh-CN）
+            RunUCSegments(resw, window, cf, automation);
             return;
         }
 
@@ -797,7 +849,7 @@ internal static class Program
                 if (DesktopIsLocked())
                 {
                     EnvNotCovered("F-RC / F-RC-P 真实鼠标点击卡片标题与路径文字行", DesktopLockedWhy);
-                    MoveShellWindowOffScreen(_shell);
+                    MoveShellWindowOffScreen(_shell!);
                 }
                 else
                 {
@@ -892,7 +944,7 @@ internal static class Program
                         var back2 = window.FindFirstDescendant(cf.ByAutomationId("DetailBackLink"));
                         if (back2 != null && TryInvoke(back2)) WaitFor(() => window.FindFirstDescendant(cf.ByAutomationId("ListSummary")), 8000);
                     }
-                    MoveShellWindowOffScreen(_shell);
+                    MoveShellWindowOffScreen(_shell!);
                 }
                 }
             }
@@ -936,6 +988,8 @@ internal static class Program
         RunPMSegments(resw, window, cf, automation);
         // ---- 第八期 OS 段（项目开源标记与开源架子；engine-gui-project-opensource D-OS-28；详见文件头注）----
         RunOSSegments(resw, window, cf, automation);
+        // ---- 第九期 UC 段（版本检查与启动失败分因；engine-gui-update-check D-UC-12；详见文件头注）----
+        RunUCSegments(resw, window, cf, automation);
     }
 
     // 服务端 settings.theme（缺键=服务端缺省 dark）
@@ -1372,55 +1426,78 @@ internal static class Program
             if (args[i] == "--p6only") _p6Only = true;
             if (args[i] == "--pmonly") _pmOnly = true;
             if (args[i] == "--osonly") _osOnly = true;
+            if (args[i] == "--uconly") _ucOnly = true;
         }
     }
 
-    // ---- P6 段的壳启停（15-design-p6.md §8.1 改造②）：StartShell/StopShell 成对，_shellPid 每次更新；
-    // 收尾仍由 Main 的 finally → KillShell 按 PID 结束，任何退出路径都不留壳。 ----
+    // ---- 壳启停（15-design-p6.md §8.1 改造② + 第九期 UC 段泛化）：StartShell/StopShell 成对，_shellPid 每次更新；
+    // 收尾仍由 Main 的 finally → KillShell 按 PID 结束，任何退出路径都不留壳。
+    // StartShell 默认把驱动已启动的本地 GitHub API stub 地址写入全部子壳的 ENGINE_GUI_UPDATE_API_BASE
+    // （D-UC-4 / D-UC-9 第 6 条 / D-UC-12 第 3 条；ShellDebugger 分支同样进 env 字典）；可选参数只用于 UC 段
+    // 重启（独立 exe/端口/Mutex/TEMP）与额外环境变量覆盖（如 UC-14 的 PATH）。 ----
 
-    // 端口占用探测（壳的启动语义是「占用即复用」——P6 段启动前必须确认空闲，撞上别人的实例会把语言
+    // 端口占用探测（壳的启动语义是「占用即复用」——启动前必须确认空闲，撞上别人的实例会把语言/设置
     // 写进别人的设置；P5 记录过一次隔离设置 lang 被改掉的事故，14 号 §7 R-P5-12）
-    private static bool PortBusy()
+    private static bool PortBusy(int port)
     {
         try
         {
             using var p = new System.Net.Sockets.TcpClient();
-            var t = p.ConnectAsync("127.0.0.1", _port);
+            var t = p.ConnectAsync("127.0.0.1", port);
             t.Wait(400);
             return p.Connected;
         }
         catch { return false; }
     }
 
-    private static void WaitPortFree(int ms = 10000)
+    private static bool PortBusy() => PortBusy(_port);
+
+    private static void WaitPortFree(int? port = null, int ms = 10000)
     {
+        var p = port ?? _port;
         var sw = Stopwatch.StartNew();
-        while (sw.Elapsed.TotalMilliseconds < ms && PortBusy()) Thread.Sleep(300);
-        if (PortBusy()) throw new InvalidOperationException($"端口 {_port} 迟迟不空闲——P6 段拒绝启动（实例归属守卫，15-design-p6.md §8.1）");
+        while (sw.Elapsed.TotalMilliseconds < ms && PortBusy(p)) Thread.Sleep(300);
+        if (PortBusy(p)) throw new InvalidOperationException($"端口 {p} 迟迟不空闲——拒绝启动（实例归属守卫，15-design-p6.md §8.1）");
     }
 
-    private static void StartShell(string? home = null)
+    private static void StartShell(string? home = null, string? exe = null, int? port = null, string? mutex = null, string? temp = null, IDictionary<string, string?>? extraEnv = null)
     {
-        WaitPortFree();
+        var usePort = port ?? _port;
+        var useMutex = mutex ?? _mutex!;
+        var useExe = exe ?? _exePath!;
         var homeDir = home ?? _home!;
+        var tmpDir = temp ?? _tmp!;
+        WaitPortFree(usePort);
+        var args = $"--port {usePort} --mutex-name \"{useMutex}\"";
         var psi = new ProcessStartInfo
         {
-            FileName = _exePath,
-            Arguments = $"--port {_port} --mutex-name \"{_mutex}\"",
+            FileName = useExe,
+            Arguments = args,
             UseShellExecute = false,
         };
         psi.EnvironmentVariables["USERPROFILE"] = homeDir;
         psi.EnvironmentVariables["HOME"] = homeDir;
-        psi.EnvironmentVariables["TEMP"] = _tmp;
-        psi.EnvironmentVariables["TMP"] = _tmp;
+        psi.EnvironmentVariables["TEMP"] = tmpDir;
+        psi.EnvironmentVariables["TMP"] = tmpDir;
+        // 更新检查 API 基址（只供测试：驱动在 Main 起好本地 stub 后默认写入全部子壳环境，D-UC-4 / D-UC-9 / D-UC-12）
+        if (!string.IsNullOrEmpty(UpdateStub.BaseUrl))
+            psi.EnvironmentVariables[UpdateCheckCore.ApiBaseEnvVar] = UpdateStub.BaseUrl;
         // C-08 的缺失判定会看服务进程的环境变量：机器上设了 BACKEND_ROOT 时 E-07 修复表单就不出现（11-design-p2.md §5.2）
         psi.EnvironmentVariables.Remove("BACKEND_ROOT");
+        if (extraEnv != null)
+        {
+            foreach (var kv in extraEnv)
+            {
+                if (kv.Value == null) psi.EnvironmentVariables.Remove(kv.Key);
+                else psi.EnvironmentVariables[kv.Key] = kv.Value;
+            }
+        }
         if (_dbgOut != null)
         {
             // 诊断模式（--dbgout）：壳进程由 ShellDebugger 以调试器身份拉起，环境变量照 psi 的口径传
             var env = new Dictionary<string, string?>();
             foreach (System.Collections.DictionaryEntry e in psi.EnvironmentVariables) env[(string)e.Key] = (string?)e.Value;
-            _shell = ShellDebugger.Start(_exePath!, $"--port {_port} --mutex-name \"{_mutex}\"", env, _dbgOut);
+            _shell = ShellDebugger.Start(useExe, args, env, _dbgOut);
         }
         else
         {
@@ -9173,6 +9250,9 @@ internal static class Program
         // 向导与设置的引擎位置/创建位置输入框与三行回显（路径=数据；B2–B4 已按串表+运行时值单独断言）
         "OnboardEngineBox", "OnboardParentBox", "SettingsEngineBox", "SettingsParentBox",
         "SettingsCurrentEffective", "SettingsSource", "SettingsParentEffective",
+        // 版本检查（第九期 UC 段 D-UC-12）：两行最新版本值是运行时数据（版本号，非界面文案）；
+        // 状态行 AboutUpdateStatus / AboutEngineStatus 与壳层提示条 ShellUpdateBar 是文案，不豁免（en 扫描仍需守）
+        "AboutClientLatest", "AboutEngineLatest",
     };
 
     private static readonly string[] LeakDataPrefixes = { "ProjectCard_" }; // 每卡 Id=ProjectCard_<项目id>——前缀匹配整卡子树
@@ -11957,5 +12037,1211 @@ internal static class Program
             : string.IsNullOrEmpty(JStr(sAfter, "defaultParentDir")));
         r.Is("创建位置守卫还原", restored, $"status={restoreStatus} 实际=「{curParent}」期望=「{(_osOrigParentDir.Length > 0 ? _osOrigParentDir : "<未设>")}」");
         r.Done();
+    }
+
+    // =====================================================================================================================
+    // 第九期 UC 段（engine-gui-update-check 00-decisions v1.1 D-UC-12 / D-UC-13：版本检查与启动失败分因）。
+    // 接在 OS 之后全量跑在最后；--uconly 反向验证专用（Main 预写 onboarded=true + defaultParentDir=<home>\uc-projects +
+    // lang=zh-CN）。Main 在第一次 StartShell 之前起本地 HttpListener stub（系统分配端口，默认 404 静默），StartShell
+    // 默认把 stub 地址写入全部子壳的 ENGINE_GUI_UPDATE_API_BASE；UC-01 跑链接编译的 UpdateCheckCore / BootFailure 纯函数。
+    // 段首先定窗口（1440×1700 逻辑 × 系统缩放，同 TallWindowForOS）；每次重启壳后重定。
+    // 期望值：文案取当前语言串表（en 段显式 En()），版本夹具 = csproj <Version> 与 GET /api/settings engineVersion，
+    // stub 成功响应里的版本 9.9.9 / 10.0.0 / 8.8.8 / 8.8.9 与 example.com URL 一律中性示例。
+    // =====================================================================================================================
+
+    private static readonly string[] UCRows =
+    {
+        "UC-01", "UC-02", "UC-03", "UC-04", "UC-05", "UC-06", "UC-07", "UC-08",
+        "UC-09", "UC-10", "UC-11", "UC-12", "UC-13", "UC-14", "UC-15",
+    };
+
+    private static readonly List<int> _ucSpawnedPids = new();
+    private static string _ucClientVersion = "";
+    private static string _ucEngineVersion = "";
+    private static string _ucOrigLang = "";
+    private static bool _ucOrigLangCaptured;
+    private static string _ucRealSettingsPath = "";
+    private static string? _ucRealSettingsHash;
+    private static bool _ucRealSettingsCaptured;
+
+    private static void UcAbort(string firstId, string why)
+    {
+        var from = Array.IndexOf(UCRows, firstId);
+        if (from < 0) { _aborted = true; return; }
+        foreach (var id in UCRows.Skip(from))
+            if (_rowsDone.Add(id)) { _newFail++; Fail($"[{id}] 未执行——{why}"); }
+        _aborted = true;
+    }
+
+    private static string UcReadCsprojVersion()
+    {
+        try
+        {
+            var projDir = Path.GetDirectoryName(Path.GetFullPath(_stringsDir!))!;
+            var csproj = Path.Combine(projDir, "EngineGuiWinUI.csproj");
+            var text = File.ReadAllText(csproj);
+            var m = Regex.Match(text, "<Version>\\s*([^<\\s]+)\\s*</Version>");
+            return m.Success ? m.Groups[1].Value.Trim() : "";
+        }
+        catch { return ""; }
+    }
+
+    private static string? UcInfoBarMessageOrNull(string barId)
+    {
+        var bar = FindId(barId);
+        if (bar == null) return null;
+        try
+        {
+            var msg = bar.FindFirstDescendant(_cf.ByAutomationId("Message"));
+            return msg == null ? null : SafeName(msg);
+        }
+        catch { return null; }
+    }
+
+    private static string? UcHelpTextOf(string id)
+    {
+        var el = FindId(id);
+        if (el == null) return null;
+        try { return el.Properties.HelpText.Value; } catch { return null; }
+    }
+
+    private static bool UcCloseBar(string barId)
+    {
+        var bar = FindId(barId);
+        if (bar == null) return false;
+        try
+        {
+            var btn = bar.FindFirstDescendant(_cf.ByAutomationId("CloseButton"));
+            return btn != null && InvokeOnly(btn);
+        }
+        catch { return false; }
+    }
+
+    private static List<string> UcAllTexts()
+    {
+        try { return _window!.FindAllDescendants(_cf.ByControlType(ControlType.Text)).Select(SafeName).ToList(); }
+        catch { return new List<string>(); }
+    }
+
+    private static bool UcPidAlive(int pid)
+    {
+        if (pid <= 0) return false;
+        try
+        {
+            using var p = Process.GetProcessById(pid);
+            return !p.HasExited;
+        }
+        catch { return false; }
+    }
+
+    private static int UcPickFreePort(params int[] exclude)
+    {
+        for (var p = 47793; p <= 47799; p++)
+        {
+            if (p == _port || exclude.Contains(p)) continue;
+            if (!PortBusy(p)) return p;
+        }
+        return 0;
+    }
+
+    private static bool UcCopyDir(string src, string dst)
+    {
+        try
+        {
+            if (Directory.Exists(dst)) Directory.Delete(dst, true);
+            Directory.CreateDirectory(dst);
+            var psi = new ProcessStartInfo("robocopy", $"\"{src}\" \"{dst}\" /E /R:1 /W:1 /NFL /NDL /NJH /NJS /NP")
+            {
+                UseShellExecute = false,
+                CreateNoWindow = true,
+            };
+            using var p = Process.Start(psi);
+            if (p == null) return false;
+            p.WaitForExit(180000);
+            return p.HasExited && p.ExitCode < 8;
+        }
+        catch { return false; }
+    }
+
+    private static int UcLogLength()
+    {
+        try
+        {
+            var f = Path.Combine(_tmp!, "engine-gui-winui.log");
+            return File.Exists(f) ? File.ReadAllText(f).Length : 0;
+        }
+        catch { return 0; }
+    }
+
+    private static string UcLogSince(int offset)
+    {
+        try
+        {
+            var f = Path.Combine(_tmp!, "engine-gui-winui.log");
+            if (!File.Exists(f)) return "";
+            var text = File.ReadAllText(f);
+            return text.Length > offset ? text[offset..] : "";
+        }
+        catch { return ""; }
+    }
+
+    private static (string Path, string? Hash) UcRealSettingsSnapshot()
+    {
+        try
+        {
+            var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+            var f = Path.Combine(home, ".ai-project-engine", "settings.json");
+            if (!File.Exists(f)) return (f, null);
+            return (f, Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(f))));
+        }
+        catch { return ("", null); }
+    }
+
+    private static void UcTallWindow()
+    {
+        try
+        {
+            if (_mainHwnd == IntPtr.Zero) return;
+            var s = DpiAware.SystemScale;
+            var w = (int)Math.Round(1440 * s);
+            var h = (int)Math.Round(1700 * s);
+            SetWindowPos(_mainHwnd, IntPtr.Zero, 0, 0, w, h, 0x0002 | 0x0004 | 0x0010); // SWP_NOMOVE | NOZORDER | NOACTIVATE
+            Thread.Sleep(400);
+            GetWindowRect(_mainHwnd, out var got);
+            var aw = got.Right - got.Left;
+            var ah = got.Bottom - got.Top;
+            Info($"UC 段：窗口尺寸请求 {w}×{h} 物理（1440×1700 逻辑 ×{s:0.##}），实际 {aw}×{ah} 物理（≈{aw / s:0}×{ah / s:0} 逻辑）");
+        }
+        catch (Exception e) { Info($"UC 段：窗口尺寸设置失败（{e.Message}）"); }
+    }
+
+    private static void UcStartShell(UIA3Automation automation, string? home = null, string? exe = null, int? port = null, string? mutex = null, string? temp = null, IDictionary<string, string?>? extraEnv = null)
+    {
+        StartShell(home, exe, port, mutex, temp, extraEnv);
+        _ucSpawnedPids.Add(_shellPid);
+        _window = AcquireWindow(automation);
+        try { _mainHwnd = _window.Properties.NativeWindowHandle.Value; } catch { }
+        _lang = DetectLang();
+        UcTallWindow();
+    }
+
+    private static bool UcWaitListReady(int ms = 20000) => WaitFor(() => FindId("ListSummary"), ms) != null;
+
+    private static bool UcOpenAbout()
+    {
+        ClickNavTab(_window!, _cf, _resw["Shell.NavAbout"]);
+        return WaitFor(() => FindId("AboutUpdateHead"), 12000) != null && WaitFor(() => FindId("AboutCheckUpdateBtn"), 8000) != null;
+    }
+
+    // 行间独立性：上一行若因注入故障没停在关于页（或在别的页），本行先回关于页再断言
+    private static bool UcEnsureAbout()
+    {
+        if (FindId("AboutUpdateHead") != null && FindId("AboutCheckUpdateBtn") != null) return true;
+        return UcOpenAbout();
+    }
+
+    private static bool UcGoList()
+    {
+        ClickNavTab(_window!, _cf, _resw["Shell.NavProjects"]);
+        return WaitFor(() => FindId("ListSummary"), 12000) != null;
+    }
+
+    private static bool UcClickCheck() => ClickId("AboutCheckUpdateBtn");
+
+    private static bool UcWaitIdle(int ms = 15000) =>
+        WaitUntil(() => IsEnabled(FindId("AboutCheckUpdateBtn")) == true && Name("AboutUpdateStatus") != Zh("PageAbout.Checking"), ms);
+
+    private static bool UcQueryIs(string query, string key, string value)
+    {
+        var q = query.TrimStart('?');
+        foreach (var part in q.Split('&', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var kv = part.Split('=', 2);
+            if (kv.Length == 2 && kv[0] == key && kv[1] == value) return true;
+        }
+        return false;
+    }
+
+    private static bool UcWaitStatus(string expectedClient, string expectedEngine, int ms = 15000) =>
+        WaitUntil(() => Name("AboutUpdateStatus") == expectedClient && Name("AboutEngineStatus") == expectedEngine && IsEnabled(FindId("AboutCheckUpdateBtn")) == true, ms);
+
+    private static bool UcWaitRound(int beforeCount, string expectedClient, string expectedEngine, int ms = 15000) =>
+        WaitUntil(() => UpdateStub.Count >= beforeCount + 2 && Name("AboutUpdateStatus") == expectedClient && Name("AboutEngineStatus") == expectedEngine && IsEnabled(FindId("AboutCheckUpdateBtn")) == true, ms);
+
+    private static void RunUCSegments(Dictionary<string, List<string>> resw, AutomationElement window, ConditionFactory cf, UIA3Automation automation)
+    {
+        _resw = resw;
+        if (_window == null) _window = window;
+        _cf = cf;
+        try { _mainHwnd = _window!.Properties.NativeWindowHandle.Value; } catch { }
+        if (_shellPid > 0 && !_ucSpawnedPids.Contains(_shellPid)) _ucSpawnedPids.Add(_shellPid);
+        _fixturesDir = Path.Combine(_tmp!, "fixtures");
+        Directory.CreateDirectory(_fixturesDir);
+        if (_ucEngineVersion.Length == 0)
+        {
+            try { _ucEngineVersion = JStr(Settings(), "engineVersion"); } catch { /* UC-01 再取并记录 */ }
+        }
+        var sw = Stopwatch.StartNew();
+        var ok0 = _newOk;
+        var fail0 = _newFail;
+        Info("UC 段开始（版本检查与启动失败分因，engine-gui-update-check D-UC-12）…");
+        if (_aborted)
+        {
+            foreach (var id in UCRows)
+                if (_rowsDone.Add(id)) { _newFail++; Fail($"[{id}] 未执行——前面的段中断，环境不可信"); }
+            return;
+        }
+        Guard("UC-01 纯函数（解析/比较/过滤/状态/KeyFor/载荷解析）", SegUc01);
+        Guard("UC-02 启动 404 静默与缓存", () => SegUc02(automation));
+        Guard("UC-03 已是最新与手动检查", SegUc03);
+        Guard("UC-04 新客户端与过滤、壳层提示关闭", SegUc04);
+        Guard("UC-05 内置引擎落后", () => SegUc05(automation));
+        Guard("UC-06 两线都新", SegUc06);
+        Guard("UC-07 分页与 Link 头", SegUc07);
+        Guard("UC-08 检查中态与防重入", SegUc08);
+        Guard("UC-09 限流 / 部分失败 / 坏 JSON", SegUc09);
+        Guard("UC-10 下载 URL 回退", SegUc10);
+        Guard("UC-11 启动自动检查与壳层提示", () => SegUc11(automation));
+        Guard("UC-12 英文通道与泄漏/越界", () => SegUc12(automation));
+        Guard("UC-13 启动失败·缺 engine-root", () => SegUc13(automation));
+        Guard("UC-14 启动失败·缺 Node（旧文案保持）", () => SegUc14(automation));
+        Guard("UC-15 收尾", SegUc15);
+        foreach (var id in UCRows)
+            if (_rowsDone.Add(id)) { _newFail++; Fail($"[{id}] 未执行——本段提前结束"); }
+        Info($"UC 段结束：{UCRows.Length} 行，过 {_newOk - ok0}，败 {_newFail - fail0}，用时 {sw.Elapsed.TotalSeconds:F0}s");
+    }
+
+    private static void SegUc01()
+    {
+        var r = new Row("UC-01", "纯函数：tag/当前版本解析正反例、数值比较、两线过滤取大、PickReleaseUrl 回退、EvaluateClient/Engine 各态、BootFailure.KeyFor、snake_case 载荷解析");
+        r.Is("当前客户端版本夹具（csproj <Version>）非空", _ucClientVersion.Length > 0, $"读到=「{_ucClientVersion}」");
+        var s = Settings();
+        _ucEngineVersion = JStr(s, "engineVersion");
+        _ucOrigLang = JStr(s, "lang");
+        _ucOrigLangCaptured = true;
+        var (realPath, realHash) = UcRealSettingsSnapshot();
+        _ucRealSettingsPath = realPath;
+        _ucRealSettingsHash = realHash;
+        _ucRealSettingsCaptured = true;
+        r.Is("当前引擎版本夹具（settings.engineVersion）非空", _ucEngineVersion.Length > 0, $"读到=「{_ucEngineVersion}」");
+
+        // ---- 解析正反例 ----
+        r.Is("TryParseClientTag(client-v1.2.0) → 1.2.0", UpdateCheckCore.TryParseClientTag("client-v1.2.0", out var v1) && v1.ToString() == "1.2.0", "解析不对");
+        r.Is("TryParseClientTag 容忍前导零（client-v01.02.3 → 1.2.3）", UpdateCheckCore.TryParseClientTag("client-v01.02.3", out var vp) && vp.ToString() == "1.2.3", "解析不对");
+        var badClient = new[] { "client-latest", "client-v1.2", "client-v1.2.0-rc.1", "client-v1.2.0+build", "client-v1.2.0.1", "v1.2.0", "client-v1.x.0", "", "client-v1.2.99999999999" };
+        var badClientHits = badClient.Where(t => UpdateCheckCore.TryParseClientTag(t, out _)).ToList();
+        r.Is("TryParseClientTag 拒绝非法形态", badClientHits.Count == 0, ListDesc("误收", badClientHits));
+        r.Is("TryParseEngineTag(v1.2.0) → 1.2.0", UpdateCheckCore.TryParseEngineTag("v1.2.0", out var ve) && ve.ToString() == "1.2.0", "解析不对");
+        var badEngine = new[] { "client-v1.2.0", "v1.2", "v1.2.0-rc.1", "v1.2.0.0", "1.2.0", "v1.x.0", "", "v1.2.99999999999" };
+        var badEngineHits = badEngine.Where(t => UpdateCheckCore.TryParseEngineTag(t, out _)).ToList();
+        r.Is("TryParseEngineTag 拒绝非法形态", badEngineHits.Count == 0, ListDesc("误收", badEngineHits));
+        r.Is("TryParseCurrentVersion 接受 1.2.0 / v1.2.0 / 01.2.0",
+            UpdateCheckCore.TryParseCurrentVersion("1.2.0", out var c1) && c1.ToString() == "1.2.0"
+            && UpdateCheckCore.TryParseCurrentVersion("v1.2.0", out var c2) && c2.ToString() == "1.2.0"
+            && UpdateCheckCore.TryParseCurrentVersion("01.2.0", out var c3) && c3.ToString() == "1.2.0", "接受形态解析不符");
+        var badCur = new[] { "—", "client-v1.2.0", "1.2", "1.2.0-rc.1", "1.2.0+meta", "1.2.0.0", "", "1.2.x" };
+        var badCurHits = badCur.Where(t => UpdateCheckCore.TryParseCurrentVersion(t, out _)).ToList();
+        r.Is("TryParseCurrentVersion 拒绝非法形态", badCurHits.Count == 0, ListDesc("误收", badCurHits));
+
+        // ---- 数值比较 ----
+        UpdateCheckCore.TryParseCurrentVersion("1.10.0", out var a);
+        UpdateCheckCore.TryParseCurrentVersion("1.9.9", out var b);
+        r.Is("Compare：1.10.0 > 1.9.9、相等、小版本", a.CompareTo(b) > 0 && b.CompareTo(a) < 0 && a.CompareTo(a) == 0, $"1.10.0 vs 1.9.9 = {a.CompareTo(b)}");
+
+        // ---- GitHub 载荷解析（snake_case 显式映射） ----
+        const string releasesJson = "[{\"tag_name\":\"client-v9.9.9\",\"draft\":false,\"prerelease\":false,\"html_url\":\"https://example.com/releases/client-v9.9.9\",\"published_at\":\"2026-01-02T00:00:00Z\"},{\"tag_name\":\"client-v0.0.1\",\"draft\":false,\"prerelease\":false,\"html_url\":\"\"}]";
+        r.Is("TryParseReleasesJson 解析 snake_case 字段（tag_name/draft/prerelease/html_url/published_at）",
+            UpdateCheckCore.TryParseReleasesJson(releasesJson, out var rels) && rels.Count == 2 && rels[0].TagName == "client-v9.9.9"
+            && !rels[0].Draft && !rels[0].Prerelease && rels[0].HtmlUrl == "https://example.com/releases/client-v9.9.9"
+            && rels[0].PublishedAt == "2026-01-02T00:00:00Z", "字段映射不符");
+        r.Is("TryParseTagsJson 解析 [{\"name\":\"v1.2.0\",\"commit\":{\"sha\":\"deadbeef\"}}]",
+            UpdateCheckCore.TryParseTagsJson("[{\"name\":\"v1.2.0\",\"commit\":{\"sha\":\"deadbeef\"}}]", out var tg) && tg.Count == 1 && tg[0] == "v1.2.0", "解析不符");
+        r.Is("坏 JSON / 根非数组 / 字段类型不符返回 false",
+            !UpdateCheckCore.TryParseReleasesJson("[{", out _) && !UpdateCheckCore.TryParseReleasesJson("{\"a\":1}", out _)
+            && !UpdateCheckCore.TryParseReleasesJson("[{\"tag_name\":123}]", out _)
+            && !UpdateCheckCore.TryParseTagsJson("{}", out _) && !UpdateCheckCore.TryParseTagsJson("[{\"name\":true}]", out _), "未按 false 返回");
+        // Gate 2 W-1 回归：[null] 数组里的 null 元素跳过（不抛；返回 true + 空列表）
+        var nullReleasesOk = false;
+        var nullReleasesWhy = "";
+        try
+        {
+            nullReleasesOk = UpdateCheckCore.TryParseReleasesJson("[null]", out var nullReleases) && nullReleases.Count == 0;
+            if (!nullReleasesOk) nullReleasesWhy = "返回 false 或列表非空";
+        }
+        catch (Exception ex) { nullReleasesWhy = $"抛出 {ex.GetType().Name}"; }
+        r.Is("TryParseReleasesJson(\"[null]\") 跳过 null 元素不抛（true + 空列表）", nullReleasesOk, nullReleasesWhy);
+        var nullTagsOk = false;
+        var nullTagsWhy = "";
+        try
+        {
+            nullTagsOk = UpdateCheckCore.TryParseTagsJson("[null]", out var nullTags) && nullTags.Count == 0;
+            if (!nullTagsOk) nullTagsWhy = "返回 false 或列表非空";
+        }
+        catch (Exception ex) { nullTagsWhy = $"抛出 {ex.GetType().Name}"; }
+        r.Is("TryParseTagsJson(\"[null]\") 跳过 null 元素不抛（true + 空列表）", nullTagsOk, nullTagsWhy);
+
+        // ---- 过滤与取最大 ----
+        var candidates = new List<ReleaseCandidate>
+        {
+            new("client-v1.9.9", false, false, "https://example.com/releases/client-v1.9.9", "2026-01-01T00:00:00Z"),
+            new("client-v9.9.10", false, true, "https://example.com/releases/client-v9.9.10", null),
+            new("client-v9.9.11", true, false, "https://example.com/releases/client-v9.9.11", null),
+            new("client-latest", false, true, "https://example.com/releases/latest", null),
+            new("client-v0.0.1", false, false, "https://example.com/releases/client-v0.0.1", null),
+            new("client-v1.10.0", false, false, "https://example.com/releases/client-v1.10.0", null),
+        };
+        var latest = UpdateCheckCore.SelectLatestClientRelease(candidates);
+        r.Is("SelectLatestClientRelease 排除 draft/prerelease/client-latest 并取 SemVer 最大（1.10.0）", latest != null && latest.TagName == "client-v1.10.0", $"选中=「{latest?.TagName}」");
+        var tie = new List<ReleaseCandidate>
+        {
+            new("client-v2.0.0", false, false, "https://example.com/a", "2026-01-01T00:00:00Z"),
+            new("client-v2.0.0", false, false, "https://example.com/b", "2026-01-03T00:00:00Z"),
+        };
+        r.Is("同版本取 published_at 较晚者", UpdateCheckCore.SelectLatestClientRelease(tie)?.HtmlUrl == "https://example.com/b", $"选中=「{UpdateCheckCore.SelectLatestClientRelease(tie)?.HtmlUrl}」");
+        var tieBadDate = new List<ReleaseCandidate>
+        {
+            new("client-v2.0.0", false, false, "https://example.com/a", "not-a-date"),
+            new("client-v2.0.0", false, false, "https://example.com/b", "2026-01-03T00:00:00Z"),
+        };
+        r.Is("published_at 无法解析时保留先出现者", UpdateCheckCore.SelectLatestClientRelease(tieBadDate)?.HtmlUrl == "https://example.com/a", "未保留先出现者");
+        var engTags = new[] { "v1.2.0", "v1.10.0", "v9.9.10-rc.1", "client-v9.9.9", "junk", "v1.9.9" };
+        r.Is("SelectLatestEngineTag 只认 vX.Y.Z 并取最大（v1.10.0）", UpdateCheckCore.SelectLatestEngineTag(engTags) == "v1.10.0", $"选中=「{UpdateCheckCore.SelectLatestEngineTag(engTags)}」");
+
+        // ---- PickReleaseUrl ----
+        var goodRel = new ReleaseCandidate("client-v9.9.9", false, false, "https://example.com/releases/client-v9.9.9", null);
+        r.Is("PickReleaseUrl：合法 https 取 html_url", UpdateCheckCore.PickReleaseUrl(goodRel) == "https://example.com/releases/client-v9.9.9", "未取 html_url");
+        r.Is("PickReleaseUrl：http / 空 / 相对 / null 回退 ReleasesUrl",
+            UpdateCheckCore.PickReleaseUrl(new ReleaseCandidate("x", false, false, "http://example.com/x", null)) == UpdateCheckCore.ReleasesUrl
+            && UpdateCheckCore.PickReleaseUrl(new ReleaseCandidate("x", false, false, "", null)) == UpdateCheckCore.ReleasesUrl
+            && UpdateCheckCore.PickReleaseUrl(new ReleaseCandidate("x", false, false, "/relative", null)) == UpdateCheckCore.ReleasesUrl
+            && UpdateCheckCore.PickReleaseUrl(null) == UpdateCheckCore.ReleasesUrl, "回退不对");
+
+        // ---- 状态判定 ----
+        var now = DateTimeOffset.UtcNow;
+        var snapEq = new UpdateCheckSnapshot(now, true, "1.2.0", "client-v1.2.0", UpdateCheckCore.ReleasesUrl, true, "1.2.0", "v1.2.0");
+        var snapNew = new UpdateCheckSnapshot(now, true, "9.9.9", "client-v9.9.9", "https://example.com/releases/client-v9.9.9", true, "9.9.9", "v9.9.9");
+        var snapClientFail = new UpdateCheckSnapshot(now, false, null, null, null, true, "9.9.9", "v9.9.9");
+        var snapEngineFail = new UpdateCheckSnapshot(now, true, "9.9.9", "client-v9.9.9", "https://example.com/x", false, null, null);
+        r.Is("EvaluateClient：null → Checking", UpdateCheckCore.EvaluateClient(null, "1.2.0").State == UpdateClientState.Checking, "不是 Checking");
+        r.Is("EvaluateClient：线失败 → Unavailable", UpdateCheckCore.EvaluateClient(snapClientFail, "1.2.0").State == UpdateClientState.Unavailable, "不是 Unavailable");
+        r.Is("EvaluateClient：等于 → UpToDate（latest == current）", UpdateCheckCore.EvaluateClient(snapEq, "1.2.0").State == UpdateClientState.UpToDate, "不是 UpToDate");
+        r.Is("EvaluateClient：小于 → UpToDate（不提示降级）", UpdateCheckCore.EvaluateClient(snapEq, "2.0.0").State == UpdateClientState.UpToDate, "不是 UpToDate");
+        r.Is("EvaluateClient：大于 → UpdateAvailable（带最新版）", UpdateCheckCore.EvaluateClient(snapNew, "1.2.0") is { State: UpdateClientState.UpdateAvailable, LatestVersion: "9.9.9" }, "不是 UpdateAvailable/9.9.9");
+        r.Is("EvaluateClient：当前版本解析不了 → CurrentUnknown", UpdateCheckCore.EvaluateClient(snapNew, "—").State == UpdateClientState.CurrentUnknown, "不是 CurrentUnknown");
+        r.Is("EvaluateEngine：null → Checking", UpdateCheckCore.EvaluateEngine(null, "1.2.0").State == UpdateEngineState.Checking, "不是 Checking");
+        r.Is("EvaluateEngine：线失败 → Unavailable", UpdateCheckCore.EvaluateEngine(snapEngineFail, "1.2.0").State == UpdateEngineState.Unavailable, "不是 Unavailable");
+        r.Is("EvaluateEngine：等于 → UpToDate", UpdateCheckCore.EvaluateEngine(snapEq, "1.2.0").State == UpdateEngineState.UpToDate, "不是 UpToDate");
+        r.Is("EvaluateEngine：大于 → Behind（带最新版）", UpdateCheckCore.EvaluateEngine(snapNew, "1.2.0") is { State: UpdateEngineState.Behind, LatestVersion: "9.9.9" }, "不是 Behind/9.9.9");
+        r.Is("EvaluateEngine：当前引擎版本解析不了 → CurrentUnknown（保留最新值）", UpdateCheckCore.EvaluateEngine(snapNew, null) is { State: UpdateEngineState.CurrentUnknown, LatestVersion: "9.9.9" }, "不是 CurrentUnknown/9.9.9");
+
+        // ---- BootFailure.KeyFor ----
+        r.Is("BootFailure.KeyFor：EngineRootMissing → Shell.BootFailedNoEngine", BootFailure.KeyFor(ServerStartResult.EngineRootMissing) == "Shell.BootFailedNoEngine", $"实际={BootFailure.KeyFor(ServerStartResult.EngineRootMissing)}");
+        r.Is("BootFailure.KeyFor：NodeFailed / PortTimeout → Shell.BootFailed", BootFailure.KeyFor(ServerStartResult.NodeFailed) == "Shell.BootFailed" && BootFailure.KeyFor(ServerStartResult.PortTimeout) == "Shell.BootFailed", $"node={BootFailure.KeyFor(ServerStartResult.NodeFailed)} timeout={BootFailure.KeyFor(ServerStartResult.PortTimeout)}");
+        r.Is("BootFailure.KeyFor：Started → 空串", BootFailure.KeyFor(ServerStartResult.Started) == "", "不是空串");
+        r.Is("Freshness = 30 分钟", UpdateCheckCore.Freshness == TimeSpan.FromMinutes(30), $"实际={UpdateCheckCore.Freshness}");
+        r.Done();
+        if (_ucClientVersion.Length == 0 || _ucEngineVersion.Length == 0) UcAbort("UC-02", "版本夹具未读到（csproj Version / settings.engineVersion）");
+    }
+
+    private static void SegUc02(UIA3Automation automation)
+    {
+        if (_aborted) return;
+        var r = new Row("UC-02", "启动暴露 404 静默：stub 404 重启壳；ShellUpdateBar 不在树上；关于页关键键名、两线 UpdateUnavailable、最新值 —、检查钮可用、下载钮不在、无错误对话框；stub 收到 2 次请求（releases/tags 各 1，带 UA、无 Authorization）；30 分钟内再进关于页仍 2 次（缓存）；隔离日志含 更新检查失败 与 404");
+        var zhClientLatestKey = Zh("PageAbout.ClientLatest");
+        var zhEngineLatestKey = Zh("PageAbout.EngineLatest");
+        var zhHead = Zh("PageAbout.UpdateTitle");
+        var zhUnavailable = Zh("PageAbout.UpdateUnavailable");
+        StopShell();
+        UpdateStub.Reset();
+        UpdateStub.SetMode(StubMode.NotFound);
+        var logBefore = UcLogLength();
+        UcStartShell(automation);
+        var listOk = UcWaitListReady();
+        r.Is("重启后列表页就绪（启动自动检查已触发）", listOk, "ListSummary 未出现");
+        var got2 = WaitUntil(() => UpdateStub.Count >= 2, 12000);
+        r.Is("启动检查发出 2 次请求", got2 && UpdateStub.Count == 2, $"Count={UpdateStub.Count}");
+        r.Is("ShellUpdateBar 不在树上（404 静默不弹条）", FindId("ShellUpdateBar") == null, "ShellUpdateBar 在树上");
+        var aboutOk = UcOpenAbout();
+        r.Is("进关于页", aboutOk, "AboutUpdateHead / AboutCheckUpdateBtn 未出现");
+        UcWaitStatus(zhUnavailable, zhUnavailable, 10000);
+        r.Eq("AboutUpdateHead", Name("AboutUpdateHead"), zhHead);
+        r.Eq("AboutClientLatestKey", Name("AboutClientLatestKey"), zhClientLatestKey);
+        r.Eq("AboutEngineLatestKey", Name("AboutEngineLatestKey"), zhEngineLatestKey);
+        r.Eq("AboutClientLatest", Name("AboutClientLatest"), "—");
+        r.Eq("AboutEngineLatest", Name("AboutEngineLatest"), "—");
+        r.Eq("AboutUpdateStatus", Name("AboutUpdateStatus"), zhUnavailable);
+        r.Eq("AboutEngineStatus", Name("AboutEngineStatus"), zhUnavailable);
+        r.Is("AboutCheckUpdateBtn 可用", IsEnabled(FindId("AboutCheckUpdateBtn")) == true, $"IsEnabled={IsEnabled(FindId("AboutCheckUpdateBtn"))}");
+        r.Is("AboutDownloadUpdateBtn 不在树上", FindId("AboutDownloadUpdateBtn") == null, "仍在树上");
+        var noDialog = FindId("ConfirmTitle") == null && FindId("ConfirmMessage") == null && FindId("ConfirmOkBtn") == null && FindId("ConfirmCancelBtn") == null;
+        r.Is("无错误对话框", noDialog, "确认对话框元素在树上");
+        var reqs = UpdateStub.Snapshot();
+        var relReqs = reqs.Where(q => q.Path == UpdateStub.ReleasesPath).ToList();
+        var tagReqs = reqs.Where(q => q.Path == UpdateStub.TagsPath).ToList();
+        r.Is("releases / tags 各 1 次请求", reqs.Count == 2 && relReqs.Count == 1 && tagReqs.Count == 1, $"total={reqs.Count} releases={relReqs.Count} tags={tagReqs.Count}");
+        r.Is("请求带非空 User-Agent（engine-gui-winui/<当前版本>）",
+            reqs.Count == 2 && reqs.All(q => !string.IsNullOrEmpty(q.UserAgent) && q.UserAgent.StartsWith("engine-gui-winui/", StringComparison.Ordinal)),
+            string.Join("｜", reqs.Select(q => $"{q.Path}:{Vis(q.UserAgent)}")));
+        r.Is("请求不带 Authorization", reqs.Count == 2 && reqs.All(q => !q.HasAuthorization), string.Join("｜", reqs.Select(q => $"{q.Path}:auth={q.HasAuthorization}")));
+        var listBack = UcGoList();
+        var aboutAgain = listBack && UcOpenAbout();
+        UcWaitStatus(zhUnavailable, zhUnavailable, 8000);
+        r.Is("30 分钟内切页再进关于页：请求次数仍为 2（缓存）", aboutAgain && UpdateStub.Count == 2, $"listBack={listBack} aboutAgain={aboutAgain} Count={UpdateStub.Count}");
+        var logOk = WaitUntil(() => UcLogSince(logBefore).Contains("更新检查失败", StringComparison.Ordinal) && UcLogSince(logBefore).Contains("404", StringComparison.Ordinal), 8000);
+        var logDelta = UcLogSince(logBefore);
+        r.Is("隔离日志含 更新检查失败 与 404", logOk && logDelta.Contains("更新检查失败") && logDelta.Contains("404"), $"日志新增=「{Vis(logDelta.Length > 300 ? logDelta[^300..] : logDelta)}」");
+        r.Done();
+        if (!aboutOk) UcAbort("UC-03", "UC-02 关于页未打开");
+    }
+
+    private static void SegUc03()
+    {
+        if (_aborted) return;
+        UcEnsureAbout();
+        var r = new Row("UC-03", "已是最新 + 手动检查：点 AboutCheckUpdateBtn → AboutClientLatest=当前客户端、AboutEngineLatest=当前引擎、两线 UpToDate、下载钮不在、ShellUpdateBar 不在、请求 +2");
+        UpdateStub.SetMode(StubMode.UpToDate);
+        var cur = _ucClientVersion;
+        var eng = _ucEngineVersion;
+        UcWaitIdle();
+        var before = UpdateStub.Count;
+        var clicked = UcClickCheck();
+        var ok = UcWaitRound(before, Zh("PageAbout.ClientUpToDate"), Zh("PageAbout.EngineUpToDate"));
+        r.Is("点 AboutCheckUpdateBtn", clicked, "点不动");
+        r.Is("状态到两线已是最新", ok, $"UpdateStatus=「{Vis(Name("AboutUpdateStatus"))}」EngineStatus=「{Vis(Name("AboutEngineStatus"))}」Count={UpdateStub.Count}");
+        r.Eq("AboutClientVer（程序集版本 = csproj Version）", Name("AboutClientVer"), cur);
+        r.Eq("AboutClientLatest", Name("AboutClientLatest"), cur);
+        r.Eq("AboutEngineLatest", Name("AboutEngineLatest"), eng);
+        r.Eq("AboutUpdateStatus", Name("AboutUpdateStatus"), Zh("PageAbout.ClientUpToDate"));
+        r.Eq("AboutEngineStatus", Name("AboutEngineStatus"), Zh("PageAbout.EngineUpToDate"));
+        r.Is("AboutDownloadUpdateBtn 不在树上", FindId("AboutDownloadUpdateBtn") == null, "仍在树上");
+        r.Is("ShellUpdateBar 不在树上", FindId("ShellUpdateBar") == null, "仍在树上");
+        r.Is("请求次数 +2", UpdateStub.Count == before + 2, $"before={before} after={UpdateStub.Count}");
+        r.Done();
+    }
+
+    private static void SegUc04()
+    {
+        if (_aborted) return;
+        UcEnsureAbout();
+        var r = new Row("UC-04", "有新的客户端版本 + 过滤：9.9.9 选中（排除 prerelease 9.9.10 / draft 9.9.11 / client-latest / 0.0.1）；下载钮名与 HelpText=该条 html_url；引擎 UpToDate；ShellUpdateBar 上屏消息 = Shell.UpdateAvailable 且按钮 = ViewAbout；点关闭钮后消失、切页再回不自动弹出");
+        UpdateStub.SetMode(StubMode.NewClient);
+        var cur = _ucClientVersion;
+        UcWaitIdle();
+        var before = UpdateStub.Count;
+        var clicked = UcClickCheck();
+        var wantClient = Zh("PageAbout.ClientNewAvailable", "9.9.9", cur);
+        var ok = UcWaitRound(before, wantClient, Zh("PageAbout.EngineUpToDate"));
+        r.Is("点检查更新", clicked, "点不动");
+        r.Is("状态到发现客户端新版本", ok, $"UpdateStatus=「{Vis(Name("AboutUpdateStatus"))}」EngineStatus=「{Vis(Name("AboutEngineStatus"))}」Count={UpdateStub.Count}");
+        r.Eq("AboutClientLatest", Name("AboutClientLatest"), "9.9.9");
+        r.Eq("AboutUpdateStatus", Name("AboutUpdateStatus"), wantClient);
+        r.Eq("AboutEngineStatus", Name("AboutEngineStatus"), Zh("PageAbout.EngineUpToDate"));
+        r.Is("AboutDownloadUpdateBtn 在树上", FindId("AboutDownloadUpdateBtn") != null, "不在树上");
+        r.Eq("AboutDownloadUpdateBtn 名称", Name("AboutDownloadUpdateBtn"), Zh("PageAbout.UpdateDownload"));
+        r.Eq("AboutDownloadUpdateBtn HelpText = 9.9.9 的 html_url", UcHelpTextOf("AboutDownloadUpdateBtn"), UpdateStub.NewClientUrl);
+        var wantBar = Zh("Shell.UpdateAvailable", "9.9.9", cur);
+        var barOk = WaitUntil(() => UcInfoBarMessageOrNull("ShellUpdateBar") == wantBar, 8000);
+        r.Is("ShellUpdateBar 上屏且消息 = Shell.UpdateAvailable", barOk && FindId("ShellUpdateBar") != null, $"消息=「{Vis(UcInfoBarMessageOrNull("ShellUpdateBar"))}」");
+        r.Eq("ShellUpdateBarBtn 名称", Name("ShellUpdateBarBtn"), Zh("Shell.ViewAbout"));
+        r.Is("请求次数 +2", UpdateStub.Count == before + 2, $"before={before} after={UpdateStub.Count}");
+        var closed = UcCloseBar("ShellUpdateBar");
+        r.Is("点 ShellUpdateBar 关闭钮", closed, "关闭钮未命中");
+        r.Is("关闭后 ShellUpdateBar 消失", closed && WaitIdGone("ShellUpdateBar", 5000), "仍在树上");
+        var toList = UcGoList();
+        var back = toList && UcOpenAbout();
+        UcWaitStatus(wantClient, Zh("PageAbout.EngineUpToDate"), 8000);
+        r.Is("切页再回关于页：ShellUpdateBar 不再自动弹出", back && FindId("ShellUpdateBar") == null, $"toList={toList} back={back} bar={(FindId("ShellUpdateBar") == null ? "无" : "在")}");
+        r.Is("切页再回仍命中缓存（请求次数仍 = before+2）", UpdateStub.Count == before + 2, $"before={before} Count={UpdateStub.Count}");
+        r.Done();
+    }
+
+    private static void SegUc05(UIA3Automation automation)
+    {
+        if (_aborted) return;
+        var r = new Row("UC-05", "内置引擎落后：UC-04 关闭提示条后新会话重启壳；stub 返回当前客户端正式版 + v9.9.9 / v9.9.10-rc.1 → 引擎 9.9.9 落后；下载钮不在；客户端 UpToDate；ShellUpdateBar 上屏 Shell.EngineBehind；点 ShellUpdateBarBtn → 关于页 AboutClientVer 在树上");
+        var cur = _ucClientVersion;
+        var eng = _ucEngineVersion;
+        StopShell();
+        UpdateStub.Reset();
+        UpdateStub.SetMode(StubMode.EngineBehind);
+        UcStartShell(automation);
+        r.Is("新会话启动就绪", UcWaitListReady(), "ListSummary 未出现");
+        r.Is("进关于页", UcOpenAbout(), "关于页未出现");
+        var wantClient = Zh("PageAbout.ClientUpToDate");
+        var wantEngine = Zh("PageAbout.EngineBehind", eng, "9.9.9");
+        var startupOk = UcWaitStatus(wantClient, wantEngine, 15000);
+        r.Is("启动自动检查到达引擎落后状态", startupOk, $"UpdateStatus=「{Vis(Name("AboutUpdateStatus"))}」EngineStatus=「{Vis(Name("AboutEngineStatus"))}」");
+        UcWaitIdle();
+        var before = UpdateStub.Count;
+        var clicked = UcClickCheck();
+        var ok = UcWaitRound(before, wantClient, wantEngine);
+        r.Is("点检查更新", clicked, "点不动");
+        r.Is("状态到引擎落后", ok, $"UpdateStatus=「{Vis(Name("AboutUpdateStatus"))}」EngineStatus=「{Vis(Name("AboutEngineStatus"))}」Count={UpdateStub.Count}");
+        r.Eq("AboutEngineLatest", Name("AboutEngineLatest"), "9.9.9");
+        r.Eq("AboutUpdateStatus", Name("AboutUpdateStatus"), wantClient);
+        r.Eq("AboutEngineStatus", Name("AboutEngineStatus"), wantEngine);
+        r.Is("AboutDownloadUpdateBtn 不在树上", FindId("AboutDownloadUpdateBtn") == null, "仍在树上");
+        var wantBar = Zh("Shell.EngineBehind", eng, "9.9.9");
+        var barOk = WaitUntil(() => UcInfoBarMessageOrNull("ShellUpdateBar") == wantBar, 8000);
+        r.Is("ShellUpdateBar 上屏且消息 = Shell.EngineBehind", barOk && FindId("ShellUpdateBar") != null, $"消息=「{Vis(UcInfoBarMessageOrNull("ShellUpdateBar"))}」");
+        r.Is("请求次数 +2", UpdateStub.Count == before + 2, $"before={before} after={UpdateStub.Count}");
+        var toList = UcGoList();
+        r.Is("ShellUpdateBar 在项目页仍可见", toList && FindId("ShellUpdateBarBtn") != null, $"toList={toList} btn={(FindId("ShellUpdateBarBtn") == null ? "缺" : "在")}");
+        var barClicked = toList && ClickId("ShellUpdateBarBtn");
+        var aboutShown = WaitFor(() => FindId("AboutClientVer"), 10000) != null && WaitFor(() => FindId("AboutUpdateHead"), 8000) != null;
+        r.Is("点 ShellUpdateBarBtn → 关于页 AboutClientVer 在树上", barClicked && aboutShown, $"clicked={barClicked} aboutVer={(FindId("AboutClientVer") == null ? "缺" : "在")}");
+        r.Done();
+    }
+
+    private static void SegUc06()
+    {
+        if (_aborted) return;
+        UcEnsureAbout();
+        var r = new Row("UC-06", "两线都新（releases 9.9.9 / tags 10.0.0）：客户端 ClientNewAvailable + 引擎 EngineBehind 同时显示；下载钮在树；ShellUpdateBar 消息优先 = Shell.UpdateAvailable");
+        UpdateStub.SetMode(StubMode.BothNew);
+        var cur = _ucClientVersion;
+        var eng = _ucEngineVersion;
+        UcWaitIdle();
+        var before = UpdateStub.Count;
+        var clicked = UcClickCheck();
+        var wantClient = Zh("PageAbout.ClientNewAvailable", "9.9.9", cur);
+        var wantEngine = Zh("PageAbout.EngineBehind", eng, "10.0.0");
+        var ok = UcWaitRound(before, wantClient, wantEngine);
+        r.Is("点检查更新", clicked, "点不动");
+        r.Is("两线状态同时到位", ok, $"UpdateStatus=「{Vis(Name("AboutUpdateStatus"))}」EngineStatus=「{Vis(Name("AboutEngineStatus"))}」Count={UpdateStub.Count}");
+        r.Eq("AboutClientLatest", Name("AboutClientLatest"), "9.9.9");
+        r.Eq("AboutEngineLatest", Name("AboutEngineLatest"), "10.0.0");
+        r.Eq("AboutUpdateStatus", Name("AboutUpdateStatus"), wantClient);
+        r.Eq("AboutEngineStatus", Name("AboutEngineStatus"), wantEngine);
+        r.Is("AboutDownloadUpdateBtn 在树上", FindId("AboutDownloadUpdateBtn") != null, "不在树上");
+        var wantBar = Zh("Shell.UpdateAvailable", "9.9.9", cur);
+        var barOk = WaitUntil(() => UcInfoBarMessageOrNull("ShellUpdateBar") == wantBar, 6000);
+        r.Is("ShellUpdateBar 消息优先 = Shell.UpdateAvailable", barOk && FindId("ShellUpdateBar") != null, $"消息=「{Vis(UcInfoBarMessageOrNull("ShellUpdateBar"))}」");
+        r.Is("请求次数 +2", UpdateStub.Count == before + 2, $"before={before} after={UpdateStub.Count}");
+        r.Done();
+    }
+
+    private static void SegUc07()
+    {
+        if (_aborted) return;
+        UcEnsureAbout();
+        var r = new Row("UC-07", "分页与 Link 头：两线第 1 页 100 条无有效版本 + rel=next，第 2 页 8.8.8 / 8.8.9；产品翻到第 2 页且带 per_page=100");
+        UpdateStub.SetMode(StubMode.Paginated);
+        var cur = _ucClientVersion;
+        var eng = _ucEngineVersion;
+        UcWaitIdle();
+        var reqStart = UpdateStub.Count;
+        var clicked = UcClickCheck();
+        var wantClient = Zh("PageAbout.ClientNewAvailable", "8.8.8", cur);
+        var wantEngine = Zh("PageAbout.EngineBehind", eng, "8.8.9");
+        var ok = UcWaitRound(reqStart, wantClient, wantEngine);
+        r.Is("点检查更新", clicked, "点不动");
+        r.Is("状态到 8.8.8 / 8.8.9", ok, $"UpdateStatus=「{Vis(Name("AboutUpdateStatus"))}」EngineStatus=「{Vis(Name("AboutEngineStatus"))}」Count={UpdateStub.Count}");
+        r.Eq("AboutClientLatest", Name("AboutClientLatest"), "8.8.8");
+        r.Eq("AboutEngineLatest", Name("AboutEngineLatest"), "8.8.9");
+        r.Eq("AboutUpdateStatus", Name("AboutUpdateStatus"), wantClient);
+        r.Eq("AboutEngineStatus", Name("AboutEngineStatus"), wantEngine);
+        var delta = UpdateStub.Snapshot().Skip(reqStart).ToList();
+        var rel1 = delta.Where(q => q.Path == UpdateStub.ReleasesPath && UcQueryIs(q.Query, "page", "1") && UcQueryIs(q.Query, "per_page", "100")).ToList();
+        var rel2 = delta.Where(q => q.Path == UpdateStub.ReleasesPath && UcQueryIs(q.Query, "page", "2") && UcQueryIs(q.Query, "per_page", "100")).ToList();
+        var tag1 = delta.Where(q => q.Path == UpdateStub.TagsPath && UcQueryIs(q.Query, "page", "1") && UcQueryIs(q.Query, "per_page", "100")).ToList();
+        var tag2 = delta.Where(q => q.Path == UpdateStub.TagsPath && UcQueryIs(q.Query, "page", "2") && UcQueryIs(q.Query, "per_page", "100")).ToList();
+        r.Is("stub 收到 releases page=1 / page=2（per_page=100）", rel1.Count == 1 && rel2.Count == 1, $"page1={rel1.Count} page2={rel2.Count} 查询=[{string.Join("｜", delta.Where(q => q.Path == UpdateStub.ReleasesPath).Select(q => q.Query))}]");
+        r.Is("stub 收到 tags page=1 / page=2（per_page=100）", tag1.Count == 1 && tag2.Count == 1, $"page1={tag1.Count} page2={tag2.Count} 查询=[{string.Join("｜", delta.Where(q => q.Path == UpdateStub.TagsPath).Select(q => q.Query))}]");
+        r.Is("本轮共 4 个请求", delta.Count == 4, $"delta={delta.Count}");
+        r.Done();
+    }
+
+    private static void SegUc08()
+    {
+        if (_aborted) return;
+        UcEnsureAbout();
+        var r = new Row("UC-08", "检查中态与防重入：stub 延迟 3000ms；点检查后状态 = PageAbout.Checking、AboutCheckUpdateBtn 禁用；期间不新增请求；结束后状态更新、按钮恢复、请求只 +2");
+        UpdateStub.SetMode(StubMode.Slow);
+        UcWaitIdle();
+        var before = UpdateStub.Count;
+        var clicked = UcClickCheck();
+        var sawChecking = WaitUntil(() => Name("AboutUpdateStatus") == Zh("PageAbout.Checking") && IsEnabled(FindId("AboutCheckUpdateBtn")) == false, 2500);
+        var statusDuring = Name("AboutUpdateStatus");
+        var enabledDuring = IsEnabled(FindId("AboutCheckUpdateBtn"));
+        r.Is("点检查更新", clicked, "点不动");
+        r.Is("检查中状态 = PageAbout.Checking", sawChecking && statusDuring == Zh("PageAbout.Checking"), $"状态=「{Vis(statusDuring)}」");
+        r.Is("检查中 AboutCheckUpdateBtn 禁用", enabledDuring == false, $"IsEnabled={enabledDuring}");
+        var ring = FindId("AboutUpdateRing");
+        if (ring != null) r.Is("检查中 AboutUpdateRing 可见", IsOffscreen(ring) == false, $"IsOffscreen={IsOffscreen(ring)}");
+        else Info("UC-08 不覆盖：AboutUpdateRing（ProgressRing）经 UIA 不暴露——以状态行 + 按钮禁用为准（D-UC-12 UC-08）");
+        var twoSent = WaitUntil(() => UpdateStub.Count >= before + 2, 2000);
+        var reClick = InvokeOnly(FindId("AboutCheckUpdateBtn"));
+        Thread.Sleep(200);
+        r.Is("检查中已发出 2 个请求且无重复并发", twoSent && UpdateStub.Count == before + 2, $"reClick={reClick} Count={UpdateStub.Count} before={before}");
+        var ok = UcWaitRound(before, Zh("PageAbout.ClientUpToDate"), Zh("PageAbout.EngineUpToDate"), 15000);
+        r.Is("结束后状态更新为两线 UpToDate", ok, $"UpdateStatus=「{Vis(Name("AboutUpdateStatus"))}」EngineStatus=「{Vis(Name("AboutEngineStatus"))}」");
+        r.Is("结束后按钮恢复可用", IsEnabled(FindId("AboutCheckUpdateBtn")) == true, $"IsEnabled={IsEnabled(FindId("AboutCheckUpdateBtn"))}");
+        r.Is("请求次数只增加 2", UpdateStub.Count == before + 2, $"before={before} after={UpdateStub.Count}");
+        var ringAfter = FindId("AboutUpdateRing");
+        r.Is("结束后 AboutUpdateRing 不在可见树上", ringAfter == null || IsOffscreen(ringAfter) == true, "仍在可见树上");
+        r.Done();
+    }
+
+    private static void SegUc09()
+    {
+        if (_aborted) return;
+        UcEnsureAbout();
+        var r = new Row("UC-09", "限流 / 部分失败 / 坏 JSON：① releases 403（x-ratelimit-remaining:0）+ tags 正常 v9.9.9 → 客户端 UpdateUnavailable、引擎 EngineBehind；② releases 200 非 JSON + tags 500 → 两线 UpdateUnavailable、最新值 —、下载钮与 ShellUpdateBar 不在、无弹窗、按钮恢复；日志有对应失败行");
+        var eng = _ucEngineVersion;
+        // ①
+        UpdateStub.SetMode(StubMode.PartialFail);
+        UcWaitIdle();
+        var before1 = UpdateStub.Count;
+        var logBefore1 = UcLogLength();
+        var clicked1 = UcClickCheck();
+        var wantEngine = Zh("PageAbout.EngineBehind", eng, "9.9.9");
+        var ok1 = UcWaitRound(before1, Zh("PageAbout.UpdateUnavailable"), wantEngine);
+        r.Is("① 点检查更新", clicked1, "点不动");
+        r.Is("① releases 403 / tags 成功：客户端 UpdateUnavailable + 引擎 EngineBehind", ok1, $"UpdateStatus=「{Vis(Name("AboutUpdateStatus"))}」EngineStatus=「{Vis(Name("AboutEngineStatus"))}」");
+        r.Eq("① AboutClientLatest", Name("AboutClientLatest"), "—");
+        r.Eq("① AboutEngineLatest", Name("AboutEngineLatest"), "9.9.9");
+        r.Eq("① AboutEngineStatus", Name("AboutEngineStatus"), wantEngine);
+        r.Is("① AboutDownloadUpdateBtn 不在树上", FindId("AboutDownloadUpdateBtn") == null, "仍在树上");
+        var log1Ok = WaitUntil(() => UcLogSince(logBefore1).Contains("releases HTTP 403", StringComparison.Ordinal), 5000);
+        r.Is("① 日志含 releases HTTP 403 失败行", log1Ok && UcLogSince(logBefore1).Contains("更新检查失败", StringComparison.Ordinal), $"日志新增=「{Vis(UcLogSince(logBefore1))}」");
+        r.Is("① 请求次数 +2", UpdateStub.Count == before1 + 2, $"before={before1} after={UpdateStub.Count}");
+        // ②
+        UpdateStub.SetMode(StubMode.BadJsonThen500);
+        UcWaitIdle();
+        var before2 = UpdateStub.Count;
+        var logBefore2 = UcLogLength();
+        var clicked2 = UcClickCheck();
+        var ok2 = UcWaitRound(before2, Zh("PageAbout.UpdateUnavailable"), Zh("PageAbout.UpdateUnavailable"));
+        r.Is("② 点检查更新", clicked2, "点不动");
+        r.Is("② 两线都是 UpdateUnavailable", ok2, $"UpdateStatus=「{Vis(Name("AboutUpdateStatus"))}」EngineStatus=「{Vis(Name("AboutEngineStatus"))}」");
+        r.Eq("② AboutClientLatest", Name("AboutClientLatest"), "—");
+        r.Eq("② AboutEngineLatest", Name("AboutEngineLatest"), "—");
+        r.Is("② AboutDownloadUpdateBtn 不在树上", FindId("AboutDownloadUpdateBtn") == null, "仍在树上");
+        r.Is("② ShellUpdateBar 不在树上", FindId("ShellUpdateBar") == null, "仍在树上");
+        var noDialog = FindId("ConfirmTitle") == null && FindId("ConfirmMessage") == null && FindId("ConfirmOkBtn") == null && FindId("ConfirmCancelBtn") == null;
+        r.Is("② 无弹窗", noDialog, "确认对话框元素在树上");
+        r.Is("② 按钮恢复可用", WaitUntil(() => IsEnabled(FindId("AboutCheckUpdateBtn")) == true, 4000) && IsEnabled(FindId("AboutCheckUpdateBtn")) == true, $"IsEnabled={IsEnabled(FindId("AboutCheckUpdateBtn"))}");
+        r.Is("② 请求次数 +2", UpdateStub.Count == before2 + 2, $"before={before2} after={UpdateStub.Count}");
+        var log2Ok = WaitUntil(() => UcLogSince(logBefore2).Contains("releases bad-json", StringComparison.Ordinal) && UcLogSince(logBefore2).Contains("tags HTTP 500", StringComparison.Ordinal), 5000);
+        var log2 = UcLogSince(logBefore2);
+        r.Is("② 日志含 releases bad-json 与 tags HTTP 500 失败行", log2Ok && log2.Contains("releases bad-json") && log2.Contains("tags HTTP 500") && log2.Contains("更新检查失败"), $"日志新增=「{Vis(log2)}」");
+        r.Done();
+    }
+
+    private static void SegUc10()
+    {
+        if (_aborted) return;
+        UcEnsureAbout();
+        var r = new Row("UC-10", "下载 URL 回退：html_url 为空 / http:// 非 https 时，AboutDownloadUpdateBtn 的 HelpText = ReleasesUrl（不点按钮）");
+        var cur = _ucClientVersion;
+        foreach (var (mode, label) in new[] { (StubMode.FallbackEmptyUrl, "空"), (StubMode.FallbackHttpUrl, "http://") })
+        {
+            UpdateStub.SetMode(mode);
+            UcWaitIdle();
+            var before = UpdateStub.Count;
+            var clicked = UcClickCheck();
+            var wantClient = Zh("PageAbout.ClientNewAvailable", "9.9.9", cur);
+            var ok = UcWaitRound(before, wantClient, Zh("PageAbout.EngineUpToDate"));
+            r.Is($"html_url={label}：点检查更新并到新客户端状态", clicked && ok, $"clicked={clicked} 状态=「{Vis(Name("AboutUpdateStatus"))}」引擎=「{Vis(Name("AboutEngineStatus"))}」");
+            r.Is($"html_url={label}：下载钮在树上", FindId("AboutDownloadUpdateBtn") != null, "不在树上");
+            r.Eq($"html_url={label}：HelpText = ReleasesUrl", UcHelpTextOf("AboutDownloadUpdateBtn"), UpdateCheckCore.ReleasesUrl);
+            r.Is($"html_url={label}：请求次数 +2", UpdateStub.Count == before + 2, $"before={before} after={UpdateStub.Count}");
+        }
+        r.Done();
+    }
+
+    private static void SegUc11(UIA3Automation automation)
+    {
+        if (_aborted) return;
+        var r = new Row("UC-11", "启动自动检查 + 壳层提示 + 缓存：stub 预先设为有新客户端版本，重启壳后不打开关于页，ShellUpdateBar 自动上屏消息 = Shell.UpdateAvailable；点 ShellUpdateBarBtn 进关于页状态与最新值已填充；stub 请求次数仍为 2");
+        var cur = _ucClientVersion;
+        StopShell();
+        UpdateStub.Reset();
+        UpdateStub.SetMode(StubMode.NewClient);
+        UcStartShell(automation);
+        var listOk = UcWaitListReady();
+        r.Is("重启后列表页就绪（尚未打开关于页）", listOk && FindId("AboutUpdateHead") == null, $"ListSummary={(FindId("ListSummary") == null ? "缺" : "在")} AboutUpdateHead={(FindId("AboutUpdateHead") == null ? "无" : "在")}");
+        var wantBar = Zh("Shell.UpdateAvailable", "9.9.9", cur);
+        var barOk = WaitUntil(() => UcInfoBarMessageOrNull("ShellUpdateBar") == wantBar, 15000);
+        r.Is("不打开关于页，ShellUpdateBar 自动上屏且消息 = Shell.UpdateAvailable", barOk && FindId("ShellUpdateBar") != null, $"消息=「{Vis(UcInfoBarMessageOrNull("ShellUpdateBar"))}」");
+        var count2 = WaitUntil(() => UpdateStub.Count >= 2, 8000);
+        r.Is("启动自动检查请求 = 2（releases / tags 各 1）", count2 && UpdateStub.Count == 2, $"Count={UpdateStub.Count}");
+        var clicked = ClickId("ShellUpdateBarBtn");
+        var aboutShown = WaitFor(() => FindId("AboutClientVer"), 10000) != null && WaitFor(() => FindId("AboutUpdateHead"), 8000) != null;
+        var wantClient = Zh("PageAbout.ClientNewAvailable", "9.9.9", cur);
+        var ok = UcWaitStatus(wantClient, Zh("PageAbout.EngineUpToDate"), 12000);
+        r.Is("点 ShellUpdateBarBtn 进关于页", clicked && aboutShown, $"clicked={clicked} aboutShown={aboutShown}");
+        r.Is("关于页状态与最新值已填充", ok && Name("AboutClientLatest") == "9.9.9" && Name("AboutUpdateStatus") == wantClient && Name("AboutEngineStatus") == Zh("PageAbout.EngineUpToDate"),
+            $"status=「{Vis(Name("AboutUpdateStatus"))}」latest=「{Vis(Name("AboutClientLatest"))}」engine=「{Vis(Name("AboutEngineStatus"))}」");
+        Thread.Sleep(400);
+        r.Is("stub 请求次数仍为 2（关于页复用启动缓存）", UpdateStub.Count == 2, $"Count={UpdateStub.Count}");
+        r.Done();
+    }
+
+    private static void SegUc12(UIA3Automation automation)
+    {
+        if (_aborted) return;
+        var r = new Row("UC-12", "英文通道与泄漏/越界：PUT lang=en 后重启，stub 返回新客户端 + 引擎落后；关于页标题/键名/两行状态/两按钮名精确 = en 串表值；泄漏扫描与越界扫描命中 0；切回中文");
+        var cur = _ucClientVersion;
+        var eng = _ucEngineVersion;
+        var put = Api("PUT", "api/settings", new { lang = "en" });
+        r.Is("PUT lang=en 200", put.Status == 200 && JStr(Settings(), "lang") == "en", $"HTTP {put.Status} lang=「{JStr(Settings(), "lang")}」");
+        UpdateStub.SetMode(StubMode.ClientNewAndEngineBehind);
+        StopShell();
+        UpdateStub.Reset();
+        UcStartShell(automation);
+        var langEn = WaitUntil(() => DetectLang() == 1, 8000);
+        _lang = DetectLang();
+        r.Is("重启后界面语言 = en", langEn && _lang == 1, $"DetectLang={_lang}");
+        r.Is("列表页就绪", UcWaitListReady(), "ListSummary 未出现");
+        WaitUntil(() => UpdateStub.Count >= 2, 10000);
+        var aboutOk = UcOpenAbout();
+        var wantClient = En("PageAbout.ClientNewAvailable", "9.9.9", cur);
+        var wantEngine = En("PageAbout.EngineBehind", eng, "9.9.9");
+        var ok = UcWaitStatus(wantClient, wantEngine, 15000);
+        r.Is("进关于页", aboutOk, "关于页未出现");
+        r.Is("[en] 状态到位", ok, $"UpdateStatus=「{Vis(Name("AboutUpdateStatus"))}」EngineStatus=「{Vis(Name("AboutEngineStatus"))}」");
+        r.Eq("AboutUpdateHead", Name("AboutUpdateHead"), En("PageAbout.UpdateTitle"));
+        r.Eq("AboutClientLatestKey", Name("AboutClientLatestKey"), En("PageAbout.ClientLatest"));
+        r.Eq("AboutEngineLatestKey", Name("AboutEngineLatestKey"), En("PageAbout.EngineLatest"));
+        r.Eq("AboutClientLatest", Name("AboutClientLatest"), "9.9.9");
+        r.Eq("AboutEngineLatest", Name("AboutEngineLatest"), "9.9.9");
+        r.Eq("AboutUpdateStatus", Name("AboutUpdateStatus"), wantClient);
+        r.Eq("AboutEngineStatus", Name("AboutEngineStatus"), wantEngine);
+        r.Eq("AboutDownloadUpdateBtn 名称", Name("AboutDownloadUpdateBtn"), En("PageAbout.UpdateDownload"));
+        r.Eq("AboutCheckUpdateBtn 名称", Name("AboutCheckUpdateBtn"), En("PageAbout.CheckBtn"));
+        var wantBar = En("Shell.UpdateAvailable", "9.9.9", cur);
+        var barOk = WaitUntil(() => UcInfoBarMessageOrNull("ShellUpdateBar") == wantBar, 6000);
+        r.Is("[en] ShellUpdateBar 消息 = en Shell.UpdateAvailable", barOk && FindId("ShellUpdateBar") != null, $"消息=「{Vis(UcInfoBarMessageOrNull("ShellUpdateBar"))}」");
+        r.Is("[en] 请求次数仍为 2（关于页复用启动缓存）", UpdateStub.Count == 2, $"Count={UpdateStub.Count}");
+        var leakBefore = _leakHits.Count;
+        var outBefore = _outHits.Count;
+        ScanLeaksPage(automation, "uc-about-en");
+        ScanOutOfBoundsPage(automation, "uc-about-en");
+        var leakNew = _leakHits.Skip(leakBefore).ToList();
+        var outNew = _outHits.Skip(outBefore).ToList();
+        r.Is("泄漏扫描命中 0", leakNew.Count == 0, ListDesc("命中", leakNew));
+        r.Is("越界扫描命中 0", outNew.Count == 0, ListDesc("命中", outNew));
+        ClickNavTab(_window!, _cf, _resw["Shell.NavSettings"]);
+        WaitFor(() => FindId("SettingsEngineBox"), 10000);
+        var clickedZh = ClickId("SettingsLangZhBtn");
+        WaitName("SettingsEngineHead", Zh("PageSettings.EngineTitle"), 12000);
+        WaitUntil(() => DetectLang() == 0, 6000);
+        _lang = DetectLang();
+        r.Is("切回中文（SettingsLangZhBtn，lang=zh-CN）", clickedZh && _lang == 0 && JStr(Settings(), "lang") == "zh-CN", $"clicked={clickedZh} _lang={_lang} lang=「{JStr(Settings(), "lang")}」");
+        r.Done();
+    }
+
+    private static void SegUc13(UIA3Automation automation)
+    {
+        if (_aborted) return;
+        var r = new Row("UC-13", "启动失败·缺 engine-root：发布目录副本去掉 engine-root 后，独立端口/Mutex 启动 → BootErrorBar 消息 = zh Shell.BootFailedNoEngine；原 Shell.BootFailed 文案不在任何 UIA 文本里；隔离日志含 server.js 缺失；按 PID 结束（绝不按进程名）");
+        StopShell();
+        var src = Path.GetDirectoryName(_exePath!)!;
+        var copyDir = Path.Combine(_tmp!, "uc-boot", "publish-copy");
+        var copied = UcCopyDir(src, copyDir);
+        r.Is("发布目录复制到隔离临时目录", copied, $"src={src} dst={copyDir}");
+        if (!copied) { r.Done(); UcAbort("UC-14", "UC-13 复制失败"); return; }
+        var exe = Path.Combine(copyDir, "EngineGuiWinUI.exe");
+        var engineRoot = Path.Combine(copyDir, "engine-root");
+        var hiddenRoot = Path.Combine(copyDir, "engine-root.hidden");
+        var why = "";
+        var moved = false;
+        try { Directory.Move(engineRoot, hiddenRoot); moved = true; } catch (Exception e) { why = e.Message; }
+        r.Is("副本去掉 engine-root（改名移开）", moved && !Directory.Exists(engineRoot), why);
+        if (!moved) { r.Done(); UcAbort("UC-14", "UC-13 无法去掉 engine-root"); return; }
+        var port13 = UcPickFreePort();
+        r.Is("独立端口空闲（47793–47799 内，避开主端口）", port13 > 0, $"port13={port13} main={_port}");
+        if (port13 <= 0) { r.Done(); UcAbort("UC-14", "UC-13 无空闲端口"); return; }
+        var baseDir13 = Path.Combine(_tmp!, "uc-boot", "uc13");
+        var home13 = Path.Combine(baseDir13, "home");
+        var tmp13 = Path.Combine(baseDir13, "tmp");
+        Directory.CreateDirectory(home13);
+        Directory.CreateDirectory(tmp13);
+        var mutex13 = _mutex + "-uc13";
+        var pid = 0;
+        try
+        {
+            UcStartShell(automation, home: home13, exe: exe, port: port13, mutex: mutex13, temp: tmp13);
+            pid = _shellPid;
+            var bar = WaitFor(() => FindId("BootErrorBar"), 20000);
+            var want = Zh("Shell.BootFailedNoEngine");
+            var msgOk = bar != null && WaitUntil(() => UcInfoBarMessageOrNull("BootErrorBar") == want, 15000);
+            r.Is("启动失败页 BootErrorBar 在树上", bar != null, "BootErrorBar 未出现");
+            r.Is("BootErrorBar 消息 = zh Shell.BootFailedNoEngine", msgOk && UcInfoBarMessageOrNull("BootErrorBar") == want, $"实际=「{Vis(UcInfoBarMessageOrNull("BootErrorBar"))}」期望=「{Vis(want)}」");
+            var texts = UcAllTexts();
+            var oldMsg = Zh("Shell.BootFailed");
+            r.Is("原 Shell.BootFailed 文案不在任何 UIA 文本里", !texts.Contains(oldMsg), $"仍出现「{Vis(oldMsg)}」");
+            var nodeTexts = texts.Where(t => t.Contains("Node.js", StringComparison.Ordinal)).ToList();
+            r.Is("UIA 文本不含 Node.js 提示", nodeTexts.Count == 0, ListDesc("含 Node.js", nodeTexts));
+            var logFile = Path.Combine(tmp13, "engine-gui-winui.log");
+            var logOk = WaitUntil(() => File.Exists(logFile) && File.ReadAllText(logFile).Contains("server.js 缺失", StringComparison.Ordinal), 8000);
+            var logText = File.Exists(logFile) ? File.ReadAllText(logFile) : "";
+            r.Is("隔离日志含 server.js 缺失", logOk && logText.Contains("server.js 缺失"), $"日志=「{Vis(logText.Length > 200 ? logText[^200..] : logText)}」");
+        }
+        finally
+        {
+            StopShell();
+        }
+        var dead = WaitUntil(() => !UcPidAlive(pid), 6000);
+        r.Is("按 PID 结束失败壳并确认退出", pid > 0 && dead, $"pid={pid} alive={UcPidAlive(pid)}");
+        var restored = false;
+        why = "";
+        try { Directory.Move(hiddenRoot, engineRoot); restored = Directory.Exists(engineRoot); } catch (Exception e) { why = e.Message; }
+        r.Is("还原副本 engine-root（供 UC-14）", restored, why);
+        r.Done();
+        if (pid <= 0 || !restored) UcAbort("UC-14", "UC-13 环境未就绪");
+    }
+
+    private static void SegUc14(UIA3Automation automation)
+    {
+        if (_aborted) return;
+        var r = new Row("UC-14", "启动失败·缺 Node（旧文案保持）：保留 engine-root 的发布副本，子进程 PATH=隔离空目录，独立端口/Mutex 启动 → BootErrorBar 消息 = zh Shell.BootFailed（原 Node 文案）；Shell.BootFailedNoEngine 不在树上；按 PID 结束并清理");
+        var copyDir = Path.Combine(_tmp!, "uc-boot", "publish-copy");
+        var exe = Path.Combine(copyDir, "EngineGuiWinUI.exe");
+        r.Is("副本与 engine-root 在外", File.Exists(exe) && Directory.Exists(Path.Combine(copyDir, "engine-root")), $"exe={File.Exists(exe)} engine-root={Directory.Exists(Path.Combine(copyDir, "engine-root"))}");
+        var port14 = UcPickFreePort();
+        r.Is("独立端口空闲（47793–47799 内，避开主端口）", port14 > 0, $"port14={port14} main={_port}");
+        if (port14 <= 0) { r.Done(); return; }
+        var baseDir14 = Path.Combine(_tmp!, "uc-boot", "uc14");
+        var home14 = Path.Combine(baseDir14, "home");
+        var tmp14 = Path.Combine(baseDir14, "tmp");
+        var emptyPath = Path.Combine(baseDir14, "empty-path");
+        Directory.CreateDirectory(home14);
+        Directory.CreateDirectory(tmp14);
+        Directory.CreateDirectory(emptyPath);
+        foreach (var f in Directory.GetFiles(emptyPath)) File.Delete(f);
+        var mutex14 = _mutex + "-uc14";
+        var pid = 0;
+        try
+        {
+            UcStartShell(automation,
+                home: home14, exe: exe, port: port14, mutex: mutex14, temp: tmp14,
+                extraEnv: new Dictionary<string, string?> { ["PATH"] = emptyPath });
+            pid = _shellPid;
+            var bar = WaitFor(() => FindId("BootErrorBar"), 20000);
+            var want = Zh("Shell.BootFailed");
+            var msgOk = bar != null && WaitUntil(() => UcInfoBarMessageOrNull("BootErrorBar") == want, 20000);
+            r.Is("启动失败页 BootErrorBar 在树上", bar != null, "BootErrorBar 未出现");
+            r.Is("BootErrorBar 消息 = zh Shell.BootFailed（原 Node 文案）", msgOk && UcInfoBarMessageOrNull("BootErrorBar") == want, $"实际=「{Vis(UcInfoBarMessageOrNull("BootErrorBar"))}」期望=「{Vis(want)}」");
+            var texts = UcAllTexts();
+            var newMsg = Zh("Shell.BootFailedNoEngine");
+            r.Is("Shell.BootFailedNoEngine 不在树上", !texts.Contains(newMsg), $"仍出现「{Vis(newMsg)}」");
+            var logFile = Path.Combine(tmp14, "engine-gui-winui.log");
+            var logOk = WaitUntil(() => File.Exists(logFile) && File.ReadAllText(logFile).Contains("server spawn 失败", StringComparison.Ordinal), 8000);
+            r.Is("隔离日志含 server spawn 失败", logOk, $"日志={(File.Exists(logFile) ? Vis(File.ReadAllText(logFile)) : "<缺>")}");
+        }
+        finally
+        {
+            StopShell();
+        }
+        var dead = WaitUntil(() => !UcPidAlive(pid), 6000);
+        r.Is("按 PID 结束失败壳并确认退出", pid > 0 && dead, $"pid={pid} alive={UcPidAlive(pid)}");
+        r.Done();
+    }
+
+    private static void SegUc15()
+    {
+        if (_aborted) return;
+        var r = new Row("UC-15", "收尾：停掉 stub；按 PID 确认本段启动的壳全部退出；清掉临时复制目录；恢复语言/设置；隔离家目录与真实用户设置无残留写");
+        StopShell();
+        UpdateStub.Stop();
+        var stubStopped = WaitUntil(() => !UpdateStub.IsRunning, 3000);
+        r.Is("stub 已停", stubStopped && !UpdateStub.IsRunning, $"IsRunning={UpdateStub.IsRunning}");
+        var alive = _ucSpawnedPids.Distinct().Where(UcPidAlive).ToList();
+        r.Is("本段启动的壳全部退出（按记下的 PID 核对）", alive.Count == 0, $"仍在=[{string.Join(",", alive)}] 全部=[{string.Join(",", _ucSpawnedPids.Distinct())}]");
+        var bootDir = Path.Combine(_tmp!, "uc-boot");
+        try { if (Directory.Exists(bootDir)) Directory.Delete(bootDir, true); } catch (Exception e) { Info($"UC-15 清理临时复制目录异常: {e.Message}"); }
+        r.Is("临时复制目录已清理", !Directory.Exists(bootDir), bootDir);
+        // 语言已在 UC-12 通过设置页切回中文并当场回读 settings.lang=zh-CN；此处主壳已收，直接核对隔离家目录落盘文件
+        var isoSettings = Path.Combine(_home!, ".ai-project-engine", "settings.json");
+        var isoOk = File.Exists(isoSettings);
+        var fileLang = "";
+        if (isoOk)
+        {
+            try
+            {
+                using var doc = JsonDocument.Parse(File.ReadAllText(isoSettings));
+                if (doc.RootElement.TryGetProperty("lang", out var l) && l.ValueKind == JsonValueKind.String) fileLang = l.GetString() ?? "";
+            }
+            catch { isoOk = false; }
+        }
+        r.Is("语言 / 设置恢复原值（隔离 settings.json 的 lang）", isoOk && _ucOrigLangCaptured && fileLang == _ucOrigLang, $"file={isoOk} lang=「{Vis(fileLang)}」原=「{Vis(_ucOrigLang)}」");
+        r.Is("隔离家目录 settings.json 在（家目录隔离生效）", isoOk, $"缺 {isoSettings}");
+        var (realPath, realHash) = UcRealSettingsSnapshot();
+        var realOk = _ucRealSettingsCaptured && realPath == _ucRealSettingsPath && realHash == _ucRealSettingsHash;
+        r.Is("真实用户 settings.json 未被触碰（hash 不变）", realOk, $"path={Vis(realPath)} hashBefore={Vis(_ucRealSettingsHash ?? "<无>")} hashNow={Vis(realHash ?? "<无>")}");
+        var exeDir = Path.GetDirectoryName(_exePath!)!;
+        r.Is("发布目录未写 .ai-project-engine（启动位置隔离）", !Directory.Exists(Path.Combine(exeDir, ".ai-project-engine")), Path.Combine(exeDir, ".ai-project-engine"));
+        r.Done();
+        UpdateStub.Stop();
+    }
+
+    // ---- 本地 GitHub API stub（D-UC-12 第 3 条）：HttpListener 监听 127.0.0.1 系统分配端口；默认 404 静默；
+    //      只响应 /repos/<owner>/<repo>/releases 与 /tags，按当前 Mode 返回 JSON/Link 分页/错误码/延迟/坏 JSON；
+    //      记录请求计数与请求头（供断言 UA / 无 Authorization / 缓存命中）。 ----
+
+    private enum StubMode
+    {
+        NotFound,
+        UpToDate,
+        NewClient,
+        EngineBehind,
+        BothNew,
+        ClientNewAndEngineBehind,
+        Paginated,
+        Slow,
+        PartialFail,
+        BadJsonThen500,
+        FallbackEmptyUrl,
+        FallbackHttpUrl,
+    }
+
+    private sealed record StubRequestInfo(string Method, string Path, string Query, string UserAgent, bool HasAuthorization, string Accept, string ApiVersion);
+
+    private static class UpdateStub
+    {
+        private static readonly object Gate = new();
+        private static readonly List<StubRequestInfo> Requests = new();
+        private static System.Net.HttpListener? _listener;
+        private static Thread? _thread;
+        private static volatile bool _running;
+        private static StubMode _mode = StubMode.NotFound;
+
+        public const string NewClientUrl = "https://example.com/releases/client-v9.9.9";
+        public static int Port { get; private set; }
+        public static string BaseUrl { get; private set; } = "";
+
+        public static string ReleasesPath => "/repos" + new Uri(UpdateCheckCore.RepoUrl).AbsolutePath + "/releases";
+        public static string TagsPath => "/repos" + new Uri(UpdateCheckCore.RepoUrl).AbsolutePath + "/tags";
+
+        public static bool IsRunning => _running;
+
+        public static int Count
+        {
+            get { lock (Gate) return Requests.Count; }
+        }
+
+        public static List<StubRequestInfo> Snapshot()
+        {
+            lock (Gate) return Requests.ToList();
+        }
+
+        public static void Reset()
+        {
+            lock (Gate) Requests.Clear();
+        }
+
+        public static void SetMode(StubMode mode)
+        {
+            lock (Gate) _mode = mode;
+        }
+
+        public static void Start()
+        {
+            if (_running) return;
+            var tcp = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+            tcp.Start();
+            var port = ((System.Net.IPEndPoint)tcp.LocalEndpoint).Port;
+            tcp.Stop();
+            _listener = new System.Net.HttpListener();
+            _listener.Prefixes.Add($"http://127.0.0.1:{port}/");
+            _listener.Start();
+            Port = port;
+            BaseUrl = $"http://127.0.0.1:{port}";
+            _running = true;
+            _thread = new Thread(Loop) { IsBackground = true, Name = "UpdateStub" };
+            _thread.Start();
+        }
+
+        public static void Stop()
+        {
+            _running = false;
+            try { _listener?.Stop(); } catch { /* 已停 */ }
+            try { _listener?.Close(); } catch { /* 已关 */ }
+            _listener = null;
+            try { _thread?.Join(2000); } catch { /* 后台线程随进程退出 */ }
+            _thread = null;
+        }
+
+        private static void Loop()
+        {
+            while (_running)
+            {
+                System.Net.HttpListenerContext ctx;
+                try { ctx = _listener!.GetContext(); }
+                catch { break; }
+                ThreadPool.QueueUserWorkItem(_ => Handle(ctx));
+            }
+        }
+
+        private static string? Header(System.Net.HttpListenerRequest req, string name)
+        {
+            try { return req.Headers[name]; } catch { return null; }
+        }
+
+        private static void Handle(System.Net.HttpListenerContext ctx)
+        {
+            try
+            {
+                var path = ctx.Request.Url?.AbsolutePath ?? "";
+                var query = ctx.Request.Url?.Query ?? "";
+                var info = new StubRequestInfo(
+                    ctx.Request.HttpMethod ?? "",
+                    path,
+                    query,
+                    Header(ctx.Request, "User-Agent") ?? "",
+                    Header(ctx.Request, "Authorization") != null,
+                    Header(ctx.Request, "Accept") ?? "",
+                    Header(ctx.Request, "X-GitHub-Api-Version") ?? "");
+                StubMode mode;
+                lock (Gate)
+                {
+                    Requests.Add(info);
+                    mode = _mode;
+                }
+                var isReleases = path == ReleasesPath;
+                var isTags = path == TagsPath;
+                if (!isReleases && !isTags) { Respond(ctx, 404, "{\"message\":\"Not Found\"}"); return; }
+                if (mode == StubMode.NotFound) { Respond(ctx, 404, "{\"message\":\"Not Found\"}"); return; }
+                var page = QueryInt(query, "page", 1);
+                if (mode == StubMode.Slow) Thread.Sleep(3000);
+                switch (mode)
+                {
+                    case StubMode.UpToDate:
+                    case StubMode.Slow:
+                        RespondLine(ctx, isReleases,
+                            new[] { Rel($"client-v{_ucClientVersion}", false, false, $"https://example.com/releases/client-v{_ucClientVersion}") },
+                            new[] { Tag($"v{_ucEngineVersion}") });
+                        return;
+                    case StubMode.NewClient:
+                    case StubMode.ClientNewAndEngineBehind:
+                    case StubMode.FallbackEmptyUrl:
+                    case StubMode.FallbackHttpUrl:
+                    {
+                        var html = mode == StubMode.FallbackEmptyUrl ? ""
+                            : mode == StubMode.FallbackHttpUrl ? "http://example.com/releases/client-v9.9.9"
+                            : NewClientUrl;
+                        object[] rels = mode == StubMode.NewClient
+                            ? new object[]
+                            {
+                                Rel("client-v9.9.9", false, false, html, "2026-01-02T00:00:00Z"),
+                                Rel("client-v9.9.10", false, true, "https://example.com/releases/client-v9.9.10"),
+                                Rel("client-v9.9.11", true, false, "https://example.com/releases/client-v9.9.11"),
+                                Rel("client-latest", false, true, "https://example.com/releases/client-latest"),
+                                Rel("client-v0.0.1", false, false, "https://example.com/releases/client-v0.0.1"),
+                            }
+                            : new[] { Rel("client-v9.9.9", false, false, html, "2026-01-02T00:00:00Z") };
+                        object[] tags = mode == StubMode.ClientNewAndEngineBehind
+                            ? new[] { Tag("v9.9.9") }
+                            : new[] { Tag($"v{_ucEngineVersion}") };
+                        RespondLine(ctx, isReleases, rels, tags);
+                        return;
+                    }
+                    case StubMode.EngineBehind:
+                        RespondLine(ctx, isReleases,
+                            new[] { Rel($"client-v{_ucClientVersion}", false, false, $"https://example.com/releases/client-v{_ucClientVersion}") },
+                            new[] { Tag("v9.9.9"), Tag("v9.9.10-rc.1") });
+                        return;
+                    case StubMode.BothNew:
+                        RespondLine(ctx, isReleases,
+                            new[] { Rel("client-v9.9.9", false, false, NewClientUrl) },
+                            new[] { Tag("v10.0.0") });
+                        return;
+                    case StubMode.Paginated:
+                        if (isReleases)
+                        {
+                            if (page <= 1)
+                            {
+                                var arr = Enumerable.Range(0, 100).Select(i => Rel($"snapshot-{i}", false, false, "")).ToArray();
+                                Respond(ctx, 200, Json(arr), link: $"<{BaseUrl}{ReleasesPath}?per_page=100&page=2>; rel=\"next\"");
+                            }
+                            else
+                            {
+                                Respond(ctx, 200, Json(new[] { Rel("client-v8.8.8", false, false, "https://example.com/releases/client-v8.8.8") }));
+                            }
+                        }
+                        else
+                        {
+                            if (page <= 1)
+                            {
+                                var arr = Enumerable.Range(0, 100).Select(i => Tag($"snapshot-{i}")).ToArray();
+                                Respond(ctx, 200, Json(arr), link: $"<{BaseUrl}{TagsPath}?per_page=100&page=2>; rel=\"next\"");
+                            }
+                            else
+                            {
+                                Respond(ctx, 200, Json(new[] { Tag("v8.8.9") }));
+                            }
+                        }
+                        return;
+                    case StubMode.PartialFail:
+                        if (isReleases) Respond(ctx, 403, "{\"message\":\"API rate limit exceeded\"}", rateLimitRemaining: "0");
+                        else Respond(ctx, 200, Json(new[] { Tag("v9.9.9") }));
+                        return;
+                    case StubMode.BadJsonThen500:
+                        if (isReleases) Respond(ctx, 200, "this is not json", contentType: "text/plain");
+                        else Respond(ctx, 500, "{\"message\":\"Internal Server Error\"}");
+                        return;
+                }
+                Respond(ctx, 404, "{\"message\":\"Not Found\"}");
+            }
+            catch
+            {
+                try { ctx.Response.Abort(); } catch { /* 响应已断 */ }
+            }
+        }
+
+        private static void RespondLine(System.Net.HttpListenerContext ctx, bool isReleases, object[] releases, object[] tags) =>
+            Respond(ctx, 200, Json(isReleases ? releases : tags));
+
+        private static void Respond(System.Net.HttpListenerContext ctx, int status, string body, string? link = null, string? rateLimitRemaining = null, string contentType = "application/json; charset=utf-8")
+        {
+            try
+            {
+                ctx.Response.StatusCode = status;
+                ctx.Response.ContentType = contentType;
+                if (!string.IsNullOrEmpty(link)) ctx.Response.Headers["Link"] = link;
+                if (!string.IsNullOrEmpty(rateLimitRemaining)) ctx.Response.Headers["x-ratelimit-remaining"] = rateLimitRemaining;
+                var bytes = Encoding.UTF8.GetBytes(body);
+                ctx.Response.ContentLength64 = bytes.Length;
+                ctx.Response.OutputStream.Write(bytes, 0, bytes.Length);
+            }
+            finally
+            {
+                try { ctx.Response.Close(); } catch { /* 连接已断 */ }
+            }
+        }
+
+        private static string Json(object value) =>
+            JsonSerializer.Serialize(value, new JsonSerializerOptions { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
+
+        private static object Rel(string tag, bool draft, bool prerelease, string htmlUrl, string? publishedAt = "2026-01-01T00:00:00Z") =>
+            new Dictionary<string, object?>
+            {
+                ["tag_name"] = tag,
+                ["draft"] = draft,
+                ["prerelease"] = prerelease,
+                ["html_url"] = htmlUrl,
+                ["published_at"] = publishedAt,
+            };
+
+        private static object Tag(string name) =>
+            new Dictionary<string, object?>
+            {
+                ["name"] = name,
+                ["commit"] = new Dictionary<string, object?> { ["sha"] = "deadbeef" },
+            };
+
+        private static int QueryInt(string query, string key, int fallback)
+        {
+            var q = query.TrimStart('?');
+            foreach (var part in q.Split('&', StringSplitOptions.RemoveEmptyEntries))
+            {
+                var kv = part.Split('=', 2);
+                if (kv.Length == 2 && kv[0] == key && int.TryParse(kv[1], out var v)) return v;
+            }
+            return fallback;
+        }
     }
 }

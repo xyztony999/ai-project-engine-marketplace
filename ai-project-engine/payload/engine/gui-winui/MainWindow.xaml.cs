@@ -7,6 +7,9 @@
 // 第二期（D-WN-13）：页签点击走 ItemInvoked、高亮随「归属页签」在 RootFrame.Navigated 里同步；二级页带状态对象
 // 导航（NavigateToProject）；无参重建改为回放当前页的 CaptureState()；窗口标题按页覆盖（PageBase.WindowTitle）。
 // WebView2/桥/命令分发协议已随全原生形态移除（D-WN-1）。
+// 版本检查（engine-gui-update-check D-UC-5/D-UC-8/D-UC-10）：启动就绪后后台自动查一轮（单飞+30 分钟缓存，失败静默）；
+// 顶部 UpdateBar 显示客户端新版本（Informational）或内置引擎落后（Warning），可关闭（本次会话记住）；
+// 启动失败按 ShellViewModel.BootFailureKey 的原因键取文案（缺 engine-root vs 缺 node/超时），语言切换按原因重取。
 using Microsoft.UI;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
@@ -22,6 +25,8 @@ public sealed partial class MainWindow : Window
     private AppWindow? _appWindow;
     private CancellationTokenSource? _bootCts;
     private bool _bootReady;
+    private bool _updateCheckStarted;
+    private bool _closingUpdateBar;
     private string _currentTheme = "dark"; // 服务端 settings.theme 缺省（server.js engine.js readSettings 实读）
 
     public MainWindow()
@@ -62,6 +67,7 @@ public sealed partial class MainWindow : Window
         Closed += (_, _) =>
         {
             LocalizationService.LanguageChanged -= OnLanguageChanged;
+            Services.UpdateCheck.Changed -= OnUpdateCheckChanged;
             ServerHost.Shutdown();   // 收尸双保险之优雅路径（Job Object 兜崩溃/强杀，D-WN-3.3）
             _bootCts?.Cancel();
         };
@@ -246,8 +252,12 @@ public sealed partial class MainWindow : Window
         var shell = Services.Shell;
         shell.ThemeChanged += (_, theme) => ApplyTheme(theme);
         shell.SettingsChanged += (_, _) => UiWrite(ApplyBadge, "ApplyBadge");
+        shell.SettingsChanged += (_, _) => UiWrite(ApplyUpdateBar, "UpdateBar.settings");
+        Services.UpdateCheck.Changed += OnUpdateCheckChanged;
         RootFrame.Navigated += OnRootFrameNavigated;
     }
+
+    private void OnUpdateCheckChanged(object? sender, EventArgs e) => UiWrite(ApplyUpdateBar, "UpdateBar");
 
     private void OnBadgeClick(object sender, RoutedEventArgs e) => NavigateTo(NavigationRegistry.SettingsTag);
 
@@ -331,13 +341,79 @@ public sealed partial class MainWindow : Window
             }
 
             BootMsg.Text = S("Shell.BootStarting");
-            BootErrorBar.Message = S("Shell.BootFailed");
+            BootErrorBar.Message = S(Services.Shell.BootFailureKey);
             BootRetry.Content = S("Shell.BtnRetry");
             BootExit.Content = S("Shell.BtnExit");
         }, "ApplyShellStrings.chrome");
         ApplyBadge();
         ApplyThemeToggle();
+        UiWrite(ApplyUpdateBar, "UpdateBar.strings");
     }
+
+    // ---- 壳层更新提示条（engine-gui-update-check D-UC-8） ----
+    // 客户端新版本优先（Informational），否则内置引擎落后（Warning）；用户本次会话关闭后不再自动弹出。
+    private void ApplyUpdateBar()
+    {
+        var svc = Services.UpdateCheck;
+        if (svc.ShellNoticeDismissed)
+        {
+            HideUpdateBar();
+            return;
+        }
+        var snapshot = svc.Snapshot;
+        var currentClient = UpdateCheckCore.CurrentClientVersion;
+        var client = UpdateCheckCore.EvaluateClient(snapshot, currentClient);
+        if (client.State == UpdateClientState.UpdateAvailable)
+        {
+            UpdateBar.Severity = InfoBarSeverity.Informational;
+            UpdateBar.Message = S("Shell.UpdateAvailable", client.LatestVersion ?? "", currentClient);
+            UpdateBarBtn.Content = S("Shell.ViewAbout");
+            AutomationProperties.SetName(UpdateBarBtn, S("Shell.ViewAbout"));
+            ShowUpdateBar();
+            return;
+        }
+        var engineVersion = Services.Shell.CurrentSettings is { Ok: true } settings ? settings.EngineVersion : null;
+        var engine = UpdateCheckCore.EvaluateEngine(snapshot, engineVersion);
+        if (engine.State == UpdateEngineState.Behind && !string.IsNullOrEmpty(engineVersion))
+        {
+            UpdateBar.Severity = InfoBarSeverity.Warning;
+            UpdateBar.Message = S("Shell.EngineBehind", engineVersion, engine.LatestVersion ?? "");
+            UpdateBarBtn.Content = S("Shell.ViewAbout");
+            AutomationProperties.SetName(UpdateBarBtn, S("Shell.ViewAbout"));
+            ShowUpdateBar();
+            return;
+        }
+        HideUpdateBar();
+    }
+
+    private void ShowUpdateBar()
+    {
+        if (UpdateBar.Visibility != Visibility.Visible) UpdateBar.Visibility = Visibility.Visible;
+        if (UpdateBar.IsOpen) return;
+        _closingUpdateBar = true;
+        try { UpdateBar.IsOpen = true; }
+        finally { _closingUpdateBar = false; }
+    }
+
+    private void HideUpdateBar()
+    {
+        _closingUpdateBar = true;
+        try
+        {
+            if (UpdateBar.IsOpen) UpdateBar.IsOpen = false;
+            if (UpdateBar.Visibility != Visibility.Collapsed) UpdateBar.Visibility = Visibility.Collapsed;
+        }
+        finally { _closingUpdateBar = false; }
+    }
+
+    private void OnUpdateBarClosed(InfoBar sender, InfoBarClosedEventArgs args)
+    {
+        if (_closingUpdateBar) return;
+        Services.UpdateCheck.DismissShellNotice();
+        UiWrite(HideUpdateBar, "UpdateBar.closed");
+    }
+
+    private void OnUpdateBarAction(object sender, RoutedEventArgs e) => NavigateTo(NavigationRegistry.AboutTag);
 
     /// <summary>导航条引擎信息（App.vue .nav-badge 同形）：「engine-cli 版本 · 引擎目录名（来源）」，点击进设置页。</summary>
     private void ApplyBadge()
@@ -429,6 +505,7 @@ public sealed partial class MainWindow : Window
                 BootRing.IsActive = false;
                 BootRing.Visibility = Visibility.Collapsed;
                 BootMsg.Visibility = Visibility.Collapsed;
+                BootErrorBar.Message = S(Services.Shell.BootFailureKey);
                 BootErrorBar.IsOpen = true;
                 BootActions.Visibility = Visibility.Visible;
             }, "BootPanel.error");
@@ -455,6 +532,30 @@ public sealed partial class MainWindow : Window
             _onboardingStarted = true;
             _ = MaybeOnboardingAsync(); // D-WN-6.6：onboarded=false 时弹首启向导（全新用户首启路径）
         }
+        if (!_updateCheckStarted)
+        {
+            _updateCheckStarted = true;
+            _ = StartupUpdateCheckAsync(); // D-UC-5：启动就绪后后台自动查一轮（不阻塞启动、失败静默）
+        }
+    }
+
+    // 启动自动检查（每次进程最多一轮；结果经 UpdateCheck.Changed 刷新壳层提示条，完成后再兜底 ApplyUpdateBar 一次）
+    private async Task StartupUpdateCheckAsync()
+    {
+        try
+        {
+            await Services.UpdateCheck.CheckAsync(force: false);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+        catch (Exception e)
+        {
+            ServerHost.Log($"启动更新检查失败: [{e.GetType().Name}] {e.Message}");
+            return;
+        }
+        UiWrite(ApplyUpdateBar, "UpdateBar.startup");
     }
 
     private bool _navigated;
