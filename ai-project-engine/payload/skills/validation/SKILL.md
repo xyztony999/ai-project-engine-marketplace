@@ -292,241 +292,23 @@ description: 验证技能 - Gate 1(设计→代码门控) 和 Gate 2(代码→�
 
 ### 检查项
 
-> **分层说明**：引擎机制条目见 `.claude/rules/engine-rules.md`（GR-01~06：扫描必执行/编译必过/E2E 必补/前后端契约对齐）。以下 **BE-xx 清单为后端激活栈的执行清单**（规则正文与 G2-xx 对照见激活栈 rules——`{stack.validation.rules}`；BE-xx 与 G2-xx 编号体系独立、内容互补——本文=可执行 grep 动作，彼文=规则语义）；前端清单对应前端栈的 selfcheck（F-xx）。异栈激活时以该栈 rules 替换本节清单执行。
+> **分层说明**：引擎机制条目见 `.claude/rules/engine-rules.md`（GR-01~06：扫描必执行/编译必过/E2E 必补/前后端契约对齐）。以下 §1/§2 的检查清单**按激活链组装**：引擎机制 ⊕ 激活栈 `{stack.validation.rules}`（含栈自带清单 / selfcheck）⊕ 业务 rules——逐条给检查动作与证据，不内置任何特定栈的清单。
 
-#### 1. 后端规则扫描（34项CRITICAL）
+#### 1. 后端规则扫描
 
-| 编号 | 检查项 | 检查方式 |
-|------|--------|----------|
-| BE-01 | 禁止 `@Transactional` | grep -r "@Transactional" {service}-core/src/main/java/ |
-| BE-02 | 禁止 core 层直接注入 Feign Client | grep -r "@FeignClient" {service}-core/src/main/java/ |
-| BE-03 | 禁止手动设置审计字段 | grep -r "setCreatedBy\|setUpdatedBy" {service}-core/src/main/java/ |
-| BE-04 | 禁止 `@Autowired` | grep -r "@Autowired" {service}-core/src/main/java/ |
-| BE-05 | 禁止 catch 通用异常后吞掉 | grep -n "catch (Exception" {service}-core/src/main/java/ |
-| BE-06 | 批量插入前必须手动设置主键 | 搜索insertBatchSomeColumn，检查前面是否有set{SubModule}Id(gidService.nextId()) |
-| BE-07 | Consumer 禁止直接注入 Feign Client | 搜索extends AbstractConsumer后检查注入字段 |
-| BE-08 | Adapter 接口禁止 `Port` 后缀 | grep -r "Port " {service}-core/src/main/java/ |
-| BE-09 | FeignClient 必须是 public 顶层接口，禁止内部接口 | 检查adapter/feign/目录 |
-| BE-10 | FeignAdapter 必须检查 result.isSuccess() 并抛 BizException | 检查adapter/impl/下所有FeignAdapter |
-| BE-11 | 禁止 Adapter 实现包名使用 port、iam 等自定义名 | 确认adapter/下仅存在feign/、impl/、mock/子包 |
-| BE-12 | 禁止硬编码状态码字面量 | grep -rn '"[0-9]\{2\}"' --include="*.java" |
-| BE-13 | 枚举方法名必须统一为 getLabel()+getLabelByCode() | grep -rn "getName()\|getNameByCode()\|getValue()" --include="*.java" {path}/enums/ |
-| BE-14 | 枚举字段名必须统一为 code+label | grep -rn "private.*String.*name\|private.*String.*value\|private.*String.*desc" --include="*.java" {path}/enums/ |
-| BE-15 | VO.setting() 禁止硬编码枚举映射 | grep -rn '? ".*" : ' --include="*.java" {path}/vo/ |
-| BE-16 | 禁止 DictVO / 自建字典 VO，必须使用 SelectOption | grep -rn "DictVO\|dictVO" --include="*.java" |
-| BE-17 | list VO 必须含 createdBy + operList | 逐一检查list VO |
-| BE-18 | detail VO 必须含 operList | 检查detail VO |
-| BE-19 | OperResolverService 必须实现接口 | grep -rn "class.*OperResolverService" --include="*.java" |
-| BE-20 | list 接口必须加 @DataResponseTransfer | grep -rn "@PostMapping.*list" --include="*.java" {path}/controller/ |
-| BE-21 | Adapter 接口定义禁止在 adapter 模块 | find {path}/../*-adapter/ -name "*Adapter.java" |
-| BE-22 | Adapter 接口方法禁止单字段参数 | 检查Adapter方法签名 |
-| BE-23 | core 模块禁止依赖其他 core | 检查pom.xml中是否有其他*-core依赖 |
-| BE-24 | Adapter 接口禁止 Port 后缀 | grep -rn "interface.*Port " --include="*.java" |
-| BE-25 | FeignClient 三个属性缺一不可（name+url+path） | 检查每个@FeignClient注解 |
-| BE-26 | FeignClient @PostMapping 路径格式为 /{domain}/provider/{action} | grep -rn "@PostMapping" --include="*FeignClient.java" |
-| BE-28 | 禁止硬编码 TARGET_ROUTES | grep -rn "static.*final.*Map.*TARGET_ROUTES" --include="*.java" |
-| BE-29 | 禁止单独维护 VALID_TARGETS | grep -rn "VALID_TARGETS" --include="*.java" |
-| BE-30 | Proxy 禁止 new ObjectMapper() | grep -rn "new ObjectMapper()" --include="*.java" {path}/proxy/ |
-| BE-31 | VO.setting() _name 字段完整性 | 交叉校验DDL中_name字段与VO setting()对应 |
-| BE-32 | submit() 禁止直接调用外部服务（含工作流），必须通过 MQ Consumer | 在*ServiceImpl.java中搜索submit方法，检查onsProducerService.send()后是否还有外部Adapter调用 |
-| BE-33 | 多模块聚合部署时 WebConfig 必须统一在 web-jar，禁止分散在各 core | 检查各*-core模块中是否存在独立的*WebConfig.java，若存在则违规 |
-| BE-34 | Adapter 请求对象字段禁止业务域专有命名，必须使用通用命名（businessId/businessCode等） | 检查Adapter接口内部类/DTO字段名，禁止prId/schemeId等业务域命名 |
+按激活链组装检查项：引擎机制 GR-01~06（`.claude/rules/engine-rules.md`）⊕ 激活栈 `{stack.validation.rules}` ⊕ 业务 profile 的 rules。每条规则给出可复现的检查动作（grep 模式 / 文件核对 / 运行命令）与证据位置，逐条记进报告；栈规则没有现成清单的，按规则原文转成检查动作。未激活后端栈（裸工作区）时本节跳过，报告注明「未激活后端栈，后端规则扫描不适用」。
 
 ---
 
 #### 2. 前端规则扫描
 
-##### 模块元信息
-
-| 编号 | 检查项 |
-|------|--------|
-| FE-001 | 模块编码已填写，非空 |
-| FE-002 | 所属App已确认 |
-| FE-003 | 业务类型已确认（master_data / business_doc / application_doc） |
-| FE-004 | 页面类型已确认（config / hybrid / code） |
-| FE-005 | 设计文档路径已填写 |
-
-##### Action 模块定义
-
-| 编号 | 检查项 |
-|------|--------|
-| FE-006 | list Action已列出 |
-| FE-007 | detail Action已列出 |
-| FE-008 | save Action已列出 |
-| FE-009 | delete Action已列出 |
-| FE-010 | dict.batch Action已列出 |
-| FE-011 | 未出现独立dict.{dictType} Action |
-| FE-012 | 分步表单时generate-id Action已列出 |
-| FE-013 | 分步表单时每步均有save-{业务} Action |
-| FE-014 | 业务单据类submit Action已列出 |
-| FE-015 | 所有Action URL为3级格式 |
-| FE-016 | 未出现外部域代理Action |
-
-##### 字典 Key 清单
-
-| 编号 | 检查项 |
-|------|--------|
-| FE-017 | 字典Key按domain分组列出 |
-| FE-018 | 每个dict Key有对应后端枚举类名 |
-| FE-019 | 列表页筛选条件中枚举字段有对应dict Key |
-| FE-020 | 表单页中枚举字段有对应dict Key |
-
-##### 列表页
-
-| 编号 | 检查项 |
-|------|--------|
-| FE-021 | 查询条件表已填充 |
-| FE-022 | 查询条件组件类型有效 |
-| FE-023 | 查询方式值有效（like / eq / between） |
-| FE-024 | 查询方式与组件类型匹配 |
-| FE-025 | 第一列为序号列（type: index） |
-| FE-026 | 序号列width: 60 |
-| FE-027 | 编码/编号字段列类型为link |
-| FE-028 | 编码/编号字段fixed: left |
-| FE-029 | 编码/编号字段width: 180-200 |
-| FE-030 | 枚举字段列类型为dict，含dictType |
-| FE-031 | 状态字段含colorTag: true |
-| FE-032 | 金额字段列类型为amount |
-| FE-033 | 金额字段含currency配置 |
-| FE-034 | 金额字段align: right |
-| FE-035 | 单价字段列类型为amount |
-| FE-036 | 单价字段含currency配置precision:8 |
-| FE-037 | 单价字段align: right |
-| FE-038 | operList列为action类型 |
-| FE-039 | operList列fixed: right |
-| FE-040 | 列顺序：序号→编码→名称→分类/类型→状态→金额/日期→操作 |
-| FE-041 | fixed:left所在列及其左侧所有列组成左固定区 |
-| FE-042 | 复选框列位于序号左侧，纳入左固定区 |
-| FE-043 | 名称字段width: 180-200 |
-| FE-044 | 日期时间字段width: 180 |
-| FE-045 | master_data类型含导出按钮 |
-| FE-046 | 有save接口时含新增按钮 |
-| FE-047 | operList列出完整按钮集合 |
-| FE-048 | detail操作不在operList中 |
-| FE-049 | operList未标注可见条件 |
-| FE-050 | 审批操作按钮不在列表行operList中 |
-| FE-051 | 权限key格式正确 |
-
-##### 表单页
-
-| 编号 | 检查项 |
-|------|--------|
-| FE-052 | 表单类型已确认 |
-| FE-053 | 表单载体已确认（字段<5→Dialog，>=5→独立页面） |
-| FE-054 | 表单按钮声明为交互文档静态定义 |
-| FE-055 | 表单按钮声明中未引用后端schema.actions |
-| FE-056 | 表单按钮表已填充 |
-| FE-057 | master_data按钮组合：保存/取消 |
-| FE-058 | business_doc草稿按钮组合：保存/提交/取消 |
-| FE-059 | 保存按钮行为：校验通过后才持久化 |
-| FE-060 | 保存按钮行为：保存成功后留在当前页 |
-| FE-061 | 取消按钮行为：dirty检测 |
-| FE-062 | 取消按钮行为：router.back() |
-| FE-063 | 未出现"暂存"文案（统一为"保存"） |
-| FE-064 | 按钮区位置：表单页顶部右侧 |
-| FE-065 | 分步信息表已填充 |
-| FE-066 | step_complete_status字段类型为VARCHAR(N) |
-| FE-067 | VARCHAR(N)的N与实际步骤数一致 |
-| FE-068 | N<=9 |
-| FE-069 | 首步按钮组合：保存/下一步/取消 |
-| FE-070 | 中间步按钮组合：保存/上一步/下一步/取消 |
-| FE-071 | 末步按钮组合：保存/上一步/提交/取消 |
-| FE-072 | 下一步行为：校验当前步必填字段 |
-| FE-073 | 下一步行为：校验通过后持久化+置对应位为1 |
-| FE-074 | 下一步行为：router.push(nextUrl) |
-| FE-075 | 上一步行为：dirty检测 |
-| FE-076 | 上一步行为：router.push(prevUrl)，不调后端 |
-| FE-077 | 提交行为：调用末步save-{业务}持久化 |
-| FE-078 | 提交行为：校验step_complete_status所有位=1 |
-| FE-079 | 提交行为：调用submit接口后跳转列表页 |
-| FE-080 | API主表含step_complete_status字段 |
-| FE-082 | API有generate-id接口 |
-| FE-083 | API有每步对应的save-{business}接口 |
-| FE-085 | save-{business} URL按业务语义命名 |
-| FE-086 | 路由定义表已填充 |
-| FE-087 | Card分组已定义 |
-| FE-088 | 枚举字段组件类型为select，含dict绑定 |
-| FE-089 | 金额字段组件类型为InputNumber |
-| FE-090 | 金额字段含currency配置 |
-| FE-091 | 单价字段组件类型为InputNumber |
-| FE-092 | 单价字段含currency配置precision:8 |
-| FE-093 | 税率字段组件类型为InputNumber |
-| FE-094 | 税率字段precision: 4 |
-| FE-095 | 税率字段min:0, max:1 |
-| FE-096 | INT(1)标志位组件类型为switch |
-| FE-097 | 长文本字段组件类型为textarea |
-| FE-098 | textarea字段span: 24 |
-| FE-099 | 附件字段组件类型为upload |
-| FE-100 | upload字段span: 24 |
-| FE-101 | 成组字段组件类型为modalSelect |
-| FE-102 | 子数组字段对应独立Card |
-| FE-103 | 附件列表对应附件信息Card |
-| FE-104 | 条件显隐字段已标注hidden表达式 |
-| FE-105 | 默认3col布局 |
-| FE-106 | Card>=3时开启锚点导航 |
-| FE-107 | textarea/upload独占一行 |
-| FE-108 | 域内枚举统一通过dict/batch获取 |
-| FE-109 | 外部域数据通过proxy转发 |
-| FE-110 | 未出现前端直调外部域接口 |
-
-##### 详情页
-
-| 编号 | 检查项 |
-|------|--------|
-| FE-113 | detail Card已定义 |
-| FE-114 | detail Card排除了id/version/审计字段 |
-| FE-115 | 子表(1:N)对应list Card |
-| FE-116 | 子表数据源已标注 |
-| FE-117 | business_doc类型含审批记录Card |
-| FE-118 | business_doc类型含操作日志Card |
-| FE-119 | 审批记录Card列定义正确 |
-| FE-120 | 操作日志Card列定义正确 |
-| FE-121 | detail接口AO含withXxx按需加载参数 |
-
-##### 路由定义
-
-| 编号 | 检查项 |
-|------|--------|
-| FE-122 | 路由定义表已填充 |
-| FE-123 | 分步表单时每步有独立路由 |
-| FE-124 | 组件名使用DataCardPage |
-| FE-125 | 组件名使用DataCardPage（非DataTreeListPage） |
-
-##### 前端全局一致性
-
-| 编号 | 检查项 |
-|------|--------|
-| FE-126 | 列表页查询条件枚举字段在字典Key清单有对应 |
-| FE-127 | 表单页枚举字段在字典Key清单有对应 |
-| FE-128 | Action表与operList引用的Action一致 |
-| FE-129 | Action表与工具栏按钮引用的Action一致 |
-| FE-130 | 列表页列字段来源于API的ListVO，无臆造字段 |
-| FE-131 | 表单页字段来源于API的SaveAO，无臆造字段 |
-| FE-132 | 未出现后端schema.actions控制表单按钮 |
-| FE-133 | 金额列align: right |
-| FE-134 | 金额列颜色标注：深红 |
-| FE-135 | 单价列颜色标注：深橙 |
-| FE-136 | 颜色映射由前端根据dict code匹配 |
-| FE-137 | 语义色方案表不输出CSS hex值 |
-
-##### 文档版本与变更记录
-
-| 编号 | 检查项 |
-|------|--------|
-| FE-138 | 文档标题下属性表已填充 |
-| FE-139 | 版本号格式为v{X.Y} |
-| FE-140 | 文档末尾更新记录章节已存在 |
-| FE-141 | 变更记录表已填充，至少含v1.0 initial行 |
+同 §1：读激活前端栈的 `{stack.validation.rules}` 与栈自带清单（如 `rules/selfcheck.md`），逐条执行并把结果记入报告。未激活前端栈时本节跳过，报告注明「未激活前端栈，不适用」。
 
 ---
 
 #### 3. 测试覆盖率
 
-| 层级 | 最低覆盖率 | 说明 |
-|------|-----------|------|
-| 后端Service层 | 80%+ | 核心业务逻辑必须充分覆盖 |
-| 后端Controller层 | 60%+ | 接口契约验证 |
-| 前端组件 | 60%+ | 关键交互路径覆盖 |
+只按项目声明的门槛验（项目文档或 `RELEASING.md` 写明的覆盖率要求）；没声明就不报数，报告写「覆盖率未测」，不自行定硬指标。
 
 ---
 
@@ -534,11 +316,11 @@ description: 验证技能 - Gate 1(设计→代码门控) 和 Gate 2(代码→�
 
 | 编号 | 检查项 | 检查方式 |
 |------|--------|----------|
-| AL-001 | Controller路径 vs API文档 | 逐一比对@PostMapping路径 |
-| AL-002 | 前端Action调用路径 vs Controller路径 | 逐一比对PageSpec Action URL |
-| AL-003 | DTO字段 vs 前端VO字段 | 交叉比对字段名/类型/必填 |
-| AL-004 | 枚举值前后端一致 | 比对枚举code值 |
-| AL-005 | 错误码前端可识别 | 比对BizException错误码 |
+| AL-001 | 后端接口路径 vs API 文档 | 逐一比对实现的接口/路由与 API 文档 |
+| AL-002 | 前端 Action 调用路径 vs 后端接口路径 | 逐一比对 PageSpec Action 与接口 |
+| AL-003 | 接口入参/返回字段 vs 前端字段 | 交叉比对字段名/类型/必填 |
+| AL-004 | 枚举值前后端一致 | 比对枚举 code 值 |
+| AL-005 | 错误码前端可识别 | 比对错误码定义与前端处理 |
 
 ---
 
@@ -602,41 +384,33 @@ description: 验证技能 - Gate 1(设计→代码门控) 和 Gate 2(代码→�
 **扫描路径**：{scan-path}
 **扫描时间**：{timestamp}
 
-## 后端规则扫描（34项CRITICAL）
+## 后端规则扫描（激活链组装）
 
-| 编号 | 检查项 | 结果 | 违规文件 |
-|------|--------|------|----------|
-| BE-01 | 禁止@Transactional | PASS/FAIL | - / XxxServiceImpl.java:45 |
+| 编号 | 检查项 | 结果 | 证据 |
+|------|--------|------|------|
+| {规则编号} | {检查项} | PASS/FAIL | {文件:行} 或命令输出 |
 
 ## 前端规则扫描
 
-| 区域 | 通过/总数 | 状态 |
+| 规则分组 | 通过/总数 | 状态 |
 |------|----------|------|
-| 模块元信息 | {pass}/{total} | PASS/FAIL |
-| Action定义 | {pass}/{total} | PASS/FAIL |
-| 字典Key清单 | {pass}/{total} | PASS/FAIL |
-| 列表页 | {pass}/{total} | PASS/FAIL |
-| 表单页 | {pass}/{total} | PASS/FAIL |
-| 详情页 | {pass}/{total} | PASS/FAIL |
-| 路由定义 | {pass}/{total} | PASS/FAIL |
-| 全局一致性 | {pass}/{total} | PASS/FAIL |
-| 文档版本 | {pass}/{total} | PASS/FAIL |
+| {激活栈规则分组} | {pass}/{total} | PASS/FAIL |
 
 ## 测试覆盖率
 
-| 层级 | 覆盖率 | 达标 |
-|------|--------|------|
-| 后端Service层 | {coverage}% | YES/NO |
-| 后端Controller层 | {coverage}% | YES/NO |
-| 前端组件 | {coverage}% | YES/NO |
+项目未声明覆盖率门槛时不报数：本段写「覆盖率未测（项目未声明门槛）」。声明了门槛才按门槛列：
+
+| 层级 | 门槛 | 实测 | 达标 |
+|------|------|------|------|
+| {层级} | {门槛}% | {实测}% | YES/NO |
 
 ## 前后端接口对齐
 
 | 编号 | 检查项 | 结果 |
 |------|--------|------|
-| AL-001 | Controller路径vs API文档 | PASS/FAIL |
-| AL-002 | 前端Action路径vs Controller路径 | PASS/FAIL |
-| AL-003 | DTO字段vs前端VO字段 | PASS/FAIL |
+| AL-001 | 后端接口路径 vs API 文档 | PASS/FAIL |
+| AL-002 | 前端 Action 路径 vs 后端接口路径 | PASS/FAIL |
+| AL-003 | 接口字段 vs 前端字段 | PASS/FAIL |
 
 ## 总结
 
@@ -646,3 +420,10 @@ description: 验证技能 - Gate 1(设计→代码门控) 和 Gate 2(代码→�
 - CRITICAL违规：{critical-count} 项
 - WARN：{warn-count} 项
 ```
+
+## 更新记录
+
+| 版本 | 日期 | 更新说明 |
+|------|------|---------|
+| v1.1 | 2026-12-23 | 删除 Gate 2 内置的旧栈清单（BE-01~34 / FE-001~141，旧 Java 栈已删、与现役 15 栈无对应）：§1/§2 改为按激活链从 rules 组装并给检查动作；§3 覆盖率硬指标改为「按项目声明门槛，否则不测不报数」；§4 接口对齐清单通用化；报告模板同步 |
+| v1.0 | 首版 | 初始版本：Gate 1（PRD 就绪 / API 文档完整性 / 前后端契约）+ Gate 2 检查清单与报告模板 |

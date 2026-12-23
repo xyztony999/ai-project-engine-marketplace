@@ -7,7 +7,7 @@ description: 设计阶段统一技能 - 架构设计→PRD→API→交互设计�
 
 ## Profile 绑定（执行本 skill 前的第 0 步）
 
-1. 读 `.claude/settings.json`：env.ACTIVE_PROFILE / ACTIVE_STACKS。未激活 → 终止并提示：请先运行 /profile use <name>（或 /profile create <name> 接入新项目）。
+1. 读 `.claude/settings.json`：env.ACTIVE_PROFILE / ACTIVE_STACKS。未激活 → 终止并提示：请先运行 /profile use <name>（或 /profile create <name> 接入新项目）。**纯引擎态（引擎仓自身维护）例外**：在引擎仓里设计引擎本体、没有激活业务 profile 时不要求 `/profile use`——按 L1 引擎规则与引擎仓约定执行：`{ws.*}` 产物落 `engine/design/<批次>/`，`{ws.index}` 用 `engine/INDEX.md`，报告落 `engine/design/<批次>/`。
 2. 读 `profiles/{ACTIVE_PROFILE}/profile.yaml` 及 ACTIVE_STACKS 各栈 manifest。
 3. 将本 skill 正文中的槽位替换为 manifest 值后执行：{ws.architecture}/{ws.prd}/{ws.api}/{ws.interaction}/{ws.reports} ← workspace.stages.*；{ws.index} ← workspace.index；{conv.enum_pool}/{conv.common_enums}/{conv.select_pool} ← workspace.conventions.*；{kb.*} ← knowledge.sections；{stack.*} ← techstack.stack.*；{slots.*} ← business.slots；{engine.*} ← 引擎根/手册/工具（engine-manifest.json，解析规则见 engine-rules.md「引擎根解析」）。
 4. 接口/表/消息等**技术规约**由激活栈提供：读取激活栈 manifest 的 `stack.codegen`（api_spec/specs 指向该栈 skills/ 下的规约文档），后端 API 规约经 `{stack.api_spec}` 槽位取用，前端组件映射经 `{stack.specs}` 取用。
@@ -48,6 +48,8 @@ Gate 1: 设计→代码门控
 ---
 
 ## D0: 需求澄清
+
+> **谁来做**：D0 在任何执行方式下都由主会话（入口）按本节完成——对话式澄清不适合交给子代理或工作流；工作流脚本从 D1 起跑。
 
 **目标**：将模糊的业务需求澄清为结构化的、可进入设计流水线的输入。
 
@@ -207,5 +209,6 @@ S7~S8 中有未通过项 → WARN（建议修复，不阻塞）
 
 | 版本 | 日期 | 更新说明 |
 |------|------|---------|
+| v1.2 | 2026-12-23 | Profile 绑定加纯引擎态分支（引擎仓自身维护不要求 profile；{ws.*} 落 engine/design/<批次>/，{ws.index}=engine/INDEX.md）；D0 节注明在任何执行方式下都由主会话（入口）完成，脚本从 D1 起跑 |
 | v1.1 | 2026-11-04 | 拆分瘦身：D1-D4 方法论移入 d1~d4 分册按需加载；check.sh/checklist.md 悬空引用改为内联机械自检表（M1~M5）；/prd-to-api-design、api-designs/ 引用修正；Gate 1 阶段汇总预检改 S 编号，产物质量编号统一到 engine-rules G1-01~G1-11 |
 | v1.0 | 2026-05-22 | 初始版本：5-in-1 合并（arch-design + prd-domain-extraction + prd-readiness-check + prd-to-api-design + 交互设计规格），新增 D0 需求澄清阶段和 Gate 1 门控 |

@@ -1,7 +1,7 @@
 # 05 — 执行方式适配（工作流与多代理）
 
 > 引擎流水线有三种执行方式：会话编排、多代理、工作流。哪个能用取决于客户端的能力，本手册规定怎么探测、怎么选、每种方式怎么落地。执行注册表（{engine.doc.pipeline-definition} §6）中 `mode: workflow` / `mode: subagent` 的阶段按本手册执行。
-> 脚本模板都在 `{engine.root}/engine/workflows/`：ZCode 用 `pipeline-generic.dwf.ts`（端到端，通用、免实例化）、`pipeline.dwf.ts`（端到端参考模板）与 `design.dwf.ts`（设计单跑）；DSH 用 `dsh-design.js`（设计四阶段）与 `dsh-code.js`（后端与前端并行）。
+> 脚本模板都在 `{engine.root}/engine/workflows/`：ZCode 用 `pipeline-generic.dwf.ts`（端到端，通用、免实例化）、`pipeline.dwf.ts`（端到端参考模板）、`design.dwf.ts`（设计单跑）与 `fix.dwf.ts`（修复单跑）；DSH 用 `dsh-design.js`（设计四阶段）、`dsh-code.js`（后端与前端并行）与 `dsh-fix.js`（修复）。
 
 ## 1. 能力探测（只在主会话执行）
 
@@ -53,7 +53,7 @@ DSH 默认推荐多代理：它的工作流不能跑命令、不能暂停等用�
 
 选择题怎么问：有提问工具就用提问工具；没有就把选项作为本轮回复，用户答复后下一轮接着走，不重复已完成的入口步骤。
 
-> 边界：/validate 不设选择题（单次委派场景）；/fix 默认会话轨、不用多代理（它的目的是省 token，子代理各自独立消耗 token）。
+> 边界：/validate 不设选择题（单次委派场景）；/fix 默认会话轨、不做模式选择题、不用多代理（它的目的是省 token，子代理各自独立消耗 token）；用户点名工作流时才走工作流轨（ZCode `fix.dwf.ts`、DSH `dsh-fix.js`）。
 
 选择结果只影响**执行方式**；阶段输入/产物/落点、`{ws.index}` 状态写回协议在三种方式下完全一致。
 
@@ -143,6 +143,7 @@ DSH 工作流不能跑命令、不能暂停等用户、不做日志和续跑。�
 |------|--------|--------|
 | /design | `engine/workflows/dsh-design.js`（D1→D4 串行） | 无 |
 | /pipeline | `engine/workflows/dsh-design.js` | `engine/workflows/dsh-code.js`（后端与前端并行），Gate 1 通过后提交 |
+| /fix | `engine/workflows/dsh-fix.js`（修复：文档与后端、前端并行；Step 1–3 已在主会话完成） | 无；轻量验证（Step 5）与写回交付（Step 6）回主会话 |
 
 实例化步骤：
 

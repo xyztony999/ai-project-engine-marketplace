@@ -29,7 +29,7 @@
     <SelfContained>true</SelfContained>
     <PublishSingleFile>false</PublishSingleFile>
     <!-- 客户端版本（独立于引擎版本；关于页「客户端版本」行读程序集版本；发版 tag client-vX.YYMM.PATCH 须与这里一致） -->
-    <Version>1.2612.0</Version>
+    <Version>1.2612.1</Version>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>latest</LangVersion>

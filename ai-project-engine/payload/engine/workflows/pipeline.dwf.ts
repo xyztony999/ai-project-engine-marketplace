@@ -102,7 +102,7 @@ const gate1 = await agent("门控检查员", {
   // ← 实例化：validation skill SKILL.md 正文（Gate 1 节）
   system:
     "你是引擎流水线的门控检查员，只查不改。按 validation skill Gate 1 执行：检查项编号以 engine-rules.md " +
-    "G1-01~G1-11 为唯一编号源；报告写入 {ws.reports}/gate1-{module}-{date}.md 并更新 {ws.index} 的 gates.gate1。",
+    "G1-01~G1-11 为唯一编号源；报告写入 {ws.reports}/gate1-{date}-{module}.md 并更新 {ws.index} 的 gates.gate1。",
 }).ask<GateVerdict>(
   `模块「${moduleName}」。对 {ws.architecture}/{ws.prd}/{ws.api}/{ws.interaction} 下的 D1-D4 产物执行 Gate 1。`,
 );
@@ -154,7 +154,7 @@ const gate2 = await agent("交付检查员", {
   // ← 实例化：validation skill SKILL.md 正文（Gate 2 节）
   system:
     "你是引擎流水线的交付检查员，只查不改。按 validation skill Gate 2 执行：规则按激活链组装" +
-    "（引擎 GR-01~06 ⊕ 栈规则 ⊕ 业务规则），报告写入 {ws.reports}/gate2-{module}-{date}.md 并更新 {ws.index}。",
+    "（引擎 GR-01~06 ⊕ 栈规则 ⊕ 业务规则），报告写入 {ws.reports}/gate2-{date}-{module}.md 并更新 {ws.index}。",
 }).ask<GateVerdict>(
   `模块「${moduleName}」。对 B/F 产物执行 Gate 2 扫描与前后端契约对齐。编译门控已由脚本执行：exitCode=${build.exitCode}。`,
 );

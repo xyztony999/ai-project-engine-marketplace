@@ -99,7 +99,7 @@ execution:
     backend:   { mode: subagent, asset: "{stack.codegen.orchestrator_agent}" }
     frontend:  { mode: subagent, asset: "{stack.frontend_orchestrator_agent}" }
     gate2:     { mode: session,  asset: skills/validation }    # Gate 2
-    fix:       { mode: session,  asset: skills/fix }           # /fix 修复模式：定位 + 判定受影响面 + 轻量验证（§7）；两端代码修复复用 backend / frontend 键
+    fix:       { mode: session,  asset: skills/fix }           # /fix 修复模式：定位 + 判定受影响面 + 轻量验证（§7）；用户点名工作流时用 engine/workflows/fix.dwf.ts（ZCode）/ dsh-fix.js（DSH）
 ```
 
 **字段语义**：
@@ -123,6 +123,7 @@ execution:
 | 情形 | 走哪条路 |
 |------|---------|
 | 已跑过流水线的模块内：功能不符、报错、文案或交互小调整、字段/枚举/接口/规则/状态/事件的小改动 | /fix |
+| 引擎仓自身维护（纯引擎态）：修引擎本体/资产，没有业务 profile | /fix（纯引擎态分支：不要求激活 profile；{ws.index} 用 engine/INDEX.md，报告落 engine/design/<模块目录>/） |
 | 新模块、新页面、新增业务域或聚合根 | /design（+ /feature）或 /pipeline |
 | 需求本身说不清，要重新澄清 | /design（D0） |
 | 改动跨多个模块 | /pipeline 增量模式 |
@@ -130,7 +131,9 @@ execution:
 
 ### 7.2 流程
 
-定位 → 判定受影响面 → 修复计划确认（入口的一道选择题）→ 只做受影响项 → 轻量验证 → 写回与交付。默认会话轨，不做模式选择题，也不用多代理（子代理各自消耗 token，与省 token 的目的相悖）；用户点名工作流时才走工作流轨（两端代码修复可并行）。
+定位 → 判定受影响面 → 修复计划确认（入口的一道选择题）→ 只做受影响项 → 轻量验证 → 写回与交付。默认会话轨，不做模式选择题，也不用多代理（子代理各自消耗 token，与省 token 的目的相悖）；用户点名工作流时才走工作流轨（ZCode `engine/workflows/fix.dwf.ts`、DSH `engine/workflows/dsh-fix.js`；Step 1–3 在主会话完成，脚本做 Step 4 与 ZCode 的 Step 5；两端代码修复可并行）。
+
+免问阈值：只改一处、无设计/接口影响、验证项显然的小改（如一处文案、注释、样式值）可跳过修复计划确认，报告注明「已跳过确认：改动只有一处、无面可裁」；其余照旧一道选择题。
 
 ### 7.3 变更类型 → 受影响面映射表
 
@@ -156,12 +159,12 @@ execution:
 
 /fix 不调用 validation skill 的全量 Gate 2，只做四项：
 
-1. **编译**：{stack.build.command}
-2. **受影响的测试**：改动涉及的测试文件与模块（不跑全量）
+1. **编译**：{stack.build.command}；项目里与改动相关的校验脚本一并跑（串表校验 / lint / 类型检查）
+2. **受影响的测试**：改动涉及的测试文件与模块（不跑全量）；缺陷类做**反向验证**——Step 1 的复现用例修复前红、修复后绿（两次都要有记录）
 3. **范围内规则扫描**：激活链规则的 CRITICAL 项只扫本次改动的文件；范围外的代码沿用上次 Gate 2 的结论（engine-rules GR-01）
 4. **契约核对**：仅在接口有变更时，核对改动接口的前后端对齐
 
-不过就修、修完重验，最多 3 轮；仍不过则停下报告。报告落 `{ws.reports}/fix-{module}-{date}.md`，写明做了哪四项、没做哪些全量检查（全量规则扫描、全量测试、覆盖率），以及要升级时用 /validate。
+不过就修、修完重验，最多 3 轮；**同一失败 3 轮不收敛就停**，如实报告卡在哪。报告落 `{ws.reports}/fix-{date}-{module}-{slug}.md`（引擎仓自身维护落 `engine/design/<模块目录>/fix-{date}-{module}-{slug}.md`），写明做了哪四项、没做哪些全量检查（全量规则扫描、全量测试、覆盖率），以及要升级时用 /validate。
 
 ### 7.5 状态写回
 
@@ -171,3 +174,5 @@ execution:
 | 修复改了领域划分或库表映射 | `engine-cli doccenter` 再生成 profiles/<激活>/doc-center.json（engine-rules DR-04） |
 | 修复影响用户可见能力/用法 | 同一交付内更新 README 等项目文档（engine-rules DR-03） |
 | 轻量验证未通过 | note 记录未通过项，列入待跟进 |
+| 修复发生在引擎仓自身（纯引擎态） | 状态写回 `engine/INDEX.md` 对应模块的 note；报告落 `engine/design/<模块目录>/fix-{date}-{module}-{slug}.md`；不要求业务 profile |
+| 交付前 | diff 自查：只动了受影响项，没有混入无关文件或并行会话的未提交改动；交付附发版建议（按项目 RELEASING.md） |

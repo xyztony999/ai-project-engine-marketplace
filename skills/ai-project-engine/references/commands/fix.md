@@ -6,14 +6,12 @@ description: 修复模式（轻量流水线）— 修一个已交付模块里的
 
 参数: $ARGUMENTS（问题描述；可带模块名）
 
-执行步骤:
-1. 调用 fix skill（先完成其 Profile 绑定第 0 步；未激活 profile 时引导 /profile use）
-2. **入口（主会话）**：定位模块 → 写问题陈述 → 判定受影响面 → **修复计划确认**（一道选择题：受影响的小节/后端/前端/验证项，用户可裁剪或改走全量）
-3. 按执行注册表的 `fix` 键（{engine.doc.pipeline-definition} §6，含 profile execution: 覆盖）确定执行方式，默认会话轨，不设选择题、不用多代理（子代理各自消耗 token，与省 token 的目的相悖）；用户点名工作流时才走工作流轨（{engine.doc.workflow-adapter} §1 探测，两端代码修复可并行）
-4. 只做受影响项：设计文档改受影响的节、代码改出错处并补测试；功能/用法有变化时同步更新 README 等项目文档（engine-rules DR-03）；文案按人话写（ER-04），不把敏感信息写进代码/文档/测试（ER-05）
-5. 轻量验证（编译 + 受影响的测试 + 改动文件范围内的规则扫描 + 接口变更时的契约核对），最多 3 轮
-6. 更新 {ws.index} 的 note；改了领域划分或库表映射时刷新 doc-center.json（DR-04）；报告落 {ws.reports}
+执行:
+1. 调用 fix skill（`.claude/skills/fix/SKILL.md`——流程、边界、验证口径与报告格式以它为准；先完成它的 Profile 绑定第 0 步；未激活 profile 时引导 /profile use，纯引擎态除外）
+2. 入口（主会话）：定位 → 问题陈述 → 判定受影响面 → 修复计划确认（一道选择题；只改一处的小改可免问，阈值见 skill Step 3）
+3. 执行方式：按执行注册表的 `fix` 键（{engine.doc.pipeline-definition} §6）——默认会话轨，不做模式选择题、不用多代理；用户点名工作流时才走工作流轨（ZCode `engine/workflows/fix.dwf.ts`、DSH `engine/workflows/dsh-fix.js`，见 {engine.doc.workflow-adapter}；两端代码修复可并行）
+4. 按 skill 的 Step 4–6 执行到底：只改受影响项 → 轻量验证（最多 3 轮）→ 写回与交付
 
 不适用时转出口：新模块/新页面/新增业务域或聚合根 → /design；需求说不清 → /design；跨多个模块 → /pipeline；从未通过 Gate 2 → 先 /validate。
 
-交付时说清三件事：改了什么、验证了什么、没验证什么（全量门控没跑，要升级用 /validate）。
+交付时说清：改了什么、验证了什么、没验证什么（全量门控没跑，要升级用 /validate），以及按 RELEASING.md 的发版建议。

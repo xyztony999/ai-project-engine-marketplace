@@ -61,3 +61,15 @@
 - 自检：cli/gui 测试回归、C-09、`pack --target market` 产物含 fix 技能与命令（含 Codex 路由技能、DSH 意图路由）
 - 探测 D3 的"不可用"分支已在无 CreateWorkflow 的会话里实测（ToolSearch 返回未找到）；"可用"分支需在 `/workflow` 可用的会话里由用户实测
 - 修复模式的端到端效果（token 实际节省）待用户在真实项目上使用后评估
+
+## 2026-12-23 增量（v1.1：/fix 优化）
+
+| 编号 | 决策 | 说明 |
+|------|------|------|
+| FX-O1 | 引擎仓自身维护（纯引擎态）分支 | 没有业务 profile 时修引擎本体不要求 `/profile use`：`{ws.index}` 用 `engine/INDEX.md`，报告落 `engine/design/<模块目录>/fix-{date}-{module}-{slug}.md` |
+| FX-O2 | 轻量验证加反向验证与校验脚本 | 缺陷类复现用例修复前红、修复后绿（两次留记录）；编译项连同与改动相关的项目校验脚本一起跑；同一失败 3 轮不收敛就停 |
+| FX-O3 | 小改免问阈值 | 只改一处、无设计/接口影响、验证项显然的小改可跳过修复计划确认（报告注明「已跳过确认：改动只有一处、无面可裁」），其余照旧一道选择题 |
+| FX-O4 | 交付口径 | Step 6 加 diff 自查（只动受影响项、不卷并行 WIP）与发版建议（按项目 RELEASING.md 判断要不要发版）；报告命名统一 `fix-{date}-{module}-{slug}.md` |
+| FX-O5 | 工作流轨补模板 | 原先命令/§7 承诺了工作流轨但没有模板：新增 `engine/workflows/fix.dwf.ts`（ZCode：Step 4 修复 + Step 5 轻量验证最多 3 轮）与 `engine/workflows/dsh-fix.js`（DSH：只做 Step 4，验证回主会话）；`commands/fix.md` 收薄为入口（细节单一事实源在 SKILL.md） |
+
+验证：cli 测试（含 workflow-templates 新增 dsh-fix 两例）全绿；pack 产物含 fix.dwf.ts / dsh-fix.js；工作流模板实跑待用户点名工作流的会话验证。

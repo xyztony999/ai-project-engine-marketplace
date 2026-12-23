@@ -1,5 +1,5 @@
 'use strict';
-// DSH 工作流模板（engine/workflows/dsh-design.js、dsh-code.js）控制流测试：
+// DSH 工作流模板（engine/workflows/dsh-design.js、dsh-code.js、dsh-fix.js）控制流测试：
 // 模板是 workflow 工具的脚本函数体，这里用桩钩子包住执行，验证顺序、并行、失败时的提前返回与提示词交接。
 // 约定出处：DSH 官方仓库 docs/tool-catalog.md 的 workflow 一节；适配说明见 engine/05-workflow-adapter.md §9。
 const { test } = require('node:test');
@@ -10,6 +10,7 @@ const path = require('node:path');
 const WORKFLOWS_DIR = path.join(__dirname, '..', '..', 'workflows');
 const DESIGN = 'dsh-design.js';
 const CODE = 'dsh-code.js';
+const FIX = 'dsh-fix.js';
 
 // 模板 = 头部 // 注释块 + 空行 + 脚本函数体
 function bodyOf(file) {
@@ -49,7 +50,7 @@ function harness(failLabels = []) {
 }
 
 test('DSH 模板：META 可解析，name 为短横线命名', () => {
-  for (const file of [DESIGN, CODE]) {
+  for (const file of [DESIGN, CODE, FIX]) {
     const meta = metaOf(file);
     nodeAssert.match(meta.name, /^[a-z][a-z0-9-]*$/);
     nodeAssert.ok(meta.description, `${file} 缺 description`);
@@ -111,4 +112,26 @@ test('DSH 代码段：一端失败 → 另一端结果保留，ok=false', async 
   nodeAssert.strictEqual(r.ok, false);
   nodeAssert.strictEqual(r.frontend, '未完成');
   nodeAssert.strictEqual(r.backend.summary, '后端编排 完成');
+});
+
+test('DSH 修复段：文档与后端、前端各派生一个子代理，提示词带问题陈述与受影响面，指向 fix skill', async () => {
+  const h = harness();
+  const r = await h.run(FIX, { module: 'order', problem: '下单失败报 500', scope: '改后端校验 + 修一个单测' });
+  nodeAssert.strictEqual(h.calls.map((c) => c.opts.label).join(','), '修复-文档与后端,修复-前端');
+  nodeAssert.ok(h.calls[0].prompt.includes('问题陈述与根因：下单失败报 500'));
+  nodeAssert.ok(h.calls[0].prompt.includes('受影响面与验证项：改后端校验 + 修一个单测'));
+  nodeAssert.ok(h.calls[0].prompt.includes('skills/fix/SKILL.md'));
+  nodeAssert.ok(h.calls[1].prompt.includes('没有前端改动时 summary 写「无前端改动」'));
+  nodeAssert.strictEqual(r.ok, true);
+  nodeAssert.strictEqual(r.docBackend.summary, '修复-文档与后端 完成');
+  nodeAssert.strictEqual(r.frontend.summary, '修复-前端 完成');
+  for (const c of h.calls) nodeAssert.deepStrictEqual(c.opts.schema.required, ['summary']);
+});
+
+test('DSH 修复段：一端失败 → 另一端结果保留，ok=false', async () => {
+  const h = harness(['修复-前端']);
+  const r = await h.run(FIX, { module: 'order', problem: 'x' });
+  nodeAssert.strictEqual(r.ok, false);
+  nodeAssert.strictEqual(r.frontend, '未完成');
+  nodeAssert.strictEqual(r.docBackend.summary, '修复-文档与后端 完成');
 });

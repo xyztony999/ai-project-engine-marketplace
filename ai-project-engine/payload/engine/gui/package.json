@@ -1,6 +1,6 @@
 {
   "name": "ai-project-engine-gui",
-  "version": "1.2612.1",
+  "version": "1.2612.2",
   "private": true,
   "license": "MIT",
   "description": "engine 跨项目工作台（浏览器形态·开发调试）：Vue 3 + Vite 前端，npm start 起本机服务；桌面客户端为 WinUI 3 原生客户端（engine/gui-winui）；直连 engine/cli lib/core，mermaid 为运行时依赖",

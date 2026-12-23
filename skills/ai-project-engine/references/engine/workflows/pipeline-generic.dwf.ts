@@ -318,7 +318,7 @@ const gate1Checker = agent("设计门控检查员", {
 });
 let gate1 = await gate1Checker.ask<GateVerdict>(
   `模块「${moduleName}」。对 ${slots.ws.arch}、${slots.ws.prd}、${slots.ws.api}、${slots.ws.interaction} 下的 D1-D4 产物执行 Gate 1。\n` +
-    `产物：报告写到 ${slots.ws.reports}/gate1-${moduleName}-${dateTag}.md（用 validation skill 的 Gate 1 报告模板，逐项列结果与证据位置）；更新 ${slots.ws.index} 的 gates.gate1 与 pipeline 条目。\n` +
+    `产物：报告写到 ${slots.ws.reports}/gate1-${dateTag}-${moduleName}.md（用 validation skill 的 Gate 1 报告模板，逐项列结果与证据位置）；更新 ${slots.ws.index} 的 gates.gate1 与 pipeline 条目。\n` +
     "判定口径：G1-01~G1-11 有实质缺失、文档留有占位符、契约不对齐 → FAIL；非阻塞的建议项 → WARN（写进报告「建议项」）；全过 → PASS。\n" +
     "返回 GateVerdict。",
 );
@@ -362,7 +362,7 @@ if (gate1.verdict === "FAIL" || (warnPause && gate1.verdict === "WARN")) {
       );
     }
     gate1 = await gate1Checker.ask<GateVerdict>(
-      `设计产物已按修复清单更新（第 ${round} 轮）。重新执行 Gate 1：复查全部 G1-01~G1-11 与 S1~S8，重写报告 ${slots.ws.reports}/gate1-${moduleName}-${dateTag}.md，更新 ${slots.ws.index} 的 gates.gate1。返回 GateVerdict。`,
+      `设计产物已按修复清单更新（第 ${round} 轮）。重新执行 Gate 1：复查全部 G1-01~G1-11 与 S1~S8，重写报告 ${slots.ws.reports}/gate1-${dateTag}-${moduleName}.md，更新 ${slots.ws.index} 的 gates.gate1。返回 GateVerdict。`,
     );
     report({ stage: "Gate 1", status: gate1.verdict === "FAIL" ? "failed" : "complete", note: `第 ${round} 轮复查：${gate1.verdict}` }, "stages");
     log(`Gate 1 第 ${round} 轮复查：${gate1.verdict}`);
@@ -468,7 +468,7 @@ const gate2Checker = agent("交付检查员", {
 let gate2 = await gate2Checker.ask<GateVerdict>(
   `模块「${moduleName}」。对代码产物执行 Gate 2：扫描 ${codeRootText} 与 ${frontendRootText} 的代码（GR-01 激活层规则扫描）、契约对齐（GR-05：${slots.ws.api} 登记的契约 ↔ 代码两端）、文案自然性（ER-04）、敏感信息零明文（ER-05）。\n` +
     `脚本已运行的确定性检查：${build.summary}。\n` +
-    `产物：报告写到 ${slots.ws.reports}/gate2-${moduleName}-${dateTag}.md（用 validation skill 的 Gate 2 报告模板，按各规则文件的编号逐项列结果与违规文件）；更新 ${slots.ws.index} 的 modules[].stages.validation、gates.gate2 与 pipeline 条目。\n` +
+    `产物：报告写到 ${slots.ws.reports}/gate2-${dateTag}-${moduleName}.md（用 validation skill 的 Gate 2 报告模板，按各规则文件的编号逐项列结果与违规文件）；更新 ${slots.ws.index} 的 modules[].stages.validation、gates.gate2 与 pipeline 条目。\n` +
     "返回 GateVerdict。",
 );
 report({ stage: "Gate 2", status: gate2.verdict === "FAIL" ? "failed" : "complete", note: `${gate2.verdict}：${gate2.report}` }, "stages");
@@ -504,7 +504,7 @@ if (gate2.verdict === "FAIL" || !build.ok || (warnPause && gate2.verdict === "WA
     }
     build = await runBuild();
     gate2 = await gate2Checker.ask<GateVerdict>(
-      `代码已按修复清单更新（第 ${round} 轮）。构建门禁现为：${build.summary}。重新执行 Gate 2，重写报告 ${slots.ws.reports}/gate2-${moduleName}-${dateTag}.md，更新 ${slots.ws.index}。返回 GateVerdict。`,
+      `代码已按修复清单更新（第 ${round} 轮）。构建门禁现为：${build.summary}。重新执行 Gate 2，重写报告 ${slots.ws.reports}/gate2-${dateTag}-${moduleName}.md，更新 ${slots.ws.index}。返回 GateVerdict。`,
     );
     report({ stage: "Gate 2", status: gate2.verdict === "FAIL" ? "failed" : "complete", note: `第 ${round} 轮复查：${gate2.verdict}` }, "stages");
     log(`Gate 2 第 ${round} 轮复查：${gate2.verdict}`);
