@@ -1,8 +1,9 @@
 'use strict';
-// engine-gui — 跨项目工作台（web 壳）
-// 薄层：HTTP API 经 lib/engine.js 动态加载 core（引擎位置可配置，engine-gui-redesign 01 §3），
-// 前端为 www/ 下零依赖静态页（三视图 hash 路由）。
-// 安全：仅绑定 127.0.0.1（本机工具，无鉴权——不要暴露到局域网）；静态文件路径经包含校验。
+// engine-gui — 桌面客户端（engine/gui-winui）使用的本机 HTTP 服务
+// 薄层：HTTP API 经 lib/engine.js 动态加载 core（引擎位置可配置，engine-gui-redesign 01 §3）。
+// 旧 Vue 浏览器工作台已于 2026-12-25 退役（原 src/、www-dist 静态层与 /vendor/mermaid 一并移除）；
+// 这里只保留 API、老版文档中心独立页（/doc-center/）与测试用的服务端渲染接口。
+// 安全：仅绑定 127.0.0.1（本机工具，无鉴权——不要暴露到局域网）；文件服务路径经包含校验。
 
 const http = require('node:http');
 const path = require('node:path');
@@ -30,51 +31,6 @@ const MODULE_LAYOUT_INVALID_TEXT = {
   en: 'moduleLayout must be "cards", "list", or "board"',
 };
 const moduleLayoutInvalid = () => MODULE_LAYOUT_INVALID_TEXT[lang()] || MODULE_LAYOUT_INVALID_TEXT['zh-CN'];
-
-// 前端静态层（engine-gui-vue D-3）：服务 Vite 构建产物 www-dist/；
-// 未构建时返回内联降级提示页（API 全部可用）。旧 www/ vanilla 前端已删除（D-3 单一事实源）。
-const DIST_DIR = path.resolve(__dirname, 'www-dist');
-const DIST_MIME = {
-  '.html': 'text/html; charset=utf-8',
-  '.js': 'text/javascript; charset=utf-8',
-  '.css': 'text/css; charset=utf-8',
-  '.svg': 'image/svg+xml',
-  '.png': 'image/png',
-  '.ico': 'image/x-icon',
-
-  '.map': 'application/json; charset=utf-8',
-  '.woff2': 'font/woff2',
-  '.woff': 'font/woff',
-};
-const distBuilt = () => fs.existsSync(path.join(DIST_DIR, 'index.html'));
-// 降级页随服务端语言渲染（engine-i18n：settings.lang 变化后下次请求即新语言）
-const fallbackPage = () => `<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><title>${t('srv.fallback.title')}</title>
-<style>body{font:14px/1.8 "Segoe UI","Microsoft YaHei",sans-serif;background:#0f1419;color:#d7e0e8;display:flex;min-height:100vh;align-items:center;justify-content:center;margin:0}
-.box{max-width:560px;padding:32px;border:1px solid #2d3a47;border-radius:10px;background:#1a2129}code{background:#212b36;padding:2px 6px;border-radius:4px}</style></head>
-<body><div class="box"><h2><svg width="30" height="30" viewBox="0 0 64 64" style="vertical-align:-7px" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3b6fd4"/><stop offset="1" stop-color="#7c5cd6"/></linearGradient></defs><rect width="64" height="64" rx="14" fill="url(#lg)"/><path d="M32 13 L50 23.5 V44.5 L32 55 L14 44.5 V23.5 Z" fill="#fff" stroke="#fff" stroke-width="5" stroke-linejoin="round"/><path d="M28.5 26 L39.5 33 L28.5 40 Z" fill="#7c5cd6"/></svg> ${t('srv.fallback.heading')}</h2><p>${t('srv.fallback.ready')}</p>
-<p><code>cd engine/gui && npm install && npm run build</code></p>
-<p>${t('srv.fallback.devMode')}</p></div></body></html>`;
-
-function serveDist(req, res, rel) {
-  // 路径包含校验 + 扩展名白名单；'/' → index.html
-  const file = rel === '/' ? 'index.html' : rel.replace(/^\/+/, '');
-  const abs = path.resolve(DIST_DIR, file);
-  if (!abs.startsWith(DIST_DIR + path.sep) || !DIST_MIME[path.extname(abs)]) {
-    res.writeHead(403); return res.end();
-  }
-  try {
-    res.writeHead(200, { 'Content-Type': DIST_MIME[path.extname(abs)] });
-    res.end(fs.readFileSync(abs));
-  } catch {
-    res.writeHead(404); res.end('not found');
-  }
-}
-
-// mermaid 运行时依赖：服务整个 dist 目录（esm 入口会按需 import 兄弟模块）。
-// 未 npm install 时全部 404，前端降级为源码显示。
-const MERMAID_DIST = path.resolve(__dirname, 'node_modules', 'mermaid', 'dist');
-const MERMAID_PREFIX = '/vendor/mermaid/';
-const MERMAID_MIME = { '.mjs': 'text/javascript; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' };
 
 // 老版文档中心独立页（engine/doc-center/，1823959 原样复活）：静态服务挂 /doc-center/；
 // 老页相对引用（marked.min.js / mermaid.min.js / github.min.css / highlight.js）随之落在同前缀下。
@@ -713,32 +669,6 @@ const ROUTES = [
 function createServer() {
   return http.createServer(async (req, res) => {
     const url = new URL(req.url, 'http://127.0.0.1');
-    // /vendor/mermaid/* → node_modules/mermaid/dist/*（白名单扩展名 + 目录包含校验）
-    if (req.method === 'GET' && url.pathname.startsWith(MERMAID_PREFIX)) {
-      const rel = decodeURIComponent(url.pathname.slice(MERMAID_PREFIX.length));
-      const ext = path.extname(rel);
-      if (!/^[\w@./-]+$/.test(rel) || rel.includes('..') || !MERMAID_MIME[ext]) {
-        res.writeHead(403); return res.end();
-      }
-      const abs = path.resolve(MERMAID_DIST, rel);
-      if (!abs.startsWith(MERMAID_DIST + path.sep)) { res.writeHead(403); return res.end(); }
-      try {
-        res.writeHead(200, { 'Content-Type': MERMAID_MIME[ext] });
-        res.end(fs.readFileSync(abs));
-      } catch {
-        res.writeHead(404); res.end('not found');
-      }
-      return;
-    }
-    // 前端静态：已构建 → www-dist/；未构建 → 降级提示页（D-3）
-    if (req.method === 'GET' && (url.pathname === '/' || url.pathname.startsWith('/assets/'))) {
-      if (!distBuilt()) {
-        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-        return res.end(fallbackPage());
-      }
-      serveDist(req, res, url.pathname);
-      return;
-    }
     // 老版文档中心独立页：/doc-center/ → doc-center.html；白名单扩展名 + 目录包含校验
     if (req.method === 'GET' && url.pathname === '/doc-center') {
       res.writeHead(301, { Location: '/doc-center/' });
@@ -775,7 +705,7 @@ function createServer() {
   });
 }
 
-// 浏览器 --app 窗口形态已退役（真客户端化：Tauri 壳是唯一客户端形态；npm start 仅开发调试）
+// 桌面客户端（WinUI）自带的 ServerHost 会拉起本服务；命令行只用于开发调试与测试。
 
 function main(argv) {
   const args = { port: 47730, host: '127.0.0.1' };
@@ -789,7 +719,7 @@ function main(argv) {
   const server = createServer();
   server.on('error', (e) => {
     if (e.code === 'EADDRINUSE') {
-      // 端口被占 → 已有工作台实例在跑（桌面壳 Tauri 自带端口复用判定；npm start 重复启动同样拒绝）
+      // 端口被占 → 已有服务实例在跑（WinUI 客户端的 ServerHost 自带端口探活复用；命令行重复启动同样拒绝）
       console.error(t('srv.boot.portInUse', { n1: args.port }));
       process.exit(1);
     }

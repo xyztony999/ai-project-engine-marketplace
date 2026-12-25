@@ -3,7 +3,7 @@
 计划①（core 库 + CLI → GUI）交付：把 `/profile` 命令族中**确定性的部分**代码化。
 已上线：`doctor`（激活态对账）、`list`、`check`（C-01~C-11 契约校验）、**`use`/`off`/`sync`（八步激活序列代码化）**。
 `.claude/commands/profile.md` 已改为委托本工具执行；`create`/`kb` 为生成式任务仍由 LLM 执行。
-GUI（跨项目工作台）将直接复用 `lib/core.js`，不经过 CLI。
+桌面客户端与它用的本机服务（`engine/gui/`）直接复用 `lib/core.js`，不经过 CLI。
 
 ## 架构
 
@@ -96,7 +96,7 @@ node engine/cli/bin/engine-cli.js <command> [options]
 2. ✅ 里程碑 2：check（C-01~C-11 代码化，02-profile-spec v2.2 回写）
 3. ✅ 里程碑 3：use/off/sync（08 §4 八步序列代码化，mounts 文件最后写；E-06/E-07/E-09 对齐错误码表）
 4. ✅ 里程碑 4：`.claude/commands/profile.md` 委托 engine-cli（create/kb 保留 LLM 执行）
-5. GUI 跨项目工作台（require core + `--json` 报告，不返工）
+5. 本机服务与桌面客户端（require core + `--json` 报告，不返工；旧 Vue 工作台已退役）
 6. ✅ 客户端 i18n 英文版（engine-i18n 轮，2026-11-12：`--lang`/`ENGINE_LANG` 双语输出（CLI 355 键）+ GUI
    settings.lang 三选（392 键），自建轻量 dict 层零运行时新依赖——D-L4 届时重估结论=维持自建不引 vue-i18n；
    设计与豁免清单见 engine/design/engine-i18n/）

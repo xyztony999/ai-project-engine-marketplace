@@ -1,5 +1,5 @@
-// 引擎 GUI 界面字典——由 engine-i18n 轮映射表生成（engine/design/engine-i18n/02 §5）。
-// 纪律：zh 值=现状逐字搬运；两语言 keyset 严格相等由 node --test 强制。
+// 冻结快照：退役的 Vue 浏览器客户端中文界面字典（原 engine/gui/src/lang/zh-CN.mjs，engine-i18n 轮生成）。
+// 2026-12-25 老客户端退役时原样搬到此处，只供 tools/check-res-keys.mjs 的 R5/R6 对账；运行时不再使用。
 export default {
   "gui.win.minimize": "最小化",
   "gui.win.close": "关闭",

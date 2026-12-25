@@ -2,8 +2,9 @@
   "name": "ai-project-engine-gui",
   "version": "1.2612.2",
   "private": true,
+  "packageManager": "pnpm@12.30.1",
   "license": "MIT",
-  "description": "engine 跨项目工作台（浏览器形态·开发调试）：Vue 3 + Vite 前端，npm start 起本机服务；桌面客户端为 WinUI 3 原生客户端（engine/gui-winui）；直连 engine/cli lib/core，mermaid 为运行时依赖",
+  "description": "engine 桌面客户端（WinUI 3，engine/gui-winui）使用的本机 HTTP 服务；旧 Vue 浏览器工作台已于 2026-12-25 退役；直连 engine/cli lib/core",
   "type": "commonjs",
   "bin": {
     "engine-gui": "server.js"
@@ -13,23 +14,9 @@
   },
   "scripts": {
     "start": "node server.js",
-    "dev": "vite",
-    "build": "vite build",
     "test": "node --test"
   },
   "dependencies": {
-    "highlight.js": "^11.12.0",
-    "mermaid": "^12.0.0"
-  },
-  "devDependencies": {
-    "@fontsource/jetbrains-mono": "^5.3.0",
-    "@fontsource/noto-sans-sc": "^5.3.0",
-    "@tauri-apps/api": "^2.12.1",
-    "@tauri-apps/cli": "^2",
-    "@tauri-apps/plugin-dialog": "^2.8.1",
-    "@tauri-apps/plugin-opener": "^2",
-    "@vitejs/plugin-vue": "^5.2.0",
-    "vite": "^6.0.0",
-    "vue": "^3.5.0"
+    "highlight.js": "^11.12.0"
   }
 }

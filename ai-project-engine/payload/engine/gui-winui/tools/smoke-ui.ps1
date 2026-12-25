@@ -7,7 +7,7 @@
 #
 # 用法：powershell -ExecutionPolicy Bypass -File engine\gui-winui\tools\smoke-ui.ps1 [-Port 47797] [-WorkDir <dir>] [-Keep] [-UcOnly] [-PfOnly]
 #   -UcOnly：反向验证专用，向驱动透传 --uconly（只跑第九期 UC 段：版本检查与启动失败分因；D-UC-12）
-#   -PfOnly：反向验证专用，向驱动透传 --pfonly（只跑 PF 段：窗格脚部——主题切换为底部菜单项、收起态引擎信息行隐藏）
+#   -PfOnly：反向验证专用，向驱动透传 --pfonly（只跑 PF 段：自绘顶栏——品牌标题与顶栏主题钮、窗格脚部收起态引擎信息行隐藏）
 param(
     [int]$Port = 47797,
     [string]$WorkDir = "",

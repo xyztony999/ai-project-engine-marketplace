@@ -1,4 +1,7 @@
-// 主窗口（D-WN-1/D-WN-2/D-WN-3/D-WN-7）：标准原生标题栏 + Mica 降级链 + 左侧导航窗格 + server 生命周期。
+// 主窗口（D-WN-1/D-WN-2/D-WN-3/D-WN-7）：自绘顶栏 + Mica 降级链 + 左侧导航窗格 + server 生命周期。
+// 2026-12-25 /fix：恢复 Vue 老客户端的 40px 自绘顶栏（品牌砖 + 「engine 工作台」+ 主题切换钮；系统 caption
+// 按钮经 extend-into-titlebar 透过自绘顶栏），左侧 NavigationView 窗格保留。D-WN-2 的「标准系统标题栏」
+// 句面按本轮修订；主题切换从窗格底部菜单项迁回顶栏右侧。
 // 2026-12-13 左侧窗格壳（用户拍板方案 B）：设置/关于入 FooterMenuItems；引擎信息与主题切换钮入 PaneFooter——
 // NavTools 绝对定位覆盖层移除。新建项目入口不在外壳上：首版放窗格顶，用户指出受窗格折叠影响
 //（模板的 ListSizeCompact 态把窗格压到 48px 图标栏并把 PaneCustomContent 左对齐，按钮被裁切），
@@ -30,14 +33,7 @@ public sealed partial class MainWindow : Window
     private bool _updateCheckStarted;
     private bool _closingUpdateBar;
     private string _currentTheme = "dark"; // 服务端 settings.theme 缺省（server.js engine.js readSettings 实读）
-
-    // 主题切换是底部菜单项里的动作项，不是页签：Tag 用注册表里没有的名字，导航查不到它。
-    // 不关 SelectsOnInvoked：WinUI 菜单项在自动化接口里只有「选中」没有「触发」，关掉后读屏软件与自动化
-    // 就点不动它；派生子类补触发接口也不行（WinUI 不认 NavigationViewItem 子类当菜单项，启动即崩，实测）。
-    // 所以点了会被选中，动作执行完把高亮还给当前页的页签。
-    private const string ThemeItemTag = "theme";
-    private readonly FontIcon _themeIcon = new() { FontSize = 16 };
-    private readonly NavigationViewItem _themeItem = new() { Tag = ThemeItemTag };
+    private bool _customTitleBar;          // extend-into-titlebar 已启用（不支持/失败时顶栏折叠、回退系统标题栏）
 
     public MainWindow()
     {
@@ -64,6 +60,7 @@ public sealed partial class MainWindow : Window
         WindowIcon.Apply(this); // 标题栏/任务栏品牌图标（exe 资源须显式贴到窗口类，见 WindowIcon.cs 头注）
         ApplyBackdrop(); // D-WN-2.3 降级链：Mica(22621+) → Acrylic(22000+) → 纯色窗底（整窗透出）
         _appWindow = AppWindow.GetFromWindowId(Microsoft.UI.Win32Interop.GetWindowIdFromWindow(WinRT.Interop.WindowNative.GetWindowHandle(this)));
+        TryEnableCustomTitleBar();
 
         BuildNavItems();
         WireShell();
@@ -133,14 +130,88 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    // ---- 自绘顶栏（2026-12-25 /fix）：extend-into-titlebar + 40px 品牌顶栏 + 系统 caption 按钮透过 ----
+    // Vue 老客户端 40px 顶栏同款：品牌渐变砖 + 「engine 工作台」+ 主题切换钮；左侧 NavigationView 窗格保留。
+    // 窗口按钮仍由系统绘制（贴靠布局/读屏/关闭钮红悬停不丢），这里只把按钮底色透明化、前景随主题；
+    // 拖拽区 = TitleBarDragRegion（品牌区 + 中间空白），主题钮在它右列（不在拖拽区，交互不受影响）。
+    private void TryEnableCustomTitleBar()
+    {
+        if (_appWindow == null) return;
+        try
+        {
+            if (!AppWindowTitleBar.IsCustomizationSupported())
+            {
+                ServerHost.Log("自绘顶栏：系统不支持标题栏定制，回退系统标题栏");
+                TitleBarShell.Visibility = Visibility.Collapsed; // 行高 Auto → 整行收起
+                return;
+            }
+            ExtendsContentIntoTitleBar = true;
+            SetTitleBar(TitleBarDragRegion);
+            _customTitleBar = true;
+            TitleBarShell.Loaded += (_, _) => ApplyTitleBarInsets();
+            TitleBarShell.SizeChanged += (_, _) => ApplyTitleBarInsets();
+            ApplyTitleBarInsets();
+            ServerHost.Log("自绘顶栏：已启用（extend-into-titlebar）");
+        }
+        catch (Exception e)
+        {
+            ServerHost.Log($"自绘顶栏启用失败，回退系统标题栏: [{e.GetType().Name}] {e.Message}");
+            _customTitleBar = false;
+            try
+            {
+                ExtendsContentIntoTitleBar = false;
+                SetTitleBar(null);
+                TitleBarShell.Visibility = Visibility.Collapsed;
+            }
+            catch { /* 已回退 */ }
+        }
+    }
+
+    // 右侧系统 caption 按钮区占位：RightInset 是物理像素，XAML 列宽是逻辑像素（按 RasterizationScale 折算）。
+    private void ApplyTitleBarInsets()
+    {
+        if (_appWindow == null || !_customTitleBar) return;
+        try
+        {
+            var scale = TitleBarShell.XamlRoot?.RasterizationScale ?? 1.0;
+            var raw = _appWindow.TitleBar.RightInset;
+            var inset = raw > 0 ? raw / scale : 138.0;
+            if (double.IsNaN(inset) || inset <= 0) inset = 138.0;
+            if (Math.Abs(TitleBarRightInset.Width.Value - inset) > 0.5)
+                TitleBarRightInset.Width = new GridLength(inset);
+        }
+        catch (Exception e)
+        {
+            ServerHost.Log($"自绘顶栏 inset 计算失败（保持缺省 138）: [{e.GetType().Name}] {e.Message}");
+        }
+    }
+
+    private void OnTitleThemeClick(object sender, RoutedEventArgs e) => _ = ToggleThemeAsync();
+
     private void ApplyTitleBarThemeColors()
     {
         if (_appWindow == null) return;
         bool dark = SafeActualTheme() != ElementTheme.Light;
         var fg = dark ? Color.FromArgb(255, 0xd7, 0xe0, 0xe8) : Color.FromArgb(255, 0x1f, 0x2a, 0x37);
+        var dim = dark ? Color.FromArgb(255, 0x84, 0x94, 0xa4) : Color.FromArgb(255, 0x5f, 0x70, 0x86);
         _appWindow.TitleBar.ForegroundColor = fg;
         _appWindow.TitleBar.ButtonForegroundColor = fg;
-        // BackgroundColor 一律不设（保持 null）——标题栏底交给系统/backdrop，Mica 于标题栏可见
+        if (!_customTitleBar)
+        {
+            // 系统标题栏回退路径：保持 2026-12-25 前行为（背景留 null 交 backdrop）
+            return;
+        }
+        // 自绘顶栏：系统按钮底透出自绘顶栏（色值照 Vue .wc-btn：文字色 9% / 16% 悬停与按下；关闭钮悬停由系统保红）
+        var tb = _appWindow.TitleBar;
+        tb.InactiveForegroundColor = dim;
+        tb.ButtonInactiveForegroundColor = dim;
+        tb.ButtonBackgroundColor = Colors.Transparent;
+        tb.ButtonInactiveBackgroundColor = Colors.Transparent;
+        tb.ButtonHoverForegroundColor = fg;
+        tb.ButtonPressedForegroundColor = fg;
+        tb.ButtonHoverBackgroundColor = dark ? Color.FromArgb(24, 255, 255, 255) : Color.FromArgb(24, 0, 0, 0);
+        tb.ButtonPressedBackgroundColor = dark ? Color.FromArgb(41, 255, 255, 255) : Color.FromArgb(41, 0, 0, 0);
+        // BackgroundColor 不设：顶栏底由 XAML 的 LayerFillColorDefaultBrush 自绘
     }
 
     // ---- 导航模型：NavigationRegistry 单一事实源 → 窗格项生成 + Frame 导航 ----
@@ -155,10 +226,6 @@ public sealed partial class MainWindow : Window
             if (item.InPaneFooter) Nav.FooterMenuItems.Add(nvi);
             else Nav.MenuItems.Add(nvi);
         }
-        // 主题切换排在设置之上（菜单项由代码按注册表装配，它是唯一的动作项）
-        _themeItem.Icon = _themeIcon;
-        AutomationProperties.SetAutomationId(_themeItem, "NavThemeToggle");
-        Nav.FooterMenuItems.Insert(0, _themeItem);
         Nav.SelectedItem = Nav.MenuItems.OfType<NavigationViewItem>().FirstOrDefault();
     }
 
@@ -183,24 +250,7 @@ public sealed partial class MainWindow : Window
     private void OnNavItemInvoked(NavigationView sender, NavigationViewItemInvokedEventArgs args)
     {
         if (args.InvokedItemContainer is not NavigationViewItem { Tag: string tag }) return;
-        if (tag == ThemeItemTag)
-        {
-            // 动作项：切主题、不导航。它是菜单项，点了会被选中——下一帧把高亮还给当前页的页签。
-            // 不能在本事件处理中途同步改选中：会打断 WinUI 的调用流程，同一事件被再触发一次，主题切两遍等于没切（实测）。
-            _ = ToggleThemeAsync();
-            _ = DispatcherQueue.TryEnqueue(SyncSelectionToCurrentPage);
-            return;
-        }
         NavigateTo(tag);
-    }
-
-    /// <summary>高亮回到「当前页归属的页签」。</summary>
-    private void SyncSelectionToCurrentPage()
-    {
-        var ownerTag = NavigationRegistry.OwnerTagOf(RootFrame.Content?.GetType());
-        if (ownerTag == null) return;
-        var item = FindNavItem(ownerTag);
-        if (item != null && !ReferenceEquals(Nav.SelectedItem, item)) Nav.SelectedItem = item;
     }
 
     /// <summary>按注册 tag 导航（页签外页面/壳上按钮统一入口；页面经 Services.Window 调用）。</summary>
@@ -351,14 +401,16 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    // 图标与文字都表示「点了会切到什么」：当前浅色→月亮「切到深色」，当前深色→太阳「切到浅色」
+    // 顶栏右侧主题钮：图标与提示都表示「点了会切到什么」——当前浅色→太阳「切到深色」，当前深色→月亮「切到浅色」
     private void ApplyThemeToggle()
     {
         bool light = _currentTheme == "light";
         UiWrite(() =>
         {
-            _themeIcon.Glyph = light ? "\uE708" : "\uE706";
-            _themeItem.Content = S(light ? "Shell.ToDark" : "Shell.ToLight");
+            TitleThemeIcon.Glyph = light ? "\uE708" : "\uE706";
+            var tip = S(light ? "Shell.ToDark" : "Shell.ToLight");
+            AutomationProperties.SetName(TitleThemeToggle, tip);
+            ToolTipService.SetToolTip(TitleThemeToggle, tip);
         }, "ThemeToggle.icon");
     }
 
@@ -377,9 +429,9 @@ public sealed partial class MainWindow : Window
         ApplyWindowTitle();
         UiWrite(() =>
         {
+            TitleBarBrandWord.Text = S("Shell.WorkbenchWord"); // 顶栏品牌词「工作台 / Workbench」，跟语言切换
             foreach (var item in Nav.MenuItems.OfType<NavigationViewItem>().Concat(Nav.FooterMenuItems.OfType<NavigationViewItem>()))
             {
-                if (ReferenceEquals(item, _themeItem)) continue; // 主题项文字随当前主题走（ApplyThemeToggle）
                 var entry = NavigationRegistry.Find((string?)item.Tag ?? "");
                 if (entry != null) item.Content = entry.Title;
             }

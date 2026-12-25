@@ -3,8 +3,8 @@
 //   R2 值必须是非空字符串（类型不是 string 即失败；空白字面值如 Common.WideSpace 的 U+3000/半角空格是合法值，不 trim）
 //   R3 占位符：每键 zh/en 的 {nN} 集合相等；序号从 1 起连续；不得含其它命名占位（{{ 或 {字母开头}；{1,31} 这类数字开头是正则量词，不算）
 //   R4 en 纯净度：不得含 CJK（白名单 PageSettings.LangTitle、PageSettings.LangZh）；不得含全角/CJK 标点（零白名单）
-//   R5 zh 逐字：每键 zh 值必须能在 engine/gui/src/lang/zh-CN.mjs 的值集合里找到（HTML 实体反转义后比），或列在 ZH_NATIVE_ONLY（附出处）
-//   R6 en 来源：en 值 = 「zh 同值的 Vue 键」的 en.mjs 值之一，或列在 EN_OVERRIDES（附理由）；zh 原生独有的键 en 自由（同属白名单，设计 §4.7 R6）
+//   R5 zh 逐字：每键 zh 值必须能在冻结的 Vue 字典快照 tools/vue-lang-baseline/zh-CN.mjs 的值集合里找到（HTML 实体反转义后比），或列在 ZH_NATIVE_ONLY（附出处）
+//   R6 en 来源：en 值 = 「zh 同值的 Vue 键」快照 en.mjs 值之一，或列在 EN_OVERRIDES（附理由）；zh 原生独有的键 en 自由（同属白名单，设计 §4.7 R6）
 //   R7 引用完备：工程内（排除 bin/obj/tools）全部键字面量（S("…")、GetString("…")、GetStringIn(…,"…")、TitleKey/PillKey 等键字段）都在串表里
 //   R8 零死键：每个键至少被引用一次，或在 RESERVED 白名单（注明期次）
 //   R9 代码硬编码：.cs 注释外字符串字面量含 CJK/全角标点，且所在行不是 Log( 调用、行尾也没有 // i18n-ignore: <理由> → 失败；.xaml 注释外含 CJK/全角标点 → 失败
@@ -13,8 +13,8 @@
 //   R12 重复键检测（JSON.parse 对重复键静默取最后一个）
 //   R13 文件形态：顶层是平铺对象（值全为字符串）；UTF-8 无 BOM；两文件都存在
 //   R14 术语锁定：en 值不得含 §3.1 的禁用写法（豁免写进 TERM_EXEMPT，键名 + 理由）
-// 依赖登记（15-design-p6.md §4.7）：R5、R6 读 engine/gui/src/lang/{zh-CN,en}.mjs——Tauri/Vue 退役那一轮
-// 必须同步处理这两条（固化快照或删除），见该文 §12 R-13。
+// 依赖登记（15-design-p6.md §4.7）：R5、R6 原先读 engine/gui/src/lang/{zh-CN,en}.mjs；Vue 浏览器客户端
+// 于 2026-12-25 退役时按该文 §12 R-13 改为读固化快照 tools/vue-lang-baseline/{zh-CN,en}.mjs（不再引用旧客户端源码）。
 // 用法：node tools/check-res-keys.mjs   （退出码 0=通过；任一条失败 exit 1 并打印规则号与条目）
 import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
@@ -22,7 +22,6 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const projRoot = join(here, '..'); // engine/gui-winui/tools → engine/gui-winui
-const repoRoot = join(here, '..', '..', '..'); // 仓库根
 const files = {
   'zh-CN': join(projRoot, 'Strings', 'zh-CN', 'Resources.json'),
   'en-US': join(projRoot, 'Strings', 'en-US', 'Resources.json'),
@@ -111,8 +110,8 @@ for (const [lang, table] of [['zh-CN', zhTable], ['en-US', enTable]]) {
   }
 }
 
-// ---------- R5/R6 与 Vue 字典对账 ----------
-const VUE_DIR = join(repoRoot, 'engine', 'gui', 'src', 'lang');
+// ---------- R5/R6 与冻结的 Vue 字典快照对账 ----------
+const VUE_DIR = join(projRoot, 'tools', 'vue-lang-baseline');
 let vueOk = false, vueZh = {}, vueEn = {};
 try {
   const zhMod = await import(pathToFileURL(join(VUE_DIR, 'zh-CN.mjs')).href);
@@ -182,30 +181,30 @@ const ZH_NATIVE_ONLY = {
   'Common.ApiMissingField': 'P6 新键（15-design-p6.md §4.3）',
   'Common.ApiNotJson': 'P6 新键（15-design-p6.md §4.3）',
   'Common.ApiParseFailed': 'P6 新键（15-design-p6.md §4.3）',
-  // engine-gui-update-check（00-decisions D-UC-7：16 条版本检查与启动失败缺引擎文案；Vue 本轮不改，全部原生独有）
-  'PageAbout.UpdateTitle': 'engine-gui-update-check 00-decisions D-UC-7（原生独有，Vue 本轮不改）',
-  'PageAbout.ClientLatest': 'engine-gui-update-check 00-decisions D-UC-7（原生独有，Vue 本轮不改）',
-  'PageAbout.EngineLatest': 'engine-gui-update-check 00-decisions D-UC-7（原生独有，Vue 本轮不改）',
-  'PageAbout.CheckBtn': 'engine-gui-update-check 00-decisions D-UC-7（原生独有，Vue 本轮不改）',
-  'PageAbout.Checking': 'engine-gui-update-check 00-decisions D-UC-7（原生独有，Vue 本轮不改）',
-  'PageAbout.ClientUpToDate': 'engine-gui-update-check 00-decisions D-UC-7（原生独有，Vue 本轮不改）',
-  'PageAbout.ClientNewAvailable': 'engine-gui-update-check 00-decisions D-UC-7（原生独有，Vue 本轮不改）',
-  'PageAbout.EngineUpToDate': 'engine-gui-update-check 00-decisions D-UC-7（原生独有，Vue 本轮不改）',
-  'PageAbout.EngineBehind': 'engine-gui-update-check 00-decisions D-UC-7（原生独有，Vue 本轮不改）',
-  'PageAbout.UpdateUnavailable': 'engine-gui-update-check 00-decisions D-UC-7（原生独有，Vue 本轮不改）',
-  'PageAbout.EngineVersionUnknown': 'engine-gui-update-check 00-decisions D-UC-7（原生独有，Vue 本轮不改）',
-  'PageAbout.UpdateDownload': 'engine-gui-update-check 00-decisions D-UC-7（原生独有，Vue 本轮不改）',
-  'Shell.UpdateAvailable': 'engine-gui-update-check 00-decisions D-UC-7（原生独有，Vue 本轮不改）',
-  'Shell.EngineBehind': 'engine-gui-update-check 00-decisions D-UC-7（原生独有，Vue 本轮不改）',
-  'Shell.ViewAbout': 'engine-gui-update-check 00-decisions D-UC-7（原生独有，Vue 本轮不改）',
-  'Shell.BootFailedNoEngine': 'engine-gui-update-check 00-decisions D-UC-7（原生独有，Vue 本轮不改）',
+  // engine-gui-update-check（00-decisions D-UC-7：16 条版本检查与启动失败缺引擎文案；Vue 客户端已退役，全部原生独有）
+  'PageAbout.UpdateTitle': 'engine-gui-update-check 00-decisions D-UC-7（原生独有；Vue 客户端已退役）',
+  'PageAbout.ClientLatest': 'engine-gui-update-check 00-decisions D-UC-7（原生独有；Vue 客户端已退役）',
+  'PageAbout.EngineLatest': 'engine-gui-update-check 00-decisions D-UC-7（原生独有；Vue 客户端已退役）',
+  'PageAbout.CheckBtn': 'engine-gui-update-check 00-decisions D-UC-7（原生独有；Vue 客户端已退役）',
+  'PageAbout.Checking': 'engine-gui-update-check 00-decisions D-UC-7（原生独有；Vue 客户端已退役）',
+  'PageAbout.ClientUpToDate': 'engine-gui-update-check 00-decisions D-UC-7（原生独有；Vue 客户端已退役）',
+  'PageAbout.ClientNewAvailable': 'engine-gui-update-check 00-decisions D-UC-7（原生独有；Vue 客户端已退役）',
+  'PageAbout.EngineUpToDate': 'engine-gui-update-check 00-decisions D-UC-7（原生独有；Vue 客户端已退役）',
+  'PageAbout.EngineBehind': 'engine-gui-update-check 00-decisions D-UC-7（原生独有；Vue 客户端已退役）',
+  'PageAbout.UpdateUnavailable': 'engine-gui-update-check 00-decisions D-UC-7（原生独有；Vue 客户端已退役）',
+  'PageAbout.EngineVersionUnknown': 'engine-gui-update-check 00-decisions D-UC-7（原生独有；Vue 客户端已退役）',
+  'PageAbout.UpdateDownload': 'engine-gui-update-check 00-decisions D-UC-7（原生独有；Vue 客户端已退役）',
+  'Shell.UpdateAvailable': 'engine-gui-update-check 00-decisions D-UC-7（原生独有；Vue 客户端已退役）',
+  'Shell.EngineBehind': 'engine-gui-update-check 00-decisions D-UC-7（原生独有；Vue 客户端已退役）',
+  'Shell.ViewAbout': 'engine-gui-update-check 00-decisions D-UC-7（原生独有；Vue 客户端已退役）',
+  'Shell.BootFailedNoEngine': 'engine-gui-update-check 00-decisions D-UC-7（原生独有；Vue 客户端已退役）',
   // 应用内下载安装包（2026-12-21 增量；原生独有，Vue 没有对应能力）
-  'PageAbout.DownloadInstaller': '应用内下载安装包（2026-12-21 增量，原生独有，Vue 不改）',
-  'PageAbout.Downloading': '应用内下载安装包（2026-12-21 增量，原生独有，Vue 不改）',
-  'PageAbout.DownloadedExe': '应用内下载安装包（2026-12-21 增量，原生独有，Vue 不改）',
-  'PageAbout.DownloadedZip': '应用内下载安装包（2026-12-21 增量，原生独有，Vue 不改）',
-  'PageAbout.DownloadFailed': '应用内下载安装包（2026-12-21 增量，原生独有，Vue 不改）',
-  'PageAbout.DownloadCanceled': '应用内下载安装包（2026-12-21 增量，原生独有，Vue 不改）',
+  'PageAbout.DownloadInstaller': '应用内下载安装包（2026-12-21 增量，原生独有；Vue 客户端已退役）',
+  'PageAbout.Downloading': '应用内下载安装包（2026-12-21 增量，原生独有；Vue 客户端已退役）',
+  'PageAbout.DownloadedExe': '应用内下载安装包（2026-12-21 增量，原生独有；Vue 客户端已退役）',
+  'PageAbout.DownloadedZip': '应用内下载安装包（2026-12-21 增量，原生独有；Vue 客户端已退役）',
+  'PageAbout.DownloadFailed': '应用内下载安装包（2026-12-21 增量，原生独有；Vue 客户端已退役）',
+  'PageAbout.DownloadCanceled': '应用内下载安装包（2026-12-21 增量，原生独有；Vue 客户端已退役）',
 };
 
 // en 覆写白名单（zh 能映射到 Vue 键、但 en 按设计不逐字的键；每条附理由）

@@ -20,7 +20,7 @@
 **引擎发版（插件 / 市场，tag `v<引擎版本>`）**
 
 ```
-改代码 → 测试全绿（engine/cli: node --test；engine/gui: npm test）
+改代码 → 测试全绿（engine/cli: node --test；engine/gui: pnpm test）
 → 三处版本同步 bump（engine-manifest.json / engine/cli/package.json / engine/gui/package.json）
 → 有功能/用法变化时同步 README
 → 提交推送 main
@@ -79,7 +79,7 @@ shell 工作目录停在 `dist/engine-plugin/market` 里锁住了目录——`cd
 
 **Q：check 报 C-09 引擎纯净性？**
 引擎资产正文出现了项目/栈专名。执行路径一律槽位化；参考示例行内标 `📎`，文档头部可做全文级声明。
-构建产物目录（`bin/`、`obj/`、`www-dist/`）不参与扫描，本机编译过客户端不会因此误报；`engine/design/` 设计归档也不扫（历史记录会引用真实栈名，归档不挂载进项目仓）。
+构建产物目录（`bin/`、`obj/`）不参与扫描，本机编译过客户端不会因此误报；`engine/design/` 设计归档也不扫（历史记录会引用真实栈名，归档不挂载进项目仓）。
 
 **Q：doctor 的 D-05、D-08、D-12 一起红？**
 激活链里用到的栈不在这次 doctor 所用的引擎副本里：manifest 找不到（D-05）、挂载的源文件不存在（D-08）、这些记录被判为不属于激活链（D-12）。
@@ -93,9 +93,9 @@ shell 工作目录停在 `dist/engine-plugin/market` 里锁住了目录——`cd
 旧版引擎（1.2.2 及以前）和旧版客户端（1.3.1 及以前）逐字节比较副本和源文件：本机写出的 LF 文件和构建机打包的 CRLF 文件会被当成漂移。
 旧版本里点一次同步就好，内容不会变。引擎 1.2612.0、客户端 1.2612.0 起只差换行符不再算漂移，同步也不会为换行符重写文件。
 
-**Q：安全扫描报 www-dist SSRF / doc-center Shell？**
-www-dist 为构建产物，其中 fetch 均为同源本机 API 封装（服务端零出站请求），历轮已源码级核实为误报；
-`engine/doc-center/` 为按需原样复活的历史代码。建议扫描排除 `engine/gui/www-dist/`。
+**Q：安全扫描报 doc-center Shell？**
+`engine/doc-center/` 为按需原样复活的历史代码（老版文档中心独立页，随本机服务挂载于 `/doc-center/`）。
+旧 Vue 浏览器工作台的构建产物（`www-dist/`）已随 2026-12-25 退役删除，不再有这部分告警；建议扫描排除 `engine/doc-center/`。
 
 **Q：doc-center.json 想强制按最新设计重建？**
 `engine-cli doccenter --force`（无 `_generated` 标记的手工编辑文件默认保护）。

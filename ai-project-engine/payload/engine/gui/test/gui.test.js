@@ -128,37 +128,17 @@ test('全链路：注册 → 总览 → doctor/check → use → off → 移除'
   });
 });
 
-test('静态页与安全头（engine-gui-vue D-3：有 dist 断言挂载点 / 无 dist 断言降级提示）', async () => {
+test('旧 Vue 客户端入口已退役：/、/assets/、/vendor/mermaid 不再提供静态页', async () => {
   await withServer(async (base) => {
-    const built = fs.existsSync(path.join(__dirname, '..', 'www-dist', 'index.html'));
-    const page = await fetch(base + '/');
-    assert.strictEqual(page.status, 200);
-    const html = await page.text();
-    if (built) assert.ok(html.includes('id="app"'));
-    else assert.ok(html.includes('前端尚未构建'));
-    // 静态文件不可越界
-    const trav = await fetch(base + '/../server.js');
-    assert.ok(trav.status === 404 || trav.status === 400);
-  });
-});
-
-test('mermaid 运行时路由：依赖已装则 200（整 dist 可服务），未装则 404（前端降级）', async () => {
-  const mermaidDist = path.join(__dirname, '..', 'node_modules', 'mermaid', 'dist');
-  const installed = fs.existsSync(mermaidDist);
-  await withServer(async (base) => {
-    const res = await fetch(base + '/vendor/mermaid/mermaid.esm.min.mjs');
-    assert.strictEqual(res.status, installed ? 200 : 404);
-    if (installed) {
-      assert.ok((res.headers.get('content-type') || '').includes('javascript'));
-      const body = await res.text();
-      assert.ok(body.length > 10000, 'mermaid esm 入口体积异常');
-      // 子模块（esm 入口按需 import 的兄弟文件）同样可服务
-      const sub = await fetch(base + '/vendor/mermaid/mermaid.core.mjs');
-      assert.strictEqual(sub.status, 200);
+    for (const p of ['/', '/assets/index.js', '/vendor/mermaid/mermaid.esm.min.mjs', '/favicon.svg']) {
+      const res = await fetch(base + p);
+      assert.strictEqual(res.status, 404, `${p} 应返回 404`);
+      const data = await res.json();
+      assert.strictEqual(data.ok, false);
     }
-    // 白名单外扩展名 / 越界 → 403
-    assert.strictEqual((await fetch(base + '/vendor/mermaid/mermaid.d.ts')).status, 403);
-    assert.strictEqual((await fetch(base + encodeURI('/vendor/mermaid/..%2F..%2Fpackage.json'))).status, 403);
+    // 老版文档中心独立页保留（静态目录与 /dc/api/* 契约不在本轮退役范围）
+    const dc = await fetch(base + '/doc-center/');
+    assert.strictEqual(dc.status, 200);
   });
 });
 

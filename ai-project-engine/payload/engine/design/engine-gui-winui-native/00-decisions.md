@@ -89,6 +89,8 @@
 
 ## D-WN-2 窗口外观：标准原生标题栏 + MenuBar 带 + Mica 降级链 + 明暗主题跟随（全窗透出）
 
+> **2026-12-25 /fix 修订**：用户反馈「WinUI 客户端把 Vue 版客户端那个巨好看的顶部栏给弄没了，变成类似 UWP 的窗口栏」——第 1 条「标准系统标题栏」改回 extend-into-titlebar 自绘 40px 顶栏（渐变品牌砖 +「engine 工作台」+ 顶栏右侧主题切换；系统 caption 按钮透过、保留贴靠/读屏/关闭红悬停），左侧 NavigationView 窗格保留；第 2 条 MenuBar 带已于 2026-12-11 移除；第 5 条 TitleBar 控件仍为后续备选。见 `30-design-shell-left-pane.md` §3.1 与 `fix-2026-12-25-title-bar.md`。
+
 - **决策**：
   1. **标准系统标题栏**（非 extendContentIntoTitleBar）：AppWindow.TitleBar 前景随明暗主题配色、背景留 null 交给 backdrop——沿用上轮真机验证过的实现（MainWindow.xaml.cs:65-73 语义平移）。
   2. **MenuBar 带**：标题栏下 MenuBar（Transparent 底）承载命令（文件/视图/帮助，条目见 D-WN-1）。

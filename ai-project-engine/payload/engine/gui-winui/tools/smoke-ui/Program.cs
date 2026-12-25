@@ -289,7 +289,7 @@ internal static class Program
     private static bool _pmOnly; // --pmonly：反向验证专用，跳过 A–N 与 P3–P6 各段直接跑 PM（预写 onboarded=true + defaultParentDir=隔离目录，不写 moduleLayout）
     private static bool _osOnly; // --osonly：反向验证专用，跳过前面七期直接跑 OS（预写 onboarded=true + defaultParentDir=<home>\os-projects + lang=zh-CN）
     private static bool _ucOnly; // --uconly：反向验证专用，跳过前面八期直接跑 UC（预写 onboarded=true + defaultParentDir=<home>\uc-projects + lang=zh-CN）
-    private static bool _pfOnly; // --pfonly：反向验证专用，跳过前面各期直接跑 PF（窗格脚部：主题切换为底部菜单项、收起态引擎信息行隐藏；预写 onboarded=true + defaultParentDir=<home>\pf-projects + lang=zh-CN）
+    private static bool _pfOnly; // --pfonly：反向验证专用，跳过前面各期直接跑 PF（自绘顶栏：品牌标题+顶栏主题钮；窗格脚部收起态引擎信息行隐藏；预写 onboarded=true + defaultParentDir=<home>\pf-projects + lang=zh-CN）
     private static int _p5Cycle; // --p5cycle N：布局环压力段（隐含 --p5only）——栈详情「打开→编辑→追加→保存→重开」跑 N 轮，每步核对壳进程存活
     private static string? _dbgOut; // --dbgout <文件>：以调试器身份拉起壳，把壳进程的原生调试输出（WinUI 布局环追踪等）落文件，ShellDebugger.cs
     private static int _port;
@@ -423,7 +423,7 @@ internal static class Program
         }
         if (_envNotCovered > 0)
             Console.WriteLine($"说明：{_envNotCovered} 处真实鼠标断言因当前桌面锁屏未执行——按不覆盖登记（不计 ok/fail；见上方 [info] 行，解屏后仍走原断言）。");
-        Console.WriteLine("smoke-ui 通过：窗口标题/左侧导航窗格（无菜单栏·底部菜单项里的主题切换与脚部引擎信息行）/「项目」页头新建入口（强调色分体按钮·下拉直达手动表单·窗格收起后仍在）/首启向导三步/列表空态文案/设置主题选项卡文字/关于关键行/入口进添加页/非空列表卡片/列表铺满宽度 + 项目详情（进详情与返回·页头·锚点胶囊·落后尾注与升级横幅·流水线三态与复制·历史首行与展开更多·check/doctor/sync/off 报告与 E-07 修复·确认框消失·激活区与链内·门禁拒绝·备注·改绑·重新激活·不可读/项目不存在/引擎不可用） + 文档中心（胶囊与分区上屏·文档树与回读·阅读与不可编辑·渲染样例逐块·链接四路·搜索命中无命中静默·反链两列与条目打开·编辑保存逐字回读·放弃确认两路·树点击确认·超限错误条·空文档态·不可读不发请求·引擎不可用分区级） + 领域视图（L1 全景与依赖图·钻取与 L1 消失·对象清单与鱼骨肋卡·聚合根实体卡展开收起·切域大仓域·返回全景·极简域空面板·空态三路·不可读行·胶囊「领域」·页面导航与胶囊滚回·引擎失效刷新内容不动·验收缺陷像素回归：域卡/层框配色与相邻异色·主干卡蓝渐变·两图顶部带无幻影线·括注灰字·浅色切域条可见） + 技术栈与向导（页签与列表卡=回读·栈详情四态与文件树逐行·真渲染与编辑保存逐字·放弃确认·正文链接三路·添加页双模式与孵化全链路三连·使用方联动·新建栈向导两步与创建回读·未注册注册·空态与引擎不可用；想法导入 H 段按设计条款不覆盖——发布形态下导入文件选择器不弹，产品缺陷已登记上报） + en 通道（首启向导 en 重启后逐字·切 en 原元素消失与设置/列表/关于/添加页 en 精确·语言三钮与服务端 lang 回读·NavBadge 半角括注·详情页四枚胶囊·栈页与栈详情页头·泄漏扫描 0·越界扫描 0·版本落后卡尾注与升级横幅 en·升级被拒括注·持久化重启仍 en·对称回切 zh/auto） + 版本检查与启动失败分因（UC-01…UC-15 纯函数·404 静默与 30 分钟缓存·手动检查·新客户端过滤与壳层提示关闭·引擎落后·两线都新·分页 Link·检查中防重入·限流/坏 JSON·下载 URL 回退·启动自动检查·en 逐字与泄漏/越界 0·缺 engine-root 与缺 Node 两类启动失败文案）全部成立。");
+        Console.WriteLine("smoke-ui 通过：窗口标题/左侧导航窗格（无菜单栏·自绘顶栏的品牌标题与主题切换钮·脚部引擎信息行）/「项目」页头新建入口（强调色分体按钮·下拉直达手动表单·窗格收起后仍在）/首启向导三步/列表空态文案/设置主题选项卡文字/关于关键行/入口进添加页/非空列表卡片/列表铺满宽度 + 项目详情（进详情与返回·页头·锚点胶囊·落后尾注与升级横幅·流水线三态与复制·历史首行与展开更多·check/doctor/sync/off 报告与 E-07 修复·确认框消失·激活区与链内·门禁拒绝·备注·改绑·重新激活·不可读/项目不存在/引擎不可用） + 文档中心（胶囊与分区上屏·文档树与回读·阅读与不可编辑·渲染样例逐块·链接四路·搜索命中无命中静默·反链两列与条目打开·编辑保存逐字回读·放弃确认两路·树点击确认·超限错误条·空文档态·不可读不发请求·引擎不可用分区级） + 领域视图（L1 全景与依赖图·钻取与 L1 消失·对象清单与鱼骨肋卡·聚合根实体卡展开收起·切域大仓域·返回全景·极简域空面板·空态三路·不可读行·胶囊「领域」·页面导航与胶囊滚回·引擎失效刷新内容不动·验收缺陷像素回归：域卡/层框配色与相邻异色·主干卡蓝渐变·两图顶部带无幻影线·括注灰字·浅色切域条可见） + 技术栈与向导（页签与列表卡=回读·栈详情四态与文件树逐行·真渲染与编辑保存逐字·放弃确认·正文链接三路·添加页双模式与孵化全链路三连·使用方联动·新建栈向导两步与创建回读·未注册注册·空态与引擎不可用；想法导入 H 段按设计条款不覆盖——发布形态下导入文件选择器不弹，产品缺陷已登记上报） + en 通道（首启向导 en 重启后逐字·切 en 原元素消失与设置/列表/关于/添加页 en 精确·语言三钮与服务端 lang 回读·NavBadge 半角括注·详情页四枚胶囊·栈页与栈详情页头·泄漏扫描 0·越界扫描 0·版本落后卡尾注与升级横幅 en·升级被拒括注·持久化重启仍 en·对称回切 zh/auto） + 版本检查与启动失败分因（UC-01…UC-15 纯函数·404 静默与 30 分钟缓存·手动检查·新客户端过滤与壳层提示关闭·引擎落后·两线都新·分页 Link·检查中防重入·限流/坏 JSON·下载 URL 回退·启动自动检查·en 逐字与泄漏/越界 0·缺 engine-root 与缺 Node 两类启动失败文案）全部成立。");
         return 0;
     }
 
@@ -609,16 +609,23 @@ internal static class Program
             Pass($"空态添加钮在档且名称命中串表（{emptyAdd.Name}）");
         else Fail($"空态添加钮缺失或名称不符（实际={emptyAdd?.Name ?? "<缺元素>"}，期望={Join(resw["PageList.Add"])}）");
 
-        // B. 左侧导航窗格（2026-12-13 方案 B）：窗格项（主菜单区 + 脚部）+ 脚部引擎信息行/脚部菜单项里的主题切换 + 窗格顶新建入口。
-        //    主题切换原在 PaneFooter 里是一颗按钮，窗格收起后会被挤扁——2026-12-21 /fix 改为底部菜单项（AutomationId 不变）。
+        // B. 左侧导航窗格（2026-12-13 方案 B）：窗格项（主菜单区 + 脚部）+ 脚部引擎信息行 + 自绘顶栏（2026-12-25 /fix：
+        //    Vue 同款 40px 顶栏——品牌砖+标题在左、主题切换钮在右；系统 caption 按钮透过）。窗格脚部不再有主题项。
         //    窗口标题栏的系统菜单在 UIA 树里也是 MenuBar（AutomationId=SystemMenuBar，名称=系统）——不是应用菜单栏，排除。
         var appMenuBars = window.FindAllDescendants(cf.ByControlType(ControlType.MenuBar))
             .Where(b => b.AutomationId != "SystemMenuBar").ToList();
         if (appMenuBars.Count == 0) Pass("无菜单栏（窗格只有导航项）");
         else Fail($"仍有 MenuBar（{string.Join("；", appMenuBars.Select(b => $"AutomationId=「{b.AutomationId}」"))}）——菜单栏应已移除");
-        var toggle = window.FindFirstDescendant(cf.ByAutomationId("NavThemeToggle"));
-        if (toggle != null) Pass("底部菜单项里的主题切换在档（NavThemeToggle）");
-        else Fail("底部菜单项缺主题切换（NavThemeToggle）");
+        var brandName = window.FindFirstDescendant(cf.ByAutomationId("TitleBarBrandName"));
+        var brandWord = window.FindFirstDescendant(cf.ByAutomationId("TitleBarBrandWord"));
+        if (brandName != null && SafeName(brandName) == "engine"
+            && brandWord != null && resw["Shell.WorkbenchWord"].Contains(SafeName(brandWord)))
+            Pass($"自绘顶栏品牌在档（engine {SafeName(brandWord)}）");
+        else
+            Fail($"自绘顶栏品牌不符（name={(brandName == null ? "<缺元素>" : SafeName(brandName))}，word={(brandWord == null ? "<缺元素>" : SafeName(brandWord))}，期望 engine + {Join(resw["Shell.WorkbenchWord"])}）");
+        var toggle = window.FindFirstDescendant(cf.ByAutomationId("TitleThemeToggle"));
+        if (toggle != null) Pass("顶栏右侧的主题切换钮在档（TitleThemeToggle）");
+        else Fail("自绘顶栏缺主题切换钮（TitleThemeToggle）");
         var badge = window.FindFirstDescendant(cf.ByAutomationId("NavBadge"));
         if (badge != null && SafeName(badge).StartsWith("engine-cli ", StringComparison.Ordinal))
             Pass($"窗格脚部引擎信息在档（{SafeName(badge)}）");
@@ -653,7 +660,7 @@ internal static class Program
             TryInvoke(toggle);
             Thread.Sleep(900);
         }
-        else Fail("主题切换项无法触发（NavThemeToggle）");
+        else Fail("顶栏主题切换钮无法触发（TitleThemeToggle）");
 
         // E. 页签切换：设置 → 关于 → 项目
         ClickNavTab(window, cf, resw["Shell.NavProjects"]);
@@ -776,7 +783,7 @@ internal static class Program
         {
             Thread.Sleep(900);
             var collapsed = PaneIsCollapsed();
-            // 2026-12-21 /fix：收起态的窗格脚部（主题项与页签图标同宽同列、引擎信息行隐藏）——与 PF-02 同一判据
+            // 2026-12-25 /fix：收起态的窗格脚部（引擎信息行隐藏、主题钮留在自绘顶栏）——与 PF-02 同一判据
             if (collapsed) CheckPaneFooter(false);
             var splitC = window.FindFirstDescendant(cf.ByAutomationId("AddProjectSplit"));
             var splitRect = splitC?.BoundingRectangle;
@@ -796,7 +803,7 @@ internal static class Program
             TryInvoke(paneToggle);
             Thread.Sleep(900);
             if (PaneIsCollapsed()) Fail("窗格未能重新展开（影响后续以展开态为基准的几何断言）");
-            else CheckPaneFooter(true); // 展开后窗格脚部复原（主题项整行宽、引擎信息行回到树上）
+            else CheckPaneFooter(true); // 展开后窗格脚部复原（引擎信息行回到树上、主题钮仍在顶栏）
         }
         MoveShellWindowOffScreen(_shell!);
 
@@ -5691,9 +5698,9 @@ internal static class Program
 
         // S27：浅色主题切域条文字可见（独立验收缺陷 4）——主题切换放最后，做完复原
         {
-            var r = new Row("S27", "浅色主题切域条可用（缺陷 4 回归）：NavThemeToggle 切到另一主题再切回；在浅色下，非当前域切域钮「库存履约」文字区（剔除左缘 20px 避开域色竖条）最暗亮度 <150——ThemeBrush 走 Application 级资源索引时回深色画刷（白字白底不可见，minLum 停在底色量级）；切回后服务端 theme 复原");
+            var r = new Row("S27", "浅色主题切域条可用（缺陷 4 回归）：顶栏主题钮 TitleThemeToggle 切到另一主题再切回；在浅色下，非当前域切域钮「库存履约」文字区（剔除左缘 20px 避开域色竖条）最暗亮度 <150——ThemeBrush 走 Application 级资源索引时回深色画刷（白字白底不可见，minLum 停在底色量级）；切回后服务端 theme 复原");
             var before = GetTheme();
-            var t1 = ClickIdU("NavThemeToggle");
+            var t1 = ClickIdU("TitleThemeToggle");
             var flipped = false;
             var swt = Stopwatch.StartNew();
             while (swt.Elapsed.TotalMilliseconds < 5000)
@@ -5723,7 +5730,7 @@ internal static class Program
             }
             r.Is("主题切换钮可点且 theme 翻转", t1 && flipped, $"before={Vis(before)}");
             r.Is("切域条文字在浅色下可见（minLum<150）", minLum >= 0 && minLum < 150, $"minLum={minLum}（白字白底时 minLum≈底色 ≥200）");
-            ClickIdU("NavThemeToggle"); // 切回
+            ClickIdU("TitleThemeToggle"); // 切回
             var sw2 = Stopwatch.StartNew();
             while (sw2.Elapsed.TotalMilliseconds < 5000 && GetTheme() != before) Thread.Sleep(200);
             Thread.Sleep(600);
@@ -12339,9 +12346,10 @@ internal static class Program
     private static readonly string[] PFRows = { "PF-01", "PF-02", "PF-03" };
     private static (int Left, int Top) _pfOrigPos;
 
-    // PF 段（2026-12-21 /fix：窗格收成图标栏后主题切换钮被挤扁）：主题切换改为底部菜单项——展开带文字、
-    // 收起只剩图标，与页签项同宽同列；引擎信息行在收起时整块隐藏。三行：展开态 → 收起态（含在收起态点主题项
-    // 生效、且不抢页签高亮）→ 展开复原。窗口整段停在屏内 (40,40) 顶层以便截图，段尾还原。
+    // PF 段（2026-12-25 /fix：恢复 Vue 同款 40px 自绘顶栏，保留左窗格）：顶栏横跨窗口顶端，左侧品牌砖 +
+    // 「engine 工作台」（engine 固定 + 品牌词随语言），右侧主题切换钮；窗格脚部只剩引擎信息行、收起时隐藏。
+    // 三行：顶栏常态 → 窗格收起态（顶栏不随窗格变化 + 点主题钮生效、不抢页签高亮 + 真实鼠标点击）→ 展开复原。
+    // 窗口整段停在屏内 (40,40) 顶层以便截图，段尾还原。
     private static void RunPFSegments(Dictionary<string, List<string>> resw, AutomationElement window, ConditionFactory cf)
     {
         _resw = resw;
@@ -12351,22 +12359,22 @@ internal static class Program
         var sw = Stopwatch.StartNew();
         var ok0 = _newOk;
         var fail0 = _newFail;
-        Info("PF 段开始（窗格脚部：主题切换为底部菜单项、收起态引擎信息行隐藏）…");
+        Info("PF 段开始（自绘顶栏：品牌标题 + 顶栏主题钮；窗格脚部收起态引擎信息行隐藏）…");
         if (_aborted)
         {
             foreach (var id in PFRows)
                 if (_rowsDone.Add(id)) { _newFail++; Fail($"[{id}] 未执行——前面的段中断，环境不可信"); }
             return;
         }
-        Guard("PF-01 展开态", SegPf01);
-        Guard("PF-02 收起态", SegPf02);
+        Guard("PF-01 顶栏常态", SegPf01);
+        Guard("PF-02 收起态 + 顶栏主题钮", SegPf02);
         Guard("PF-03 展开复原", SegPf03);
         foreach (var id in PFRows)
             if (_rowsDone.Add(id)) { _newFail++; Fail($"[{id}] 未执行——本段提前结束"); }
         Info($"PF 段结束：{PFRows.Length} 行，过 {_newOk - ok0}，败 {_newFail - fail0}，用时 {sw.Elapsed.TotalSeconds:F0}s");
     }
 
-    // 元素矩形（读不到时各分量 NaN）——窗格脚部判据用
+    // 元素矩形（读不到时各分量 NaN）——窗格脚部/顶栏判据用
     private static (double Left, double Top, double Width, double Height) RectParts(AutomationElement? el)
     {
         try { var r = el!.BoundingRectangle; return (r.Left, r.Top, r.Width, r.Height); }
@@ -12375,40 +12383,70 @@ internal static class Program
 
     private static List<string> ThemeNames() => new() { L("Shell.ToDark"), L("Shell.ToLight") };
 
-    // 收起态（窗格 48px 图标栏）的窗格脚部：主题项与页签图标项同宽、左边对齐、高度不矮；引擎信息行不在树上。
+    // 自绘顶栏判据：横跨窗口顶端（左/右/顶对齐窗口、高为 40 逻辑像素量级）、品牌名 engine + 品牌词取自串表、
+    // 主题钮在顶栏右侧（在品牌名右边、纵坐标在顶栏内）且名称取 ThemeNames；窗格底部不得再有旧主题项。
+    private static List<string> TitleBarProblems()
+    {
+        var bad = new List<string>();
+        var bar = FindId("TitleBarRoot");
+        var name = FindId("TitleBarBrandName");
+        var word = FindId("TitleBarBrandWord");
+        var theme = FindId("TitleThemeToggle");
+        var (bl, bt, bw, bh) = RectParts(bar);
+        if (bar == null) bad.Add("顶栏容器不在树上（缺 TitleBarRoot）");
+        else
+        {
+            if (double.IsNaN(bw) || bw < 200) bad.Add($"顶栏宽 {bw:F0} 过窄（应横跨窗口）");
+            if (_window != null)
+            {
+                var win = _window.BoundingRectangle;
+                // UIA 的窗口矩形含不可见缩放边框（本机 125% 实测约 9px），且自绘顶栏的自动化矩形止于系统捕获按钮区
+                // （RightInset 列不被计入可见客户区矩形）——按「紧贴窗口左上、右侧只留捕获按钮区」的容差判。
+                if (!double.IsNaN(bl) && (bl < win.Left - 2 || bl > win.Left + 24)) bad.Add($"顶栏左边 {bl:F0} 不在窗口左边内缩合理范围（{win.Left:F0}）");
+                if (!double.IsNaN(bt) && (bt < win.Top - 2 || bt > win.Top + 24)) bad.Add($"顶栏顶边 {bt:F0} 不在窗口顶边内缩合理范围（{win.Top:F0}）");
+                if (!double.IsNaN(bl) && !double.IsNaN(bw))
+                {
+                    var rightGap = win.Right - (bl + bw);
+                    if (rightGap < 0 || rightGap > 300) bad.Add($"顶栏右边距窗口右边 {rightGap:F0}px 不在合理范围（应只留系统捕获按钮区）");
+                }
+            }
+            if (double.IsNaN(bh) || bh < 28 || bh > 90) bad.Add($"顶栏高 {bh:F0} 不在合理范围（40 逻辑像素 × 缩放）");
+        }
+        if (name == null || SafeName(name) != "engine") bad.Add($"品牌名缺失或不是 engine（{(name == null ? "<缺元素>" : SafeName(name))}）");
+        if (word == null || !(_resw.TryGetValue("Shell.WorkbenchWord", out var words) && words.Contains(SafeName(word))))
+            bad.Add($"品牌词缺失或不符（{(word == null ? "<缺元素>" : SafeName(word))}，期望 {(_resw.ContainsKey("Shell.WorkbenchWord") ? Join(_resw["Shell.WorkbenchWord"]) : "Shell.WorkbenchWord")}）");
+        if (theme == null) bad.Add("顶栏主题钮不在树上（缺 TitleThemeToggle）");
+        else
+        {
+            if (!MatchesAny(SafeName(theme), ThemeNames())) bad.Add($"主题钮名称「{SafeName(theme)}」不在串表 Shell.ToDark / Shell.ToLight 里");
+            var (tl, tt, tw, th) = RectParts(theme);
+            var (nl, _, nw, _) = RectParts(name);
+            if (double.IsNaN(tw) || double.IsNaN(th) || tw < 20 || th < 20) bad.Add($"主题钮尺寸异常（{tw:F0}×{th:F0}）");
+            if (!double.IsNaN(tl) && !double.IsNaN(nl) && !double.IsNaN(nw) && tl <= nl + nw) bad.Add($"主题钮左边 {tl:F0} 应在品牌名右边（{nl + nw:F0}）以右");
+            if (!double.IsNaN(tt) && !double.IsNaN(bt) && !double.IsNaN(bh) && (tt < bt - 2 || tt + th > bt + bh + 2)) bad.Add($"主题钮纵坐标 {tt:F0}–{tt + th:F0} 超出顶栏 {bt:F0}–{bt + bh:F0}");
+        }
+        if (FindId("NavThemeToggle") != null) bad.Add("窗格底部仍有旧主题项（NavThemeToggle）");
+        return bad;
+    }
+
+    // 收起态（窗格 48px 图标栏）的窗格脚部：引擎信息行不在树上；主题钮留在自绘顶栏，窗格底部不再有旧主题项。
     // 返回问题清单（空 = 通过）。基础段折叠回归与 PF-02 共用同一判据。
     private static List<string> PaneFooterCollapsedProblems()
     {
         var bad = new List<string>();
-        var theme = FindId("NavThemeToggle");
-        var tab = FindNavTab(L("Shell.NavProjects"));
-        var (tl, _, tw, th) = RectParts(theme);
-        var (nl, _, nw, nh) = RectParts(tab);
-        if (theme == null) bad.Add("主题项不在树上（缺 NavThemeToggle）");
-        else
-        {
-            if (double.IsNaN(tw) || double.IsNaN(nw) || Math.Abs(tw - nw) > 2) bad.Add($"主题项宽 {tw:F0} ≠ 页签项宽 {nw:F0}（被挤扁或没走菜单项模板）");
-            if (double.IsNaN(tl) || double.IsNaN(nl) || Math.Abs(tl - nl) > 2) bad.Add($"主题项左边 {tl:F0} ≠ 页签项左边 {nl:F0}（没对齐）");
-            if (th < nh - 2) bad.Add($"主题项高 {th:F0} < 页签项高 {nh:F0}");
-        }
+        if (FindId("TitleThemeToggle") == null) bad.Add("顶栏主题钮不在树上（缺 TitleThemeToggle）");
+        if (FindId("NavThemeToggle") != null) bad.Add("窗格底部仍有旧主题项（NavThemeToggle）");
         var badge = FindId("NavBadge");
         if (badge != null) bad.Add($"引擎信息行仍在树上（{SafeName(badge)}）");
         return bad;
     }
 
-    // 展开态的窗格脚部：主题项整行宽（= 页签项宽）、文字取自串表；引擎信息行在树上且以 engine-cli 开头。
+    // 展开态的窗格脚部：引擎信息行在树上且以 engine-cli 开头；主题钮在自绘顶栏（窗格底部不再有旧主题项）。
     private static List<string> PaneFooterExpandedProblems()
     {
         var bad = new List<string>();
-        var theme = FindId("NavThemeToggle");
-        var (_, _, nw, _) = RectParts(FindNavTab(L("Shell.NavProjects")));
-        if (theme == null) bad.Add("主题项不在树上（缺 NavThemeToggle）");
-        else
-        {
-            var (_, _, tw, _) = RectParts(theme);
-            if (double.IsNaN(tw) || double.IsNaN(nw) || Math.Abs(tw - nw) > 2) bad.Add($"主题项宽 {tw:F0} ≠ 页签项宽 {nw:F0}");
-            if (!MatchesAny(SafeName(theme), ThemeNames())) bad.Add($"主题项文字「{SafeName(theme)}」不在串表 Shell.ToDark / Shell.ToLight 里");
-        }
+        if (FindId("TitleThemeToggle") == null) bad.Add("顶栏主题钮不在树上（缺 TitleThemeToggle）");
+        if (FindId("NavThemeToggle") != null) bad.Add("窗格底部仍有旧主题项（NavThemeToggle）");
         var badge = FindId("NavBadge");
         if (badge == null || !SafeName(badge).StartsWith("engine-cli ", StringComparison.Ordinal))
             bad.Add($"引擎信息行缺失或文本不符（{(badge == null ? "<不在树上>" : SafeName(badge))}）");
@@ -12418,54 +12456,65 @@ internal static class Program
     private static void CheckPaneFooter(bool expanded)
     {
         var bad = expanded ? PaneFooterExpandedProblems() : PaneFooterCollapsedProblems();
-        if (bad.Count == 0) Pass($"窗格脚部（{(expanded ? "展开态" : "收起态")}）：主题项与页签项同宽，引擎信息行{(expanded ? "在档" : "已隐藏")}");
+        if (bad.Count == 0) Pass($"窗格脚部（{(expanded ? "展开态" : "收起态")}）：引擎信息行{(expanded ? "在档" : "已隐藏")}，主题钮在顶栏");
         else Fail($"窗格脚部（{(expanded ? "展开态" : "收起态")}）不符——" + string.Join("；", bad));
     }
 
     private static void SegPf01()
     {
-        var r = new Row("PF-01", "展开态：主题切换是底部菜单项（在设置项之上、整行宽、文字取自串表），引擎信息行在档");
+        var r = new Row("PF-01", "顶栏常态（窗格展开）：40px 自绘顶栏横跨窗口顶端，左「engine」+ 品牌词取自串表，主题钮在顶栏右侧且名称取串表；窗格底部无旧主题项、引擎信息在档");
         _pfOrigPos = MoveShellWindowOnScreen();
         Thread.Sleep(600);
         var toggle = _window!.FindFirstDescendant(_cf!.ByAutomationId("TogglePaneButton"));
         if (PaneIsCollapsed() && toggle != null) { TryInvoke(toggle); Thread.Sleep(900); } // 起始态意外是收起时先展开
         r.Is("窗格处于展开态", !PaneIsCollapsed(), "窗格是收起的，前提不成立");
-        var bad = PaneFooterExpandedProblems();
-        r.Is("窗格脚部判据", bad.Count == 0, string.Join("；", bad));
-        var (_, tt, _, _) = RectParts(FindId("NavThemeToggle"));
-        var (_, st, _, _) = RectParts(FindNavTab(L("Shell.NavSettings")));
-        r.Is($"主题项在设置项之上（顶 {tt:F0} < {st:F0}）", !double.IsNaN(tt) && !double.IsNaN(st) && tt < st, "顺序不对");
+        var bad = TitleBarProblems();
+        r.Is("自绘顶栏判据", bad.Count == 0, string.Join("；", bad));
+        var footerBad = PaneFooterExpandedProblems();
+        r.Is("窗格脚部判据", footerBad.Count == 0, string.Join("；", footerBad));
         SaveShot("pf-expanded.png");
         r.Done();
     }
 
     private static void SegPf02()
     {
-        var r = new Row("PF-02", "收起态：主题项只剩图标、与页签图标项同宽同列，引擎信息行整块隐藏；点主题项服务端 theme 翻转且不抢页签高亮");
+        var r = new Row("PF-02", "窗格收起 + 顶栏不随窗格变化：收起成图标栏后自绘顶栏仍横跨整窗、品牌/主题钮位置不变，引擎信息行整块隐藏；点顶栏主题钮服务端 theme 翻转且不抢页签高亮，名称随主题更新（UIA + 真实鼠标）");
+        var barBefore = RectParts(FindId("TitleBarRoot"));
+        var themeBeforeRect = RectParts(FindId("TitleThemeToggle"));
         var toggle = _window!.FindFirstDescendant(_cf!.ByAutomationId("TogglePaneButton"));
         if (toggle == null || !TryInvoke(toggle)) { r.Is("触发窗格折叠", false, "折叠钮不在树上或点不动"); r.Done(); return; }
         var collapsed = WaitFor(() => PaneIsCollapsed() ? FindNavTab(L("Shell.NavProjects")) : null, 5000) != null;
         Thread.Sleep(500); // 等模板收起后的布局稳定
         r.Is("窗格已收起成图标栏", collapsed, "收不起，前提不成立");
-        var bad = collapsed ? PaneFooterCollapsedProblems() : new List<string> { "窗格没收起" };
-        r.Is("窗格脚部判据", bad.Count == 0, string.Join("；", bad));
+        var barBad = collapsed ? TitleBarProblems() : new List<string> { "窗格没收起" };
+        r.Is("自绘顶栏判据（收起态）", barBad.Count == 0, string.Join("；", barBad));
+        var footerBad = collapsed ? PaneFooterCollapsedProblems() : new List<string> { "窗格没收起" };
+        r.Is("窗格脚部判据", footerBad.Count == 0, string.Join("；", footerBad));
+        var barAfter = RectParts(FindId("TitleBarRoot"));
+        var themeAfterRect = RectParts(FindId("TitleThemeToggle"));
+        var stable = !double.IsNaN(barBefore.Left) && !double.IsNaN(barAfter.Left)
+            && Math.Abs(barBefore.Left - barAfter.Left) <= 2 && Math.Abs(barBefore.Width - barAfter.Width) <= 2
+            && Math.Abs(themeBeforeRect.Left - themeAfterRect.Left) <= 2 && Math.Abs(themeBeforeRect.Top - themeAfterRect.Top) <= 2;
+        r.Is("窗格收起不改变顶栏与主题钮几何", stable,
+            $"顶栏宽 {barBefore.Width:F0}→{barAfter.Width:F0}、主题钮左 {themeBeforeRect.Left:F0}→{themeAfterRect.Left:F0}");
         SaveShot("pf-collapsed.png");
-        // 收起态下点主题项：服务端 theme 翻转、页签高亮不被抢、文字跟着当前主题更新
+        // 收起态下点顶栏主题钮：服务端 theme 翻转、页签高亮不被抢、名称跟着当前主题更新
         var selectedBefore = IsSelected(FindNavTab(L("Shell.NavProjects")));
         var themeBefore = GetTheme();
-        var invoked = InvokeOnly(FindId("NavThemeToggle"));
+        var invoked = InvokeOnly(FindId("TitleThemeToggle"));
         Thread.Sleep(900);
         var themeAfter = GetTheme();
-        r.Is("收起态下主题项可触发", invoked, "Invoke 不动");
+        r.Is("收起态下顶栏主题钮可触发", invoked, "Invoke 不动");
         r.Is($"服务端 theme 翻转（{themeBefore} → {themeAfter}）", themeBefore != null && themeAfter != null && themeBefore != themeAfter, "theme 没变");
-        r.Is("点主题项不抢页签高亮", selectedBefore == true && IsSelected(FindNavTab(L("Shell.NavProjects"))) == true, "页签高亮变了");
-        var expect = themeAfter == "dark" ? L("Shell.ToLight") : L("Shell.ToDark"); // 图标与文字都表示「点了会切到什么」
-        var themeNow = FindId("NavThemeToggle");
+        if (themeAfter == "light") SaveShot("pf-light.png"); // 浅色主题顶栏视觉留档（PF 缺省深色，第一次翻转后为浅色）
+        r.Is("点顶栏主题钮不抢页签高亮", selectedBefore == true && IsSelected(FindNavTab(L("Shell.NavProjects"))) == true, "页签高亮变了");
+        var expect = themeAfter == "dark" ? L("Shell.ToLight") : L("Shell.ToDark"); // 图标与提示都表示「点了会切到什么」
+        var themeNow = FindId("TitleThemeToggle");
         var nameAfter = themeNow == null ? "<不在树上>" : SafeName(themeNow);
-        r.Is($"主题项文字随当前主题更新（{nameAfter}）", nameAfter == expect, $"期望「{expect}」");
-        // 真实鼠标点击复验（UIA Invoke 不经命中测试，抓不住「图标吃掉点击」这类缺陷）：收起态下点主题项中心。
+        r.Is($"主题钮名称随当前主题更新（{nameAfter}）", nameAfter == expect, $"期望「{expect}」");
+        // 真实鼠标点击复验（UIA Invoke 不经命中测试，抓不住「顶栏拖拽区/捕获按钮吃掉点击」这类缺陷）：点顶栏主题钮中心。
         // 点击前核对本窗口在前台、点击点最上层窗口属本进程；不满足就不点，如实登记为未覆盖。
-        if (DesktopIsLocked()) EnvNotCovered("PF-02 收起态真实鼠标点击主题项", DesktopLockedWhy);
+        if (DesktopIsLocked()) EnvNotCovered("PF-02 收起态真实鼠标点击顶栏主题钮", DesktopLockedWhy);
         else
         {
             SetForegroundWindow(_mainHwnd);
@@ -12475,31 +12524,33 @@ internal static class Program
             var cy = rt + rh / 2;
             var fgOk = GetForegroundWindow() == _mainHwnd;
             _ = GetWindowThreadProcessId(WindowFromPoint(new NativePoint((int)cx, (int)cy)), out var topPid);
-            if (!fgOk || topPid != _shellPid) EnvNotCovered("PF-02 收起态真实鼠标点击主题项", "点击守卫未过（前台或点击点最上层不是冒烟实例），不点");
+            if (!fgOk || topPid != _shellPid) EnvNotCovered("PF-02 收起态真实鼠标点击顶栏主题钮", "点击守卫未过（前台或点击点最上层不是冒烟实例），不点");
             else
             {
                 var t1 = GetTheme();
                 RealMouseClick(cx, cy);
                 Thread.Sleep(900);
                 var t2 = GetTheme();
-                r.Is($"收起态真实鼠标点击主题项 → theme 翻转（{t1} → {t2}）", t1 != null && t1 != t2, "点了 theme 没变");
+                r.Is($"收起态真实鼠标点击顶栏主题钮 → theme 翻转（{t1} → {t2}）", t1 != null && t1 != t2, "点了 theme 没变");
             }
         }
-        for (var i = 0; i < 2 && GetTheme() != themeBefore; i++) { InvokeOnly(FindId("NavThemeToggle")); Thread.Sleep(900); } // 切回原主题
+        for (var i = 0; i < 2 && GetTheme() != themeBefore; i++) { InvokeOnly(FindId("TitleThemeToggle")); Thread.Sleep(900); } // 切回原主题
         r.Is("主题切回原值", GetTheme() == themeBefore, "没切回");
         r.Done();
     }
 
     private static void SegPf03()
     {
-        var r = new Row("PF-03", "展开复原：窗格展开后主题项回到整行宽、引擎信息行回到树上；窗口移回原位");
+        var r = new Row("PF-03", "展开复原：窗格展开后引擎信息行回到树上，自绘顶栏仍横跨整窗、主题钮仍在顶栏；窗口移回原位");
         var toggle = _window!.FindFirstDescendant(_cf!.ByAutomationId("TogglePaneButton"));
         var expanded = toggle != null && TryInvoke(toggle)
             && WaitFor(() => PaneIsCollapsed() ? null : FindNavTab(L("Shell.NavProjects")), 5000) != null;
         Thread.Sleep(500);
         r.Is("窗格重新展开", expanded, "展不开——影响后续以展开态为基准的几何断言");
-        var bad = expanded ? PaneFooterExpandedProblems() : new List<string> { "窗格没展开" };
-        r.Is("窗格脚部判据", bad.Count == 0, string.Join("；", bad));
+        var bad = expanded ? TitleBarProblems() : new List<string> { "窗格没展开" };
+        r.Is("自绘顶栏判据", bad.Count == 0, string.Join("；", bad));
+        var footerBad = expanded ? PaneFooterExpandedProblems() : new List<string> { "窗格没展开" };
+        r.Is("窗格脚部判据", footerBad.Count == 0, string.Join("；", footerBad));
         RestoreShellWindow(_pfOrigPos);
         r.Done();
     }

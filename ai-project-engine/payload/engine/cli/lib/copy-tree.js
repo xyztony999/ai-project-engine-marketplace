@@ -3,7 +3,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-// target=Rust 构建产物（src-tauri/target，本地 pack 误打入会达 GB 级；CI 源码 checkout 无此目录但本地打包必须排除）
+// target=Rust/Cargo 构建产物（本地 pack 误打入会达 GB 级；CI 源码 checkout 无此目录但本地打包必须排除）
 const EXCLUDE_DIRS = new Set(['node_modules', '.git', '.mimosa', 'dist', 'target']);
 
 function copyTree(srcAbs, dstAbs) {
