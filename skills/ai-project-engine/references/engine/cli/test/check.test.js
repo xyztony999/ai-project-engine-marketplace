@@ -1,11 +1,15 @@
 'use strict';
-// core.checkProfile：C-01~C-11 契约校验
+// core.checkProfile：C-01~C-11 契约校验（D-SM-17.2：库上下文与元数据校验）
+require('./isolate-home');
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 const core = require('../lib/core');
 const { mkRepo, write } = require('./helper');
+const { home } = require('./isolate-home');
+
+const LIB_DIR = path.join(home, '.ai-project-engine', 'stacks');
 
 const byId = (r, id) => r.checks.find((c) => c.id === id);
 
@@ -215,4 +219,95 @@ test('bin：check 健康仓退出码 0；漂移仓 2；未激活未具名 3；--
   const report = JSON.parse(runCli(['check', '--root', mkRepo(), '--json']).stdout);
   assert.strictEqual(report.command, 'check');
   assert.ok(report.checks.length === 11);
+});
+
+test('库内栈 check（opts.library）：跳过根校验与 C-09，C-07 经本地库找到资产 → PASS', () => {
+  const name = 'lib-check-stack';
+  const dir = path.join(LIB_DIR, name);
+  write(path.join(dir, 'profile.yaml'), `apiVersion: 1
+profile:
+  name: ${name}
+  type: techstack
+  title: 库内校验栈
+  depends: []
+  description: 库内校验夹具
+  author: demo-author
+  maintainers: [demo-author]
+  version: 1.0.0
+  tier: official
+
+stack:
+  layers: [backend]
+  min_engine: 1.2612.3
+
+assets:
+  rules:
+    - rules/r.md
+`);
+  write(path.join(dir, 'rules/r.md'), '# r\n');
+  const r = core.checkProfile(null, name, { library: true });
+  assert.strictEqual(r.verdict, 'PASS', JSON.stringify(r.checks.filter((c) => c.status !== 'pass')));
+  assert.ok(byId(r, 'C-09').detail.includes('跳过'));
+  // 项目上下文（项目无此栈，本地库有）也能 check 到并 C-07 通过
+  const repo = mkRepo();
+  const r2 = core.checkProfile(repo, name);
+  assert.strictEqual(r2.verdict, 'PASS', JSON.stringify(r2.checks.filter((c) => c.status !== 'pass')));
+});
+
+test('C-01 可选元数据字段格式校验（出现时才校验）', () => {
+  const name = 'lib-meta-bad';
+  const dir = path.join(LIB_DIR, name);
+  write(path.join(dir, 'profile.yaml'), `apiVersion: 1
+profile:
+  name: ${name}
+  type: techstack
+  title: 坏元数据
+  depends: []
+  description: ""
+  author: ""
+  maintainers: [""]
+  version: bad
+  tier: beta
+
+stack:
+  layers: [backend]
+  min_engine: 1.2
+
+assets: {}
+`);
+  const r = core.checkProfile(null, name, { library: true });
+  const c1 = byId(r, 'C-01');
+  assert.strictEqual(c1.status, 'fail');
+  for (const needle of ['description', 'author', 'maintainers', 'version', 'tier', 'min_engine']) {
+    assert.ok(c1.detail.includes(needle), `C-01 应报 ${needle}：${c1.detail}`);
+  }
+  // 不写元数据的最小栈仍合法（可选字段不设必填）
+  const okName = 'lib-minimal';
+  write(path.join(LIB_DIR, okName, 'profile.yaml'), `apiVersion: 1
+profile:
+  name: ${okName}
+  type: techstack
+  title: 最小栈
+  depends: []
+stack:
+  layers: [backend]
+`);
+  assert.strictEqual(byId(core.checkProfile(null, okName, { library: true }), 'C-01').status, 'pass');
+});
+
+test('C-03 不可达 / C-07 资产缺失文案带本地栈库与 stack install 引导', () => {
+  const dir = mkRepo();
+  let y = fs.readFileSync(path.join(dir, 'profiles/demo/profile.yaml'), 'utf8').replace('depends: [stack-a]', 'depends: [ghost-stack]');
+  fs.writeFileSync(path.join(dir, 'profiles/demo/profile.yaml'), y);
+  const c3 = byId(core.checkProfile(dir, 'demo'), 'C-03');
+  assert.strictEqual(c3.status, 'fail');
+  assert.ok(c3.detail.includes('本地栈库'), c3.detail);
+  assert.ok(c3.detail.includes('stack install ghost-stack'), c3.detail);
+
+  const dir2 = mkRepo();
+  fs.rmSync(path.join(dir2, 'profiles/stack-a/rules/r.md'));
+  const c7 = byId(core.checkProfile(dir2, 'demo'), 'C-07');
+  assert.strictEqual(c7.status, 'fail');
+  assert.ok(c7.detail.includes('本地栈库'), c7.detail);
+  assert.ok(c7.detail.includes('旧引擎根'), c7.detail);
 });

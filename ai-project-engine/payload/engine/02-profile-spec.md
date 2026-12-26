@@ -19,7 +19,7 @@
 | 层 | 来源 | 挂载物 | 生命周期 |
 |----|------|--------|---------|
 | L1 引擎核心 | .claude/ + engine/ | 命令/方法论 skills/门控机制/编排 agent | 常驻 |
-| L2 技术栈 profile | profiles/{stack}/（本仓）或引擎随发（bundled 回退，srcRootFor） | 栈 specs/栈 agents/栈 rules/栈 commands | 业务 depends 传导 ⊕ **直选**（组合激活） |
+| L2 技术栈 profile | 项目仓 profiles/{stack}/、本地用户栈库（~/.ai-project-engine/stacks/{stack}/）或旧引擎根只读回退（legacy，srcRootFor） | 栈 specs/栈 agents/栈 rules/栈 commands | 业务 depends 传导 ⊕ **直选**（组合激活） |
 | L3 业务 profile | profiles/{business}/ | 知识注入/业务 skills/业务 rules/工作区 | /profile use 激活，一次一个（组合激活下可空 = 纯栈态） |
 
 **叠加规则**：
@@ -34,8 +34,9 @@
   （ACTIVE_PROFILE='' 且 ACTIVE_STACKS≠∅——doctor D-05 三态之一：纯引擎态/纯栈态/业务态）
 - doctor D-06 判定随之从「depends 与 ACTIVE_STACKS 一致」放宽为「depends ⊆ ACTIVE_STACKS（包含）」：
   直选叠加合法；缺失 depends 仍 warn（组合激活重跑可修复）
-- 引擎随发栈（L2 分发）：项目仓缺失的 techstack 经 bundled 回退合并（listProfiles 标 origin:engine）；
-  .claude/-only 轻仓同样可直选引擎栈
+- 技术栈来源（L2）：项目仓 `profiles/<stack>/` → 本地用户栈库 `<stacks>/<stack>/` → 旧引擎根只读回退（legacy）
+  （listProfiles 的 origin 投影为 project/library/engine，细分看 location；`.claude/`-only 轻仓同样可直选本地栈库里的栈）；
+  引擎与插件不再随发任何栈，缺栈用 `stack install <name>` 或客户端「技术栈广场」安装
 
 ---
 
@@ -51,6 +52,11 @@
 | profile.title | string | ✅ | 人类可读名 |
 | profile.depends | string[] | business 必填 | 仅可依赖 techstack 类型；禁止自依赖/环/传递依赖 business |
 | profile.language | string | ❌ | 默认 zh-CN |
+| profile.description | string | ❌ | 可选（出现时校验）：1..200 字符；技术栈广场卡片/详情的一句话说明 |
+| profile.author | string | ❌ | 可选（出现时校验）：1..80 字符；主作者（GitHub 登录或显示名） |
+| profile.maintainers | string[] | ❌ | 可选（出现时校验）：元素必须是非空字符串 |
+| profile.version | string | ❌ | 可选（出现时校验）：`^\d+\.\d+\.\d+$`；栈自身语义化版本（本地新建默认 `0.1.0`） |
+| profile.tier | enum | ❌ | 可选（出现时校验）：`official` \| `community` |
 
 ### 2.2 business profile 专有字段
 
@@ -71,6 +77,7 @@
 |------|------|------|------|
 | stack.layers | enum[] | ✅ | `backend` \| `frontend` |
 | stack.requires_env | string[] | ✅(可为空) | 激活时校验的环境变量（如 BACKEND_ROOT），缺失→WARN |
+| stack.min_engine | string | ❌ | 可选（出现时校验）：最低引擎版本，`^\d+\.\d+\.\d+$`，按数值逐段比较；缺省视为不限制；官方栈当前为 `1.2612.3` |
 | stack.build.command | string | backend 必填 | 编译验证命令，支持 `{module}` 占位 |
 | stack.build.module_pattern | string | backend 必填 | 模块名模式（如 `{service}-core`） |
 | stack.codegen.orchestrator_agent | path | ✅ | 代码生成编排 agent |
@@ -260,7 +267,7 @@ assets:
 
 | # | 检查项 | 级别 |
 |---|--------|------|
-| C-01 | manifest 可解析、apiVersion 支持、字段符合 §2 schema | FAIL |
+| C-01 | manifest 可解析、apiVersion 支持、字段符合 §2 schema（可选字段出现才校验格式：`profile.description`/`author`/`maintainers`/`version`/`tier` 与 `stack.min_engine`，均不设必填） | FAIL |
 | C-02 | profile.name 与目录名一致、命名合法 | FAIL |
 | C-03 | business 的 depends 可空（空=无栈依赖，纯 CLI 业务先例）；非空时全部可达、类型为 techstack、无环（含纯栈间环） | FAIL |
 | C-04 | knowledge.inject 存在；sections 引用的 index.md 全部存在 | FAIL |
@@ -300,3 +307,4 @@ assets:
 | v2.4 | 2026-09-27 | L2 随插件分发落地：依赖解析含引擎随发栈——项目仓 profiles/ 缺失的 **techstack** 回退引擎根（CLI 所在 engine/cli/lib 上溯三级=引擎根，仓/payload 布局同构）合并（bundled 标记；business 不回退）；栈资产挂载/校验双根解析（项目仓优先）；list 只列项目自有 profile；dogfood 首例（📎 参考示例，历史项目实名）=tinypost/debate-timer → react-vite-web |
 | v2.5 | 2026-12-21 | §6 C-09 注明扫描排除项：激活态文件、测试夹具、构建产物目录（bin/obj/www-dist）——本机编译过客户端后 publish 清单会逐行列出 profiles/<栈>/ 路径，曾让所有栈的 check 误报 FAIL |
 | v2.6 | 2026-12-21 | §6 C-09 再排除 engine/design/ 设计归档：历史设计/报告会引用真实栈名（老栈在引擎仓里 check 全红 21 处命中全在此），归档不挂载进项目仓，不属纯净性范围 |
+| v2.7 | 2026-12-26 | 技术栈去随发、改本地栈库优先级：§1 层表与来源说明改为「项目仓 → 本地栈库 → 旧引擎根只读回退」（引擎与插件不再随发栈）；§2.1 增可选元数据字段 `profile.description`/`author`/`maintainers`/`version`/`tier`；§2.3 增 `stack.min_engine`；§6 C-01 注明可选字段出现才校验格式 |

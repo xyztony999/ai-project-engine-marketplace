@@ -18,7 +18,9 @@ public sealed class CatalogRowVm{
     public string Name {
  get;
  }
-    /// <summary>「{n1} · 引擎随发」行内弱化文字（AddWiz.BundledStack 代该栈 title）。</summary>    
+    /// <summary>行内弱化文字（engine-stack-market D-SM-13.6 / F-4）：按 /api/engine/catalog 条目的 origin 取——
+    /// origin==='engine'（legacy 投影）→ AddWiz.LegacyStack「{n1} · 旧版内置」；其余（library/缺省）→
+    /// AddWiz.BundledStack「{n1} · 本地栈库」（去内置后不再一律标「引擎随发」）。</summary>
 public string Bundled {
  get;
  }
@@ -27,7 +29,9 @@ public string Bundled {
  }
     public CatalogRowVm(CatalogStack s, bool isChecked)    {
         Name = s.Name ?? "";
-        Bundled = S("AddWiz.BundledStack", s.Title ?? "");
+        Bundled = s.Origin == "engine"
+            ? S("AddWiz.LegacyStack", s.Title ?? "")
+            : S("AddWiz.BundledStack", s.Title ?? "");
         Checked = isChecked;
     }
     private static string S(string key, params object?[] args)    {

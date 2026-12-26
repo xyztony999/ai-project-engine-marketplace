@@ -6,7 +6,7 @@ Windows 客户端：全原生 XAML 应用（WebView2 承载页已随第一期骨
 功能模块区设计 `engine/design/engine-gui-project-modules/00-decisions.md`（D-PM-1~13，WinUI 实施记录同目录 12 号）。
 版本检查与启动失败分因设计 `engine/design/engine-gui-update-check/00-decisions.md`（D-UC-1~15，WinUI 实施记录同目录 12 号）。
 **P2–P6 交付总览与逐期真机验收清单：同目录 `29-summary-p2-p6.md`**（Gate 2 四轮终态 PASS）。
-发布主产物已于 v1.1.0 切换到本客户端，并走独立版本线：版本真源 = 本目录 `EngineGuiWinUI.csproj` 的 `<Version>`（当前 1.2612.2），
+发布主产物已于 v1.1.0 切换到本客户端，并走独立版本线：版本真源 = 本目录 `EngineGuiWinUI.csproj` 的 `<Version>`（当前 1.2612.3），
 `client-v*` tag 生成正式 Release，`main` 推送与手动触发只构建并上传 Actions 构建产物（不建 Release，见 `RELEASING.md`）；
 Tauri 壳（`engine/gui/src-tauri/`）已于 2026-12-21 移除，Vue 浏览器工作台已于 2026-12-25 退役（`engine/gui/src`、构建配置与仅前端测试一并删除）；`engine/gui/` 只保留本机服务 `server.js` + `lib/**`。
 
@@ -33,7 +33,10 @@ engine/gui-winui/
                                       #   树四种形态：项目文档（根目录）/ 引擎手册（engine/）/ 链内 profile（业务·激活）/ 链内 profile（技术栈））
     EngineApi.Stacks.cs               # 技术栈域端点与 DTO（第五期：栈清单/详情/引擎目录/新建栈/孵化向导；
                                       #   manifest/report/check 是弱契约 JsonElement，只读 verdict/status 等少量值；
-                                      #   开源：引擎目录 gitUserName + 向导开源载荷 WizardOpenSource 重载）
+                                      #   开源：引擎目录 gitUserName + 向导开源载荷 WizardOpenSource 重载；
+                                      #   engine-stack-market：StackSummary/StackDetail/CatalogStack/Missing* 新字段 + 栈文件读写
+                                      #   GetStackFileAsync/SaveStackFileAsync/RemoveStackAsync + 广场 GetStackMarketAsync/
+                                      #   GetStackMarketDetailAsync/GetStackMarketFileAsync/InstallStackAsync）
     EngineApi.Domains.cs              # 领域域端点与 DTO（第四期：GET …/funcview 唯一端点 + FuncViewParser
                                       #   弱契约容错解析——纯函数、永不抛，形状告警按类别合并记日志）
     Win32FileDialog.cs                # 经典 Win32 文件对话框（GetOpenFileNameW/SHBrowseForFolder 纯 P/Invoke，
@@ -62,18 +65,24 @@ engine/gui-winui/
   ViewModels/ShellViewModel.cs        # 启动状态机 + 主题/语言/功能模块显示形态 + 设置变更通知（CommunityToolkit.Mvvm）
   ViewModels/ProjectListViewModel.cs  # 列表页 VM（汇总带/卡片芯片/升级横幅/移除/一键升级）
                                       #   + 芯片与版本尾注投影 ProjectRowProjection（列表卡与详情页头共用，第二期提炼；
-                                      #   开源芯片按依据来源的悬停说明也在这里）
+                                      #   开源芯片按依据来源的悬停说明也在这里；缺失栈警示文本 ProjectCardMissingStacks 按个数）
   ViewModels/ProjectDetailViewModel.cs  # 详情页头 VM（第二期：标题/副行/芯片/工具钮/内联面板 + 页头四个写操作：
-                                      #   备注 / 改绑 / 重新激活 / 开源标注；OsEditing / OsSaving 与状态说明行）
+                                      #   备注 / 改绑 / 重新激活 / 开源标注；OsEditing / OsSaving 与状态说明行；
+                                      #   engine-stack-market：缺失栈面板文本/可见性（PageDetail.MissingStacks）与 ProjectChange.StackInstalled）
   ViewModels/DocsSectionViewModel.cs  # 文档分区取数与状态（第三期：五端点序号保护/过期丢弃、404 出口、
                                       #   总览行快照比对、树分组纯逻辑、可回放状态）
   ViewModels/DomainsSectionViewModel.cs # 领域分区状态机与取数（第四期：七态状态机/激活签名静默重取/迟到丢弃、
                                       #   funcview 弱契约容错消费、域/层/边纯逻辑投影、可回放状态）
   ViewModels/DomainsGraphLayout.cs    # 领域视图两张图的纯布局函数与调色板（第四期：域间依赖图分层正交路由
                                       #   I1–I7 不变量、对象关系图按深度分列+成环改挂聚合根；无 UI 依赖，§12.4 式自查可独立编译）
-  ViewModels/StacksViewModel.cs       # 技术栈列表 VM（第五期：StackCardVm/UsedByVm 行投影 + StackNavState 带参导航状态）
+  ViewModels/StacksViewModel.cs       # 技术栈列表 VM（第五期：StackCardVm/UsedByVm 行投影 + StackNavState 带参导航状态；
+                                      #   engine-stack-market：两段式 StacksNavState(Market)、MissingStackVm、MarketCardVm（安装/更新/已安装/
+                                      #   不兼容/进行中状态机）、BuildChips 作者/版本/来源芯片固定序、BuildMarket/FilterMarket 纯函数）
   ViewModels/StackDetailViewModel.cs  # 栈资产文件分组/树/引导直达的纯投影 StackFileProjection（第五期）
-  ViewModels/StackWizardViewModel.cs  # 新建技术栈向导 VM（第五期：NAME_RE/ENV_RE 校验、预览五行、CreateStackAsync）
+  ViewModels/StackWizardViewModel.cs  # 新建技术栈向导 VM（第五期：NAME_RE/ENV_RE 校验、预览五行、CreateStackAsync；
+                                      #   engine-stack-market：落点改本地栈库，E-STK-1 提示随服务端语言）
+  ViewModels/StackMarketViewModel.cs  # 技术栈广场详情投影（engine-stack-market D-SM-12.4：MarketActionState 与
+                                      #   StackMarketProjection.Action/MaintainersText/LogicalFiles/RelPath 纯投影）
   ViewModels/IncubateWizardViewModel.cs # 孵化向导 VM（第五期：字段校验、引擎目录、预览五行、字段建议、RunWizardAsync；
                                       #   开源：三步，开源时四步——版权人校验与一句话简介、预览追加开源文件 / 许可证版权人两行、开源载荷）
   Views/
@@ -112,14 +121,24 @@ engine/gui-winui/
                                       #   DomainsSection.xaml(.cs)（领域视图：L1 全景[层框+域间依赖图+图例] ↔
                                       #   L2 域详情[对象清单/鱼骨/聚合根实体卡/关联行]，第四期；Canvas 由布局输出铺元素，
                                       #   条目容器走 FillRepeater「每实例一次赋值」模式——见布局约定）
-    StacksPage.xaml(.cs)              # 技术栈列表页（第五期，页签第二位）：头行 + 栈卡自适应网格 + 态区；
-                                      #   新建走 StackWizardDialog（成功 SetPendingNotice + 直达详情）
-    StackDetailPage.xaml(.cs)         # 技术栈详情页（第五期，二级页）：双请求并行、存在/不存在/未注册/失败四态、
-                                      #   FileViewPane 查看编辑（IdPrefix=StackDetailFile）+ 链接策略（与 P3 同一份）
-    StackWizardDialog.xaml(.cs)       # 新建技术栈向导（第五期，ContentDialog 两步；自绘页脚与关闭钮，不拦 Closing）
+    StacksPage.xaml(.cs)              # 技术栈列表页（第五期，页签第二位）：头行 + 两分段按钮（已安装 / 技术栈广场）+
+                                      #   已安装段（缺栈面板 StacksMissingPanel + 栈卡自适应网格 + 态区）+ 广场段（搜索框/层筛选/
+                                      #   刷新 + StacksMarketStatePanel 三态 + 广场卡网格）；两段切换只切 Visibility，广场首次切入
+                                      #   才懒加载 GET /api/stack-market；安装/更新走 POST /api/stack-market/install；新建走
+                                      #   StackWizardDialog（成功 SetPendingNotice + 直达详情）；StacksNavState(Market) 可直达广场段
+    StackDetailPage.xaml(.cs)         # 技术栈详情页（第五期，二级页）：双请求并行、存在/不存在/失败三态（引擎目录注册面板已删）、
+                                      #   始终 FileViewPane（IdPrefix=StackDetailFile；自建栈 .md 可编辑保存、yaml/json 只读原文，
+                                      #   官方/社区/legacy 只读并显示 StackDetailReadOnlyHint）；头行复制本地栈目录与删除钮
+                                      #   （确认框区分来源；被引用显示 RemoveBlockedPanel + 跳项目；legacy 不显示删除钮）
+    StackMarketDetailPage.xaml(.cs)   # 技术栈广场详情页（engine-stack-market D-SM-12.4，新二级页）：覆写 WindowTitle、
+                                      #   只读信息区（作者/维护者/版本/最低引擎/仓库链接）+ 安装/更新操作钮 + 只读 FileViewPane
+                                      #   文件预览（IdPrefix=StackMarketFile，按 index size/sha256 校验）；不存在/失败态可重试，返回落广场段
+    StackWizardDialog.xaml(.cs)       # 新建技术栈向导（第五期，ContentDialog 两步；自绘页脚与关闭钮，不拦 Closing；落本地栈库）
     Controls/KvPanel.xaml(.cs)        # 两向导预览共用的「键/值」表（第五期 P5 内部件；自身不设 AutomationId）
     Controls/IncubateWizard.xaml(.cs) # 孵化向导面板（第五期，添加页内三步，开源时四步：基本信息/[选许可证]/选栈/预览确认 +
-                                      #   想法文件导入三态；开源开关与许可证步（MIT / Apache-2.0、版权人、一句话简介）；创建成功跳新项目详情）
+                                      #   想法文件导入三态；开源开关与许可证步（MIT / Apache-2.0、版权人、一句话简介）；创建成功跳新项目详情；
+                                      #   选栈行来源文案按 /api/engine/catalog 的 origin：library→AddWiz.BundledStack（本地栈库）、
+                                      #   engine→AddWiz.LegacyStack（旧版内置））
   Strings/{zh-CN,en-US}/Resources.json  # 双语串表（D-WN-5；实施期 resw→JSON 替换，见 LocalizationService.cs 头注）
   tools/
     check-res-keys.mjs                 # 双语串表校验 v2（键集/占位符/en纯净度/与冻结 Vue 字典快照对账/引用完备/零死键/
@@ -135,7 +154,8 @@ engine/gui-winui/
 # 构建（门禁命令，零错误）
 "C:/Program Files/dotnet/dotnet.exe" build engine/gui-winui -c Release
 
-# 发布（单目录自包含；旧 Vue 前端已退役，闭包只带本机服务 server.js + lib/**）
+# 发布（单目录自包含；旧 Vue 前端已退役，闭包只带 engine-manifest.json + engine/cli/{package.json,lib/**} +
+#   engine/gui/{server.js,lib/**} + engine/doc-center/**；不含 profiles/** 技术栈，也不新增 .claude/**）
 "C:/Program Files/dotnet/dotnet.exe" publish engine/gui-winui -c Release -o <独立目录>
 
 # 隔离冒烟（独立目录/端口/Mutex/家目录，绝不触碰用户实例）
@@ -149,9 +169,13 @@ node engine/gui-winui/tools/check-res-keys.mjs
 #   - 末段注册一个临时项目后断言汇总带文本与卡片必须上屏——有项目行的解析只有这条断言覆盖
 #   - 向导段逐步断言页脚按钮次序、第 2 步说明句占位符、点「完成」后对话框必须消失（断言面 A–H 见 Program.cs 头注）
 #   - 第二期起同驱动覆盖「项目详情」（断言面 I–N 见 Program.cs 头注，共 49 行）：详情页头/流水线/历史/状态与操作/
-#     报告面板与 E-07 修复/激活区/备注改绑/落后与不可读等特殊态；夹具 = 随发引擎根 + 向导孵化的临时项目，
+#     报告面板与 E-07 修复/激活区/备注改绑/落后与不可读等特殊态；夹具 = 随发引擎根（无 profiles/，凭 engine-manifest.json
+#     仍可注册为项目根）+ 隔离 home 播种的夹具栈 + 向导孵化的临时项目，
 #   - 第三期起各期断言段逐期追加（行级清单以 Program.cs 头注与 P3Rows/SRows/P5Rows/P6Rows/PMRows/OSRows/UCRows/PFRows 行表为单一事实源）：
 #     P3-01…28（文档分区）、S01–S27（领域视图含 S22–S27 像素采样回归）、P5-A1…H9+D16/D17/D18/G5（栈与向导；
+#     engine-stack-market 改写：栈目录改本地栈库并做逻辑前缀映射 P5LibraryPath、P5-A2 引擎根作纯引擎态项目 fixture、
+#     P5-C4 芯片精确序列 layers→env→assets→作者→版本→来源、P5-C7…C15 走 /api/stacks/:name/file、P5-D7 选栈行文案
+#     按 origin、P5-G2 官方只读用播种夹具 react-vite-web（📎）、P5-G3 自建可编辑、P5-G4 移开本地栈库做空态并 try/finally 还原；
 #     H 段想法导入 13 行因本机文件对话框对 UIA 不可驱动按机器自适应记不覆盖）、P6 段 34 行（en 精确相等/泄漏扫描/
 #     越界扫描，26-impl-p6.md §13）+ F 段 F-RC/F-RC-P 真实鼠标点击回归断言；
 #   - 第七期起追加 PM 段（功能模块，engine-gui-project-modules 00-decisions D-PM-10；`--pmonly` 反向验证专用）：
@@ -184,9 +208,17 @@ node engine/gui-winui/tools/check-res-keys.mjs
 #     P6 终态全量 237 ok / 0 FAIL（Gate 2 第 3/4 轮，2026-12-12 记载）；PM 段并入后本次整包实跑 265 ok / 0 FAIL
 #     （基线 239 + PM-01…PM-26 的 26 行；PM-27…PM-29 可选桩项未做桩记不覆盖 3 行，不计 ok/fail）；OS 段并入后
 #     整包实跑见下方实施记录 `engine/design/engine-gui-project-opensource/12-impl-winui.md`（OS-01…OS-30 共 30 行）；
-#     UC 段并入后的整包实跑与反向验证结果见 `engine/design/engine-gui-update-check/12-impl-winui.md`（UC-01…UC-15）
-#     全部写操作落在隔离 HOME/TEMP（21-impl-p2.md §11）
-powershell -ExecutionPolicy Bypass -File engine/gui-winui/tools/smoke-ui.ps1 [-Port 47797] [-WorkDir <dir>] [-Keep] [-UcOnly] [-PfOnly]
+#     UC 段并入后的整包实跑与反向验证结果见 `engine/design/engine-gui-update-check/12-impl-winui.md`（UC-01…UC-15）；
+#   - engine-stack-market 追加 SM 段（`--smonly` 反向验证专用 / `smoke-ui.ps1 -SmOnly` 透传）：SM-01…SM-16（两分段/已安装卡
+#     芯片固定序与回读、广场卡与搜索/层筛选/空结果/刷新、安装与更新落库校验、广场失败态与已安装段互不影响、广场详情
+#     窗口标题/元信息/仓库链接/只读文件预览、不兼容禁用与详情安装、已安装详情自建可编辑 + 官方只读 + 删除确认/成功/
+#     被引用拒绝并列出项目、缺栈四处入口与一键安装/失败短句、en 逐字与泄漏/越界扫描、收尾）；夹具与桩：Main 在第一次
+#     StartShell 前向隔离 home 的 `.ai-project-engine/stacks/` 播种三枚最小夹具栈（📎 node-nestjs-mongo、vue3-engine 为
+#     local，react-vite-web（📎）为 official 并钉死 files/sha256），本地 `StackMarketStub`（HttpListener）默认空 index，
+#     StartShell 给全部子壳注入 `APE_STACKS_BASE_URL`（默认各段不访问真实栈仓）；旧段 L 的 `Muted()` 按 origin 三分支
+#     （engine/library/其余）且既有段期望同步更新，F2/K/S/P5-D/E/G/P6/PM 复用三夹具栈；全部写操作落在隔离 HOME/TEMP
+#     （21-impl-p2.md §11）；SM 段实跑结果见 `engine/design/engine-stack-market/12-impl-winui.md`（SM-01…SM-16 + 整包 330 ok）
+powershell -ExecutionPolicy Bypass -File engine/gui-winui/tools/smoke-ui.ps1 [-Port 47797] [-WorkDir <dir>] [-Keep] [-UcOnly] [-PfOnly] [-SmOnly]
 ```
 
 注：构建输出（`bin/`）不带 `engine-root`（发布闭包只在 `publish` 时拷入），直接运行构建输出目录里的 exe 会提示
@@ -291,8 +323,11 @@ CommunityToolkit.Mvvm 8.4.0 的 Roslyn 分析器变体不对，见 15-design-p6.
   （`EngineGuiWinUI.pri` 缺失即失败；不得用 `-p:EnableMsixTooling=false` 绕过——产物启动即崩）→ Inno Setup 安装包
   → zip → upload-artifact（保留 90 天）→ Release（仅 `client-v*` tag）。
 - 发版硬约定（见仓库根 `RELEASING.md`）：动到 `engine-root` 闭包（`engine/gui/**`、`engine/cli/lib/**`、
-  `engine/doc-center/**`、`profiles/**`、`engine-manifest.json`）的引擎改动必须随一次 `client-v*` 发版；
+  `engine/cli/package.json`、`engine/doc-center/**`、`engine-manifest.json`）的引擎改动必须随一次 `client-v*` 发版；
   只改 `.claude/` 的引擎发布不需要客户端发版（CI 自动拦截列为后续增量，engine-gui-update-check D-UC-11 / D-UC-15）。
+- 发布闭包不含栈（`profiles/**`）也不新增 `.claude/**`：官方/社区栈在独立栈仓 `ai-project-engine-stacks`，按需装到
+  本地用户栈库；`engine-root` 作为纯引擎态项目 fixture 由 `engine-manifest.json` 标志（`validateRoot` R-1）。CI 的
+  产物存在性检查把 `engine-root/profiles` 纳入「不得存在」断言（`build-winui.yml`），`smoke.ps1` 同样断言其不存在。
 - 改了 `PackageReference` 后：本地 `dotnet restore engine/gui-winui/EngineGuiWinUI.csproj --force-evaluate`
   并入库 `packages.lock.json`，否则 CI 在锁定还原处以 NU1004 失败（已实测）。
 
@@ -302,14 +337,15 @@ CommunityToolkit.Mvvm 8.4.0 的 Roslyn 分析器变体不对，见 15-design-p6.
 <exeDir>/
   EngineGuiWinUI.exe + WinAppSDK/.NET 自包含运行时（pri 含）
   engine-root/                        # 引擎根镜像（引擎根=此目录，非 exeDir 本体，见 01-impl-skeleton.md §D-WN-4）
-    engine-manifest.json
+    engine-manifest.json              # 同时是 validateRoot 认引擎根作项目根的标志（R-1）
     engine/cli/package.json + lib/**  # 引擎 core 闭包（零 npm 依赖）
     engine/gui/server.js + lib/**     # 本机服务（gui→cli 相对 require 与仓库同构）
     engine/doc-center/**              # doccenter.js DC_DIR（仓库源=engine/doc-center）
-    profiles/**                       # 随发栈资产
 ```
 
-全新用户首启零配置：空 `~/.ai-project-engine` → 自动探测命中随发引擎闭包（`source=auto`）。
+发布闭包无 `profiles/**`（技术栈不随客户端分发，按需装进本地用户栈库），也不新增 `.claude/**`。
+全新用户首启零配置：空 `~/.ai-project-engine` → 自动探测命中随发引擎闭包（`source=auto`）；首次打开技术栈页本地栈库为空
+（`GET /api/stacks` 返回 `stacks:[]`），到「技术栈广场」按需安装官方栈。
 
 ## 壳生命周期（D-WN-3）
 
@@ -333,6 +369,9 @@ CommunityToolkit.Mvvm 8.4.0 的 Roslyn 分析器变体不对，见 15-design-p6.
 - 版本检查与启动失败缺引擎的 16 条新键（engine-gui-update-check D-UC-7）全部列进 `tools/check-res-keys.mjs` 的
   `ZH_NATIVE_ONLY`（zh 原生独有的键 en 自由）。R5/R6 原先读 Vue 字典，Vue 浏览器客户端 2026-12-25 退役后改读
   `tools/vue-lang-baseline/{zh-CN,en}.mjs` 冻结快照（15-design-p6.md §4.7 的 R-13 兑现），14 条规则不变。
+- engine-stack-market 本批（D-SM-15）：69 行（62 新增 + 7 改值）、删 7 旧键，键数 530 → **585 键成对**；`ZH_NATIVE_ONLY`
+  再追加 **67 条**（`PageStacks.MarketRefresh` 走 R6 快照不列白名单）；`KEY_PREFIX` 追加 `StackMarket`；`check-res-keys.mjs`
+  实跑输出 `双语串表校验通过（v2）：585 键成对 · 14 条规则通过`。
 
 ## 实施期根因修复（元素级冒烟抓获，02-impl-pages.md §6）
 

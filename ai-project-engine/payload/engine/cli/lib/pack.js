@@ -5,6 +5,7 @@
 //   .claude/rules/engine-rules.md → payload/rules/  .claude/agents/pipeline.md → payload/agents/
 //   engine/ → payload/engine/（含 cli/gui；node_modules 一律排除）
 //   engine-manifest.json → payload/engine-manifest.json（引擎根=payload 根，{engine.*} 槽位语义不变）
+// 技术栈不再随引擎分发：payload 不含 profiles/（独立栈仓按需安装到本地用户栈库，D-SM-6/D-SM-7）。
 // 双壳：zcode（.zcode-plugin/plugin.json）与 claude（.claude-plugin/plugin.json）共享同一 payload 副本。
 
 const fs = require('node:fs');
@@ -25,8 +26,7 @@ function payloadRel(rel) {
   if (r.startsWith('.claude/skills/')) return r.replace(/^\.claude\//, '');
   if (r.startsWith('.claude/rules/')) return r.replace(/^\.claude\//, '');
   if (r.startsWith('.claude/agents/')) return r.replace(/^\.claude\//, '');
-  // 技术栈 profile 随引擎分发（L2 随插件）：profiles/<栈>/ 原样入 payload
-  if (/^profiles\/[a-z][a-z0-9-]*\/$/.test(r)) return r;
+  // 技术栈不再随引擎分发（独立栈仓 + 本地用户栈库）：profiles/ 一律不进 payload
   return null;
 }
 

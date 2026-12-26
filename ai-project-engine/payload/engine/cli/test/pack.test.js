@@ -55,8 +55,20 @@ test('payloadRel：引擎资产映射到 payload 平铺，项目资产不打包'
   nodeAssert.strictEqual(payloadRel('.claude/rules/engine-rules.md'), 'rules/engine-rules.md');
   nodeAssert.strictEqual(payloadRel('.claude/agents/pipeline.md'), 'agents/pipeline.md');
   nodeAssert.strictEqual(payloadRel('profiles/'), null);
-  nodeAssert.strictEqual(payloadRel('profiles/react-vite-web/'), 'profiles/react-vite-web/', 'profiles/<n>/ 映射名称无关——打包与否由 ownership.engine 决定（仅栈列入）');
+  nodeAssert.strictEqual(payloadRel('profiles/react-vite-web/'), null, '技术栈不再随引擎分发——profiles/<n>/ 不进 payload');
   nodeAssert.strictEqual(payloadRel('.claude/settings.json'), null);
+});
+
+test('buildPayload：payload 不含 profiles（即使 ownership.engine 残留 profiles 项也不映射）', () => {
+  const dir = mkRepo();
+  const manifest = JSON.parse(fs.readFileSync(path.join(dir, 'engine-manifest.json'), 'utf8'));
+  manifest.ownership.engine = ['engine-manifest.json', 'engine/', 'profiles/stack-a/'];
+  fs.writeFileSync(path.join(dir, 'engine-manifest.json'), JSON.stringify(manifest, null, 2));
+  write(path.join(dir, 'engine/README.md'), '# 引擎手册\n');
+  const out = fs.mkdtempSync(path.join(os.tmpdir(), 'engine-pack-np-'));
+  buildPayload(dir, out);
+  nodeAssert.ok(!existsUnder(out, 'profiles'), 'payload 不应含 profiles 目录');
+  nodeAssert.ok(!existsUnder(out, path.join('profiles', 'stack-a')), 'payload 不应含栈目录');
 });
 
 test('buildPayload：manifest 驱动组装，node_modules 排除', () => {
@@ -199,6 +211,10 @@ test('market（P4 统一市场）：一个插件目录挂三份清单共享 payl
   const dshSkill = fs.readFileSync(path.join(market, 'skills', name, 'SKILL.md'), 'utf8');
   nodeAssert.match(dshSkill, /^---\nname: [\w-]+\ndescription: .+\n---/m);
   nodeAssert.ok(!dshSkill.includes('../../payload'), 'DSH 技能必须自包含，不得引用插件布局相对路径');
+  // D-SM-10 / DR-03：技术栈意图路由行摘要跟七动词（forget 标注弃用别名），不得残留旧五动词摘要
+  nodeAssert.ok(dshSkill.includes('list/search/install/update/remove/scaffold/adopt') && dshSkill.includes('forget 为弃用别名'),
+    'DSH 技能技术栈意图路由应为七动词摘要（forget 标注弃用别名）');
+  nodeAssert.ok(!dshSkill.includes('list/create/adopt/edit/forget'), 'DSH 技能不得保留旧栈动词摘要');
   nodeAssert.ok(existsUnder(market, path.join('skills', name, 'references', 'commands', 'design.md')));
   nodeAssert.ok(existsUnder(market, path.join('skills', name, 'references', 'skills', 'design', 'SKILL.md')));
   nodeAssert.ok(existsUnder(market, path.join('skills', name, 'references', 'rules', 'engine-rules.md')));

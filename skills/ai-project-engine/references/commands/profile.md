@@ -39,7 +39,7 @@ description: 引擎 Profile 管理 — 创建/校验/激活/摘除业务与技�
 
 1. 校验名称 `^[a-z][a-z0-9-]*$` 且 `profiles/<name>` 不存在
 2. 生成骨架（清单见 `{engine.doc.profile-command-spec}` §2：profile.yaml 模板 + CLAUDE.md 知识骨架 + knowledge/ 四目录 + workspace/ INDEX 模板）
-3. --stack 写入 depends（默认 = profiles/ 下全部技术栈 profile，可显式指定子集）
+3. --stack 写入 depends（默认 = 本地用户栈库（旧引擎根只读回退）+ 项目仓已有的全部技术栈 profile，可显式指定子集）；指定的栈还没安装时提示先 `/stack install <name>` 或到技术栈广场安装（引擎与插件不再预装栈）
 4. 输出下一步指引（填 knowledge → 填 slots → /profile check → /profile use）
 
 ## kb <name> --from <材料路径|--text "粘贴文本"> [--stack a,b]（生成式，LLM 执行）

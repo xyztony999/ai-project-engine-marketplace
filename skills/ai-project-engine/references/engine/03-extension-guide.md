@@ -48,17 +48,19 @@
 2. `stack.codegen`：编排 agent + specs（+ backend 栈的 api_spec）
 3. `stack.validation.rules`：本栈 Gate 2 等价规则集（CRITICAL/WARNING 分级）
 4. backend 栈另需 build 命令；scaffold 可选（含 `params` 默认值，`{profile}` 占位）
+5. 元数据字段（引擎 C-01 里可选、出现时校验格式；栈仓校验必填）：`profile.description`（1..200 字符）、`profile.author`（1..80 字符）、`profile.maintainers`（字符串数组，可选）、`profile.version`（`x.y.z`）、`profile.tier`（`official` \| `community`）、`stack.min_engine`（`x.y.z`，最低引擎版本）。本地自建栈由 `stack scaffold` 写入 `version: 0.1.0` 与可选 `author`，其余字段可稍后补
 
-参考实现：`profiles/node-nestjs-mongo/`。**验收口径**：新栈 profile 激活后，/design 产出的 D3 文档采用新栈规约、/feature 由新栈 agent 执行。
+参考实现：独立栈仓 [`ai-project-engine-stacks`](https://github.com/xyztony999/ai-project-engine-stacks) 的 `stacks/<name>/`（如 `stacks/node-nestjs-mongo/`，📎）；装进本地栈库后在 `%USERPROFILE%/.ai-project-engine/stacks/<name>/`。**验收口径**：新栈 profile 激活后，/design 产出的 D3 文档采用新栈规约、/feature 由新栈 agent 执行。
 
 ### 4.1 栈的归属与纳管（/stack）
 
-技术栈的**分发事实源是引擎仓**：`engine-manifest.json` `ownership.engine` 登记了 `profiles/<栈>/` 的栈随插件分发（pack 携带）。`/stack` 命令族（`engine-cli stack`）管理归属：
+技术栈的**分发事实源是独立栈仓** `ai-project-engine-stacks`（公开，MIT）+ 本机**本地用户栈库**（`%USERPROFILE%/.ai-project-engine/stacks/`）；引擎仓与插件不再携带任何栈（`engine-manifest.json` 不再登记 `profiles/<栈>/`）。要贡献官方/社区栈：在栈仓新增 `stacks/<name>/`，按栈仓 [CONTRIBUTING.md](https://github.com/xyztony999/ai-project-engine-stacks/blob/main/CONTRIBUTING.md) 补元数据（见上第 5 条），跑 `node scripts/build-index.mjs` 后开 PR；栈仓 CI 的 `validate` 与 `engine-contract`（用真实 `engine-cli check` 校验）都绿才合并。`/stack` 命令族（`engine-cli stack`）管理本地归属：
 
-- **create**：无栈项目经本体分析在引擎仓建新栈（scaffold 骨架 + 会话填充 + 自动登记）
-- **adopt**：项目仓内本地栈 → 引擎仓纳管（**move 语义**：原件移入项目仓 `.archived/` 备份；depends / `use --stacks` 引用不变，引擎随发栈回退自动生效；链内占用的栈先 `/profile off`）
-- **edit**：引擎仓内栈的会话式修改（改后 check 收口）
-- **forget**：逆向移除纳管（ownership 去登记 + 目录移入引擎仓 `archived/`，不删除；pack 即刻不再分发）
+- **search / install / update**：从栈仓 `index.json` 找栈并下载到本地栈库（逐文件校验 `size`/`sha256`、原子换入、幂等不降级、校验 `min_engine`）；`update` 只更新官方/社区栈，跳过本地自建与旧版内置
+- **create**：无栈项目经本体分析在**本地栈库**建新栈（`stack scaffold` 骨架 + 会话填充；不写引擎根、不改 `engine-manifest.json`）
+- **adopt**：项目仓内本地栈 → 本地栈库（**move 语义**：原件移入项目仓 `.archived/profiles/<name>-<时间>/` 备份；depends / `use --stacks` 引用不变，本地栈库回退自动生效；链内占用的栈先 `/profile off`；库内同名 → E-STK-6）
+- **edit**：只改本地栈库里的自建栈（改后库上下文 check 收口）；官方/社区栈本地只读，要改就自建新栈或去栈仓贡献
+- **remove**：从本地栈库真删（确认后 `--yes`；被项目引用拒绝并列出项目；旧版内置 legacy 不可删；`forget` 为弃用别名）
 
 ## 5. 历史项目恢复
 

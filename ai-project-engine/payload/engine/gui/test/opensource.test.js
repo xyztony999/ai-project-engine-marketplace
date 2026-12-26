@@ -590,11 +590,8 @@ test('BT-OS-23 模板纯净：四份产物不含 profile 专名，不含真实�
   });
   assert.strictEqual(r.files.length, 4);
   const repoRoot = path.resolve(__dirname, '..', '..', '..');
-  let profileNames = [];
-  try {
-    profileNames = fs.readdirSync(path.join(repoRoot, 'profiles'), { withFileTypes: true })
-      .filter((e) => e.isDirectory()).map((e) => e.name);
-  } catch { /* 无 profiles 目录则只查地址 */ }
+  // 栈名来源改为测试夹具名（D-SM-17.3：引擎仓不再有 profiles/）
+  const profileNames = ['react-vite-web', 'vue3-engine', 'node-nestjs-mongo'];
   const texts = r.files.map((f) => [f, fs.readFileSync(path.join(dir, f), 'utf8')]);
   for (const [f, text] of texts) {
     for (const name of profileNames) assert.ok(!text.includes(name), `${f} 含 profile 专名 ${name}`);

@@ -6,12 +6,15 @@
 
 | 仓库/服务 | 角色 |
 |-----------|------|
-| 引擎源码仓（本仓，公开） | 唯一事实源：`.claude/` 技能命令 + `engine/` 手册与 CLI/GUI + `profiles/` 引擎随发栈 |
-| 插件市场仓（`ai-project-engine-marketplace`，公开） | main 分支 = 打包产物，**CI 自动发布，勿手改**；ZCode/Cursor 都订阅它 |
+| 引擎源码仓（本仓，公开） | 唯一事实源：`.claude/` 技能命令 + `engine/` 手册与 CLI/GUI；不含技术栈（`profiles/` 只属于各项目仓的业务 profile 与项目本地栈） |
+| 独立技术栈仓（`ai-project-engine-stacks`，公开，MIT） | 官方/社区技术栈唯一事实源：`stacks/<name>/` + `index.json`（技术栈广场数据源）；CI 跑 `validate` 与 `engine-contract`，改栈内容不需要发引擎或客户端版本 |
+| 本地用户栈库（本机 `%USERPROFILE%/.ai-project-engine/stacks/`） | 用户本机已安装/自建的栈；桌面客户端「技术栈广场」与 `engine-cli stack install` 按需写入 |
+| 插件市场仓（`ai-project-engine-marketplace`，公开） | main 分支 = 打包产物，**CI 自动发布，勿手改**；ZCode/Cursor 都订阅它（payload 不含技术栈） |
 | Cloudflare Pages（`stack-icons`） | 插件图标公网地址（中性名，不含账号与产品名）；URL 记录在 engine-manifest `brand.png_url` |
+| 官网与文档站（Cloudflare Pages `ai-project-engine`，<https://engine.tonyxyz.com>） | VitePress 站点：中文落地页与 8 章手册、引擎规格、技术栈一览（来自栈仓快照 `website/data/stacks.json`）、下载页；文档正文从 `engine/manual/` 与引擎规格同步。构建、部署与账号安全纪律见仓库根 `website/README.md` |
 | GitHub Releases | 桌面客户端安装包：`client-v*` 正式版（`main` 推送的构建只进 Actions 构建产物，不建 Release；引擎版本 `v*` tag 只发插件/市场，不再发客户端 Release）；客户端关于页会检查 `client-v*` 正式版与 `v*` 引擎 tag |
 
-同事接入 = 市场仓开读权限 → 两端各自添加该 GitHub 市场安装。
+要装插件 = 两端各自添加公开市场仓 `xyztony999/ai-project-engine-marketplace` 安装即可。
 
 ## 2. 发版流程
 
@@ -29,7 +32,7 @@
 
 `v*` tag 触发 `publish-marketplace`：校验 tag=manifest 版本 → 测试 → `pack --target market` → deploy key 推送市场仓 + 同名 tag。**不再触发 WinUI 客户端 Release。**
 
-硬约定：动到 `engine-root` 闭包（`engine/gui/**`、`engine/cli/lib/**`、`engine/doc-center/**`、`profiles/**`、`engine-manifest.json`）的引擎改动必须随一次 `client-v*` 发版，把新闭包装进桌面客户端；只改 `.claude/` 的引擎发布不需要客户端发版（见 [RELEASING.md](../../RELEASING.md)）。
+硬约定：动到 `engine-root` 闭包（`engine/gui/**`、`engine/cli/lib/**`、`engine/cli/package.json`、`engine/doc-center/**`、`engine-manifest.json`）的引擎改动必须随一次 `client-v*` 发版，把新闭包装进桌面客户端；只改 `.claude/` 的引擎发布不需要客户端发版（见 [RELEASING.md](../../RELEASING.md)）。
 
 **客户端发版（WinUI 桌面端，tag `client-v<客户端版本>`）**
 
@@ -39,7 +42,7 @@
 → 打 tag：git tag client-v<版本> && git push origin client-v<版本>
 ```
 
-发版前对照上一条 `client-v*`：动过 `engine-root` 闭包（`engine/gui/**`、`engine/cli/lib/**`、`engine/doc-center/**`、`profiles/**`、`engine-manifest.json`）——即使没改 `engine/gui-winui/`——就要发 `client-v*`，把最新引擎闭包一起带走；只改 `.claude/` 的引擎发布不需要为它发客户端。
+发版前对照上一条 `client-v*`：动过 `engine-root` 闭包（`engine/gui/**`、`engine/cli/lib/**`、`engine/cli/package.json`、`engine/doc-center/**`、`engine-manifest.json`）——即使没改 `engine/gui-winui/`——就要发 `client-v*`，把最新引擎闭包一起带走；只改 `.claude/` 的引擎发布不需要为它发客户端。
 
 `client-v*` tag 触发 `build-winui`：校验 tag=csproj `<Version>` → 串表校验 → 锁定还原 → 自包含发布 → 产物存在性检查 → Inno Setup 安装包 → zip → upload-artifact → 正式 Release（标题带内置引擎版本）；main 推送只构建并上传 Actions 产物、不建 Release。
 
@@ -52,8 +55,7 @@
 | `all`（默认） | payload + zcode/claude/codex 三壳 → `dist/engine-plugin/`（本地试点用） |
 | `market` | 统一市场结构（单插件目录挂三份清单 + 接入脚本）→ CI 用 |
 
-规则：打进 payload 的资产由 `engine-manifest.json` `ownership.engine` 决定——**新随发栈必须登记**
-（`/stack scaffold|adopt` 已自动登记）。
+规则：打进 payload 的资产由 `engine-manifest.json` `ownership.engine` 决定（技能/规则/手册/命令等）。技术栈不在引擎仓，也不打进 payload；插件的 payload 与客户端的 `engine-root` 都不含 `profiles/**`（`pack` / 客户端发布闭包都不会带栈）。
 
 ## 4. 图标与品牌
 
@@ -66,7 +68,7 @@
 ```
 engine-cli doctor          # 激活态对账 D-01~D-14（挂载/状态/注入/磁盘一致性）
 engine-cli check <name>    # 契约校验 C-01~C-11（FAIL 禁止激活）
-engine-cli stack list      # 栈归属与占用一览
+engine-cli stack list      # 本地栈库 + 旧版内置 + 项目本地栈一览（来源/版本/占用）
 ```
 
 ## FAQ
@@ -82,12 +84,18 @@ shell 工作目录停在 `dist/engine-plugin/market` 里锁住了目录——`cd
 构建产物目录（`bin/`、`obj/`）不参与扫描，本机编译过客户端不会因此误报；`engine/design/` 设计归档也不扫（历史记录会引用真实栈名，归档不挂载进项目仓）。
 
 **Q：doctor 的 D-05、D-08、D-12 一起红？**
-激活链里用到的栈不在这次 doctor 所用的引擎副本里：manifest 找不到（D-05）、挂载的源文件不存在（D-08）、这些记录被判为不属于激活链（D-12）。
-两种常见来源：栈只在引擎仓工作区里、还没提交发版（`git status` 能看到未跟踪的 `profiles/<栈>/`）；或者客户端、插件版本落后，内置的引擎副本里还没有这个栈。
-处理：把栈提交并发版（随发栈要登记 `ownership.engine`），再更新客户端或插件。在此之前不要在这个项目上反复点同步。
+激活链里用到的栈在项目仓、本地用户栈库和旧引擎根里都找不到：manifest 找不到（D-05）、挂载的源文件不存在（D-08）、这些记录被判为不属于激活链（D-12）。
+最常见的原因是**缺栈还没安装**（例如换了一台机器，或插件/客户端刚升级不再预装栈）。
+处理：到桌面客户端「技术栈广场」（项目卡/详情/激活区/技术栈页都有缺栈提示与一键安装）或命令行 `engine-cli stack search <关键词>` 找到栈名后 `engine-cli stack install <name> --json`，再回项目侧 `sync` 或重新应用激活。缺栈检测只读本地清单，不会自动联网下载。在此之前不要在这个项目上反复点同步。
 
 **Q：同步报 partial、「有挂载没同步」？**
-同上一条：部分挂载的源文件不在当前引擎副本里。这些记录被跳过，已挂载的文件没动，其余记录照常同步；命令行退出码 2。按 D-08 的提示把栈补进引擎副本后再同步。
+同上一条：部分挂载的源文件在项目仓和本地栈库都找不到，通常是技术栈还没安装。这些记录被跳过，已挂载的文件没动，其余记录照常同步；命令行退出码 2。按 D-08 的提示先 `stack install <name>`（或客户端技术栈广场安装）再同步。
+
+**Q：客户端和插件为什么没有预装技术栈？**
+技术栈统一搬到了独立栈仓 `ai-project-engine-stacks`（官方/社区，公开 MIT），按需安装到本地用户栈库：改栈内容只推栈仓 `main`，不需要发引擎或客户端版本；新用户只在真正用到某个栈时才下载它。首次缺栈用 `/stack install <name>`（或客户端技术栈广场）安装即可。
+
+**Q：本地栈库在哪？**
+`%USERPROFILE%/.ai-project-engine/stacks/`（Windows）。里面 `installed.json` 记录已装栈的来源、版本与文件校验和，每个 `<name>/` 是一个完整栈目录；测试或多环境可用环境变量 `APE_STACKS_DIR`（必须是绝对路径）覆盖。不要手改 `installed.json` 或直接拷目录，安装/更新/删除统一走 `engine-cli stack` 或客户端技术栈页。
 
 **Q：doctor 报 D-11 内容漂移，文件却看不出差别？**
 旧版引擎（1.2.2 及以前）和旧版客户端（1.3.1 及以前）逐字节比较副本和源文件：本机写出的 LF 文件和构建机打包的 CRLF 文件会被当成漂移。
@@ -114,6 +122,7 @@ shell 工作目录停在 `dist/engine-plugin/market` 里锁住了目录——`cd
 - 引擎版本三处同步（`engine-manifest.json` / `engine/cli/package.json` / `engine/gui/package.json`，有测试守着），插件/市场版本跟它走
 - 版本号规则 `大版本.YYMM.PATCH`（如 `1.2612.0` = 2026 年 12 月第 0 次发版；当月每发一次序号加 1，跨月归零；必须是三段纯数字，客户端按三段解析标签）
 - 桌面客户端版本独立，真源 `engine/gui-winui/EngineGuiWinUI.csproj` 的 `<Version>`；tag：引擎 `vX.YYMM.PATCH`（publish-marketplace）、客户端 `client-vX.YYMM.PATCH`（build-winui）；关于页自动检查 GitHub Releases 的 `client-v*` 正式版（草稿与预发布不计）与引擎线 `v*` tag，启动查一次、关于页 30 分钟内复用结果，引擎线高于内置引擎时提示内置引擎落后、建议更新客户端
+- 技术栈版本独立于引擎与客户端：栈自带 `profile.version`（语义化版本）与 `stack.min_engine`（最低引擎版本，三段数字逐段比较）；安装/更新前客户端与 CLI 会比对当前引擎版本，低于下限拒绝并提示升级（读不到引擎版本时跳过并警告），官方栈当前 `min_engine` 为 `1.2612.3`。栈的安装/更新/删除在本地用户栈库（`%USERPROFILE%/.ai-project-engine/stacks/`）完成，不随引擎/插件/客户端版本走
 - `apiVersion: 1` 为 profile 契约主版本
 - 插件模式下项目仓不携带引擎拷贝；复制模式（无插件环境）项目仓含 engine/ 树，`{engine.*}` 槽位语义一致
 

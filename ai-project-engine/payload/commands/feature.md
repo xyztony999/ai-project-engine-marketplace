@@ -12,7 +12,7 @@ description: 一站式后端代码生成：从设计文档生成完整后端代�
 /feature
 ```
 
-前置：已激活 profile（/profile use），且依赖链含后端栈（profiles/ 下 type=techstack 且 stack.layers 含 backend 的 profile）。
+前置：已激活 profile（/profile use），且依赖链含后端栈（项目仓或本地栈库中 `type: techstack` 且 `stack.layers` 含 backend、已在激活链的 profile）。
 
 执行方式：按执行注册表（{engine.doc.pipeline-definition} §6，含 profile execution: 覆盖）确定 backend 阶段的 mode（默认 subagent 委派栈编排 agent）。
 

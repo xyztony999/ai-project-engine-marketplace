@@ -39,6 +39,7 @@ public sealed partial class ProjectDetailPage : PageBase, IDetailSectionHost
     private bool _refreshing;
     private bool _refreshPending;            // 在途时合并为再拉一次
     private ProjectChange _pendingReason;
+    private bool _installingMissing;         // 缺栈一键安装在途（防重入）
 
     private bool IsAlive => _cts is { IsCancellationRequested: false };
 
@@ -73,6 +74,8 @@ public sealed partial class ProjectDetailPage : PageBase, IDetailSectionHost
         DetailOsClosedRadio.Content = S("PageDetail.OsOptClosed");
         DetailOsSaveBtn.Content = S("Common.Save");
         DetailOsCancelBtn.Content = S("Common.Cancel");
+        DetailMissingInstallBtn.Content = S("PageDetail.MissingInstallBtn");
+        DetailMissingMarketLink.Content = S("PageDetail.MissingMarketLink");
         BuildPills();
         Vm.ReapplyTexts();
     }
@@ -280,9 +283,76 @@ public sealed partial class ProjectDetailPage : PageBase, IDetailSectionHost
     /// 合并时只要有一个请求带 ActivationOff 就按 ActivationOff 下发（只有激活分区对它有反应，多给无害）。</summary>
     public void RequestRefresh(ProjectChange reason)
     {
-        _pendingReason = _refreshPending && _pendingReason == ProjectChange.ActivationOff ? ProjectChange.ActivationOff : reason;
+        // 合并：只要有一个请求带 ActivationOff 就按 ActivationOff；否则有一个带 StackInstalled 就按 StackInstalled
+        var merged = reason;
+        if (_refreshPending)
+        {
+            if (_pendingReason == ProjectChange.ActivationOff || reason == ProjectChange.ActivationOff) merged = ProjectChange.ActivationOff;
+            else if (_pendingReason == ProjectChange.StackInstalled || reason == ProjectChange.StackInstalled) merged = ProjectChange.StackInstalled;
+        }
+        _pendingReason = merged;
         _refreshPending = true;
         if (!_refreshing) _ = RefreshLoopAsync();
+    }
+
+    // ---- 页头：缺技术栈一键安装（engine-stack-market D-SM-14.2） ----
+    // 按 missingStacks 顺序逐个 POST /api/stack-market/install {name}；首个失败即停并显示服务端短句（成功的保留）；
+    // 全部（或部分）成功 → 成功消息条 + 重拉总览（StackInstalled → 激活区重取 /profiles），缺栈面板随新数据消失。
+    private async void OnMissingInstallClick(object sender, RoutedEventArgs e)
+    {
+        if (_installingMissing || !IsAlive) return;
+        var names = Vm.MissingStackNames;
+        if (names.Count == 0) return;
+        _installingMissing = true;
+        DetailMissingInstallBtn.IsEnabled = false;
+        var okMsgs = new List<string>();
+        string? failMsg = null;
+        try
+        {
+            foreach (var name in names)
+            {
+                try
+                {
+                    var r = await Api.InstallStackAsync(name);
+                    okMsgs.Add(S("PageStacks.InstalledToast", name, r.Version ?? ""));
+                }
+                catch (Exception ex)
+                {
+                    if (!IsAlive) return;
+                    failMsg = ex is EngineApiException { Local: false } ae
+                        ? ServerRejected(ae, "一键安装缺失技术栈") // i18n-ignore: 诊断日志（不上屏）
+                        : MissingInstallFailed(ex);
+                    break; // 首个失败即停，其余不继续
+                }
+            }
+        }
+        finally
+        {
+            _installingMissing = false;
+            if (IsAlive) DetailMissingInstallBtn.IsEnabled = true;
+        }
+        if (!IsAlive) return;
+        if (failMsg != null) ShowMsg(DetailMsgBar, InfoBarSeverity.Error, failMsg);
+        if (okMsgs.Count == 0) return;
+        if (failMsg == null)
+            ShowMsg(DetailMsgBar, InfoBarSeverity.Success, string.Join(S("Common.SemicolonSeparator"), okMsgs), autoClose: true);
+        // 缺栈面板与激活区复选清单随新数据更新（ActivateSection 对 StackInstalled 重取 /profiles）
+        RequestRefresh(ProjectChange.StackInstalled);
+    }
+
+    private void OnMissingMarketClick(object sender, RoutedEventArgs e) =>
+        Services.Window?.NavigateToStacksMarket();
+
+    private static string ServerRejected(EngineApiException ae, string where)
+    {
+        ServerHost.Log($"{where}（服务端拒绝）: [{ae.StatusCode}] {ae.Message}");
+        return ae.Message;
+    }
+
+    private static string MissingInstallFailed(Exception ex)
+    {
+        FailureText.LogUnexpected(ex, "一键安装缺失技术栈"); // i18n-ignore: 诊断日志（不上屏）
+        return S("PageStacks.ActionFailed");
     }
 
     private async Task RefreshLoopAsync()

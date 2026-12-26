@@ -1,11 +1,13 @@
 'use strict';
 const { t } = require('../../cli/lib/i18n');
-// stack-scaffold.js — 技术栈骨架生成（engine-gui-stacks 01 §3 / 02 §1.3，决策 D-S4/D-S5）
-// 新栈建在引擎仓 profiles/<name>/；模板正文槽位化（零栈专名——C-09 教训内置，新建即 check PASS）。
+// stack-scaffold.js — 技术栈骨架生成（engine-gui-stacks 01 §3 / 02 §1.3，D-S4/D-S5/D-SM-7）
+// 新栈建在本地用户栈库 <stacks>/<name>/（D-SM-13.5）；模板正文槽位化（零栈专名——C-09 教训内置，新建即 check PASS）。
 // 安全：name 经 NAME_RE 白名单（无 ./\ 可构造穿越）；写入前根边界断言。
 
 const fs = require('node:fs');
 const path = require('node:path');
+const os = require('node:os');
+const { spawnSync } = require('node:child_process');
 
 const NAME_RE = /^[a-z][a-z0-9-]{1,31}$/;
 const ENV_RE = /^[A-Z][A-Z0-9_]*$/;
@@ -34,7 +36,27 @@ function normalizeRequest(body) {
     const e = new Error(t('srv.stackScaffold.badEnv', { n1: badEnv })); e.code = 'E-STK-3'; throw e;
   }
   const title = (typeof body.title === 'string' && body.title.trim()) || name;
-  return { name, title, layers, requiresEnv: [...new Set(requiresEnv)] };
+  const authorRaw = typeof body.author === 'string' ? body.author.trim() : '';
+  const author = authorRaw ? Array.from(authorRaw).slice(0, 80).join('') : undefined;
+  return { name, title, layers, requiresEnv: [...new Set(requiresEnv)], ...(author ? { author } : {}) };
+}
+
+// 本机 git user.name（与 lib/scaffold.js 的 gitUserName 同源同算法；读不到返回 null）
+function gitUserName({ cwd, env, timeout } = {}) {
+  try {
+    const r = spawnSync('git', ['config', '--get', 'user.name'], {
+      cwd: cwd || os.homedir(),
+      env: env || process.env,
+      timeout: typeof timeout === 'number' ? timeout : 3000,
+      encoding: 'utf8',
+      windowsHide: true,
+    });
+    if (r.error || r.status !== 0 || typeof r.stdout !== 'string') return null;
+    const name = r.stdout.trim();
+    return name || null;
+  } catch {
+    return null;
+  }
 }
 
 function rulesTemplate(layer) {
@@ -89,7 +111,7 @@ description: 本栈编码规约与生成模板统一技能（随栈激活挂载�
 `;
 }
 
-function profileYaml({ name, title, layers, requiresEnv }) {
+function profileYaml({ name, title, layers, requiresEnv, author }) {
   const rulesRefs = layers.map((l) => `rules/${l}-rules.md`);
   return `apiVersion: 1
 profile:
@@ -97,6 +119,7 @@ profile:
   type: techstack
   title: ${title}
   depends: []
+${author ? `  author: ${author}\n` : ''}  version: 0.1.0
 
 stack:
   layers: [${layers.join(', ')}]${requiresEnv.length ? `\n  requires_env: [${requiresEnv.join(', ')}]` : ''}
@@ -109,12 +132,16 @@ ${rulesRefs.map((r) => `    - ${r}`).join('\n')}
 `;
 }
 
-// 落盘：仅创建（占用预检 E-STK-1）；不激活不触碰项目仓（D-S4）
-function scaffoldStack(engineRoot, req) {
-  const rootAbs = path.resolve(engineRoot);
-  const dir = path.join(rootAbs, 'profiles', req.name);
+// 落盘：仅创建（占用预检 E-STK-1）；不激活不触碰项目仓（D-S4）。
+// baseDir 为本地用户栈库根（D-SM-7/D-SM-10）：写到 <baseDir>/<name>/。
+function scaffoldStack(baseDir, req) {
+  const rootAbs = path.resolve(baseDir);
+  const dir = path.join(rootAbs, req.name);
+  if (!dir.startsWith(rootAbs + path.sep)) {
+    const e = new Error(t('srv.stackScaffold.pathEscapes', { n1: req.name })); e.code = 'E-STK-1'; throw e;
+  }
   if (fs.existsSync(dir)) {
-    const e = new Error(`E-STK-1 已存在：${dir}`); e.code = 'E-STK-1'; throw e;
+    const e = new Error(t('srv.stackScaffold.nameTaken', { n1: req.name })); e.code = 'E-STK-1'; throw e;
   }
   const files = [];
   const w = (rel, content) => {
@@ -132,4 +159,4 @@ function scaffoldStack(engineRoot, req) {
   return { dir, files };
 }
 
-module.exports = { validName, normalizeRequest, scaffoldStack, NAME_RE };
+module.exports = { validName, normalizeRequest, scaffoldStack, gitUserName, NAME_RE };

@@ -1,0 +1,206 @@
+<?xml version="1.0" encoding="utf-8"?>
+<views:PageBase
+    x:Class="EngineGuiWinUI.StackMarketDetailPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:views="using:EngineGuiWinUI"
+    xmlns:local="using:EngineGuiWinUI"
+    xmlns:vm="using:EngineGuiWinUI">
+    <!-- 技术栈广场详情页（engine-stack-market D-SM-12.4；二级页，归属「技术栈」页签）：
+         返回链接（回广场段）→ 标题/副行 + 安装/更新操作钮（状态同广场卡）→ 已安装状态文本 / 不兼容提示 →
+         信息区（作者 / 维护者 / 栈仓库链接 / 版本 / 最低引擎版本 / 说明）→ 文件预览分区（FileViewPane 只读，
+         IdPrefix=StackMarketFile；左侧文件树 + 右侧 Markdown/原文预览；未选文件显示引导）。
+         页面级四态：加载 / 失败（StatePanel Prefix=StackMarketDetail + 重试钮）/ 不存在（404）｜正常。 -->
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- 页级消息条（安装/更新成功自动收；失败手动关；单文件预览失败发正文区，不发这里） -->
+        <InfoBar
+            x:Name="MsgBar"
+            AutomationProperties.AutomationId="StackMarketDetailMsgBar"
+            Grid.Row="0"
+            IsOpen="False"
+            IsClosable="True"
+            Severity="Success" />
+
+        <ScrollViewer
+            Grid.Row="1"
+            HorizontalScrollMode="Disabled"
+            HorizontalScrollBarVisibility="Disabled">
+            <StackPanel Spacing="12" Padding="24,14,24,24">
+
+                <HyperlinkButton
+                    x:Name="BackLink"
+                    AutomationProperties.AutomationId="StackMarketDetailBackLink"
+                    Click="OnBackClick"
+                    HorizontalAlignment="Left" />
+
+                <!-- 不存在态（详情 404 / 广场无此栈） -->
+                <local:AutomationStackPanel
+                    x:Name="MissingPanel"
+                    Orientation="Horizontal"
+                    Spacing="8"
+                    Visibility="Collapsed">
+                    <TextBlock
+                        x:Name="MissingText"
+                        AutomationProperties.AutomationId="StackMarketDetailMissingText"
+                        Style="{StaticResource HintTextBlockStyle}"
+                        VerticalAlignment="Center" />
+                    <HyperlinkButton
+                        x:Name="BackToListLink"
+                        AutomationProperties.AutomationId="StackMarketDetailBackToListLink"
+                        Click="OnBackToListClick"
+                        VerticalAlignment="Center" />
+                </local:AutomationStackPanel>
+
+                <!-- 加载 / 失败态（StatePanel 前缀 StackMarketDetail → StackMarketDetailState / StateText / StateSubText） -->
+                <local:AutomationStackPanel x:Name="StateHost" Spacing="6" Visibility="Collapsed">
+                    <local:StatePanel x:Name="DetailStatePanel" Prefix="StackMarketDetail" Visibility="Collapsed" />
+                    <Button
+                        x:Name="RetryBtn"
+                        AutomationProperties.AutomationId="StackMarketDetailRetryBtn"
+                        Style="{StaticResource QuietButtonStyle}"
+                        Click="OnRetryClick"
+                        HorizontalAlignment="Left"
+                        Visibility="Collapsed" />
+                </local:AutomationStackPanel>
+
+                <!-- 正常态 -->
+                <StackPanel x:Name="NormalPanel" Spacing="12" Visibility="Collapsed">
+                    <!-- 标题行：左 栈名 + 显示名；右 安装/更新操作钮 -->
+                    <Grid ColumnSpacing="12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Spacing="2">
+                            <TextBlock
+                                x:Name="TitleText"
+                                AutomationProperties.AutomationId="StackMarketDetailTitle"
+                                Style="{StaticResource TitleTextBlockStyle}"
+                                TextTrimming="CharacterEllipsis"
+                                MaxLines="1" />
+                            <TextBlock
+                                x:Name="SubText"
+                                AutomationProperties.AutomationId="StackMarketDetailSub"
+                                Style="{StaticResource CaptionTextBlockStyle}"
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                TextTrimming="CharacterEllipsis"
+                                MaxLines="1"
+                                Visibility="Collapsed" />
+                        </StackPanel>
+                        <Button
+                            x:Name="ActionBtn"
+                            AutomationProperties.AutomationId="StackMarketDetailActionBtn"
+                            Grid.Column="1"
+                            Style="{ThemeResource AccentButtonStyle}"
+                            Click="OnActionClick"
+                            VerticalAlignment="Center" />
+                    </Grid>
+
+                    <!-- 已安装状态文本（仅 installed==true 可见；StackMarket.InstalledNote 代已装版本） -->
+                    <TextBlock
+                        x:Name="InstalledNote"
+                        AutomationProperties.AutomationId="StackMarketDetailInstalledNote"
+                        Style="{StaticResource HintTextBlockStyle}"
+                        Visibility="Collapsed" />
+
+                    <!-- 不兼容提示（minEngineVerdict=incompatible 时显示 StackMarket.Incompatible） -->
+                    <TextBlock
+                        x:Name="IncompatibleText"
+                        AutomationProperties.AutomationId="StackMarketDetailIncompatible"
+                        Style="{StaticResource CriticalTextBlockStyle}"
+                        TextWrapping="Wrap"
+                        Visibility="Collapsed" />
+
+                    <!-- 信息区：标签 + 值行（作者 / 维护者 / 栈仓库 / 版本 / 最低引擎版本 / 说明） -->
+                    <StackPanel Spacing="6">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <TextBlock x:Name="AuthorLabel" MinWidth="110" Style="{StaticResource HintTextBlockStyle}" />
+                            <TextBlock
+                                x:Name="AuthorText"
+                                AutomationProperties.AutomationId="StackMarketDetailAuthor"
+                                Style="{StaticResource BodyTextBlockStyle}"
+                                TextWrapping="Wrap" />
+                        </StackPanel>
+                        <StackPanel x:Name="MaintainersRow" Orientation="Horizontal" Spacing="8" Visibility="Collapsed">
+                            <TextBlock x:Name="MaintainersLabel" MinWidth="110" Style="{StaticResource HintTextBlockStyle}" />
+                            <TextBlock
+                                x:Name="MaintainersText"
+                                AutomationProperties.AutomationId="StackMarketDetailMaintainers"
+                                Style="{StaticResource BodyTextBlockStyle}"
+                                TextWrapping="Wrap" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <TextBlock x:Name="SourceLabel" MinWidth="110" Style="{StaticResource HintTextBlockStyle}" />
+                            <HyperlinkButton
+                                x:Name="SourceLink"
+                                AutomationProperties.AutomationId="StackMarketDetailSourceLink"
+                                Click="OnSourceClick"
+                                Padding="0"
+                                VerticalAlignment="Center" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <TextBlock x:Name="VersionLabel" MinWidth="110" Style="{StaticResource HintTextBlockStyle}" />
+                            <TextBlock
+                                x:Name="VersionText"
+                                AutomationProperties.AutomationId="StackMarketDetailVersion"
+                                Style="{StaticResource BodyTextBlockStyle}" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <TextBlock x:Name="MinEngineLabel" MinWidth="110" Style="{StaticResource HintTextBlockStyle}" />
+                            <TextBlock
+                                x:Name="MinEngineText"
+                                AutomationProperties.AutomationId="StackMarketDetailMinEngine"
+                                Style="{StaticResource BodyTextBlockStyle}" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <TextBlock x:Name="DescLabel" MinWidth="110" Style="{StaticResource HintTextBlockStyle}" />
+                            <TextBlock
+                                x:Name="DescText"
+                                AutomationProperties.AutomationId="StackMarketDetailDesc"
+                                Style="{StaticResource BodyTextBlockStyle}"
+                                TextWrapping="Wrap" />
+                        </StackPanel>
+                    </StackPanel>
+
+                    <!-- 文件预览分区（只读）：FileViewPane（代码侧创建，IdPrefix=StackMarketFile；CanEdit 恒 false） -->
+                    <views:SectionBox x:Name="FilesBox" Prefix="StackMarketFiles">
+                        <Grid x:Name="FilesHost">
+                            <ContentControl
+                                x:Name="PaneHost"
+                                IsTabStop="False"
+                                HorizontalContentAlignment="Stretch"
+                                Visibility="Collapsed" />
+
+                            <!-- 引导面板（未选文件）：页面树里常 Collapsed，挂进 FileViewPane 正文区时置 Visible。
+                                 外层用 AutomationContentControl——Border 缺省没有自动化对等项，Id 查不到（README 布局约定） -->
+                            <local:AutomationContentControl
+                                x:Name="GuidePanel"
+                                AutomationProperties.AutomationId="StackMarketFileGuide"
+                                IsTabStop="False"
+                                HorizontalContentAlignment="Stretch"
+                                Visibility="Collapsed">
+                                <Border Style="{StaticResource CardBorderStyle}" Padding="28,24">
+                                    <StackPanel Spacing="8">
+                                        <TextBlock
+                                            x:Name="GuideTitle"
+                                            AutomationProperties.AutomationId="StackMarketGuideTitle"
+                                            Style="{StaticResource BodyStrongTextBlockStyle}" />
+                                        <TextBlock
+                                            x:Name="GuideSub"
+                                            AutomationProperties.AutomationId="StackMarketGuideSub"
+                                            Style="{StaticResource HintTextBlockStyle}" />
+                                    </StackPanel>
+                                </Border>
+                            </local:AutomationContentControl>
+                        </Grid>
+                    </views:SectionBox>
+                </StackPanel>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</views:PageBase>

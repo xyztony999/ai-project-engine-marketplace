@@ -1,5 +1,6 @@
 'use strict';
 // 组合激活（engine-gui-redesign 01 §4.2 / 02 §3.5）：纯栈态 / 业务⊕直选叠加 / E-CMB 参数族 / D-05·D-06 三态与包含
+require('./isolate-home');
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
@@ -7,6 +8,9 @@ const path = require('node:path');
 const core = require('../lib/core');
 const bin = require('../bin/engine-cli.js');
 const { mkRepo, write } = require('./helper');
+const { home } = require('./isolate-home');
+
+const LIB_DIR = path.join(home, '.ai-project-engine', 'stacks');
 
 const readJson = (dir, rel) => JSON.parse(fs.readFileSync(path.join(dir, rel), 'utf8'));
 
@@ -109,15 +113,43 @@ test('activateCombo：不存在的 business → refused（C-01 FAIL 门禁，零
   assert.strictEqual(JSON.parse(fs.readFileSync(path.join(dir, '.claude/settings.json'), 'utf8')).env.ACTIVE_PROFILE, 'demo');
 });
 
-test('activateCombo：引擎随发栈（origin:engine）纯栈激活 → 挂载经 srcRootFor 回退引擎根，doctor 全绿', () => {
+test('activateCombo：本地库 fixture 栈纯栈激活 → 挂载经 srcRootFor 解析到本地库，doctor 全绿', () => {
+  const name = 'combo-lib-stack';
+  write(path.join(LIB_DIR, name, 'profile.yaml'), `apiVersion: 1
+profile:
+  name: ${name}
+  type: techstack
+  title: 本地库组合栈
+  depends: []
+
+stack:
+  layers: [backend]
+
+assets:
+  rules:
+    - rules/cl.md
+`);
+  write(path.join(LIB_DIR, name, 'rules/cl.md'), '# combo lib rule\n');
   const dir = mkRepo({ active: '' });
-  const bundled = core.listProfiles(dir).profiles.filter((p) => p.origin === 'engine' && p.parseOk && p.selectableAsStack);
-  if (!bundled.length) { assert.fail('引擎仓应随发至少一个 techstack 供本用例'); }
-  const r = core.activateCombo(dir, { business: null, stacks: [bundled[0].name] });
+  const libEntry = core.listProfiles(dir).profiles.find((p) => p.name === name);
+  assert.ok(libEntry);
+  assert.strictEqual(libEntry.origin, 'library');
+  assert.strictEqual(libEntry.location, 'library');
+  const r = core.activateCombo(dir, { business: null, stacks: [name] });
   assert.strictEqual(r.status, 'activated');
-  assert.ok(r.mountsRaw.length >= 1, '引擎栈应带 assets 挂载');
+  assert.ok(r.mountsRaw.length >= 1, '库栈应带 assets 挂载');
+  assert.strictEqual(fs.readFileSync(path.join(dir, '.claude/rules/cl.md'), 'utf8'), '# combo lib rule\n');
+  assert.deepStrictEqual(r.missingStacks, []);
   const d = core.doctor(dir);
   assert.strictEqual(d.verdict, 'PASS', JSON.stringify(d.checks.filter((c) => c.status !== 'pass')));
+});
+
+test('activateCombo：引用未安装栈 → 门禁 refused 且报告带 missingStacks', () => {
+  const dir = mkRepo({ active: '' });
+  const r = core.activateCombo(dir, { business: null, stacks: ['ghost-stack'] });
+  assert.strictEqual(r.status, 'refused');
+  assert.ok(Array.isArray(r.missingStacks) && r.missingStacks.includes('ghost-stack'));
+  assert.strictEqual(core.doctor(dir).verdict, 'PASS');
 });
 
 test('bin：use --stacks 纯栈形态 → 退出码 0，输出含组合信息；use --stacks --with 业务叠加', () => {

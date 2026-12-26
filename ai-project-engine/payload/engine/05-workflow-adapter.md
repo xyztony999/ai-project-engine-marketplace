@@ -81,7 +81,7 @@ DSH 默认推荐多代理：它的工作流不能跑命令、不能暂停等用�
 `engine/workflows/pipeline-generic.dwf.ts` 是可直接运行的完整脚本：文件头带 `zcode-workflow` 元数据块与参数声明，槽位不在脚本里写死，运行时由内嵌的解析器从项目仓解析。
 
 - **参数**：`repo`（项目仓根绝对路径，必填）、`module`（必填）、`requirement`（D0 澄清摘要，冷启动必填）、`d0Report`（可选）、`scope`（`full` 默认 / `design-only` 到 Gate 1 止）、`warnPolicy`（`continue` 默认 / `pause`）、`engineRoot`（可选）
-- **槽位解析**：读项目仓 `.claude/settings.json` 的 `ACTIVE_PROFILE` / `ACTIVE_STACKS`（为空时回退业务 profile 的 `depends`），用引擎自带的 manifest 读取器读各 `profile.yaml`：`workspace.*` / `knowledge.*` / `assets.*` 相对业务 profile 根，栈资产项目仓优先、缺失回退引擎随发栈，代码根按栈的 `requires_env` 与 settings 的 env 值解析；引擎根按 manifest 的 `engine.version` 取插件缓存里版本最高的一份，或用 `APE_ENGINE_ROOT` / `engineRoot` 指定。项目仓未激活 profile 时脚本报错退出，不启动任何阶段
+- **槽位解析**：读项目仓 `.claude/settings.json` 的 `ACTIVE_PROFILE` / `ACTIVE_STACKS`（为空时回退业务 profile 的 `depends`），用引擎自带的 manifest 读取器读各 `profile.yaml`：`workspace.*` / `knowledge.*` / `assets.*` 相对业务 profile 根，栈资产项目仓优先、缺失回退本地用户栈库（旧引擎根只读回退），解析经 `core.resolveStackFile`；代码根按栈的 `requires_env` 与 settings 的 env 值解析；引擎根按 manifest 的 `engine.version` 取插件缓存里版本最高的一份，或用 `APE_ENGINE_ROOT` / `engineRoot` 指定。项目仓未激活 profile 时脚本报错退出，不启动任何阶段
 - **与参考模板的差别**：persona 不注入技能全文，而是给「槽位已解析的绑定块 + 方法论文件绝对路径 + 纪律」，由子代理自行读取；栈的 `build.command` 是任意 shell 命令串，由固定的执行器先切到仓根再执行（会话工作区不必是项目仓）；没有后端栈或前端栈时跳过对应分支，两栈都没有或 `scope=design-only` 时在 Gate 1 后结束
 - **运行方式**：`CreateWorkflow` 以 `path` 直接提交，或复制到 `~/.zcode/workflows/`（全局）/ 项目 `.zcode/workflows/` 后用 `saved: { name }` 按名运行；入口的执行方式选择、计划确认与 WARN 策略仍在主会话做，结果经参数传入
 

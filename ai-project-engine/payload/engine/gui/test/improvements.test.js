@@ -1,7 +1,7 @@
 'use strict';
 // engine-gui-improvements 测试（02 §7）：scaffold/pipeline/fixes/history 单测 + wizard/doc/fix/pipeline e2e。
 // e2e 沿用 gui.test.js 手法：fakeHome 重定向（注册表与历史均落临时目录），引擎走真仓自动探测。
-// 📎 全文级参考实现声明（react-vite-web 栈实名）：断言中的栈名为引擎仓现存随发栈的实名依赖（测试对象本身），按 C-09 文件级声明约定放行。
+// 📎 全文级参考实现声明（react-vite-web 栈实名）：断言中的栈名为本地栈库夹具栈的实名依赖（测试对象本身，由隔离家目录 .ai-project-engine/stacks 播种），按 C-09 文件级声明约定放行。
 
 const test = require('node:test');
 const assert = require('node:assert');
@@ -12,6 +12,33 @@ const os = require('node:os');
 const fakeHome = fs.mkdtempSync(path.join(os.tmpdir(), 'engine-gui-home-'));
 process.env.USERPROFILE = fakeHome;
 process.env.HOME = fakeHome;
+
+// 本地用户栈库 fixture（D-SM-17.3）：catalog 与孵化向导的栈来源（不再依赖引擎仓 profiles/）
+const fixtureStack = (name, layer) => {
+  const dir = path.join(fakeHome, '.ai-project-engine', 'stacks', name);
+  fs.mkdirSync(path.join(dir, 'rules'), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'profile.yaml'), `apiVersion: 1
+profile:
+  name: ${name}
+  type: techstack
+  title: ${name} fixture
+  depends: []
+  description: ${name} 测试夹具
+  author: fixture-author
+  maintainers: [fixture-author]
+  version: 1.0.0
+
+stack:
+  layers: [${layer}]
+
+assets:
+  rules:
+    - rules/${layer}-rules.md
+`);
+  fs.writeFileSync(path.join(dir, 'rules', `${layer}-rules.md`), `# ${layer} rules fixture\n`);
+};
+fixtureStack('react-vite-web', 'frontend');
+fixtureStack('vue3-engine', 'frontend');
 
 const { createServer } = require('../server.js');
 const scaffold = require('../lib/scaffold.js');
@@ -228,11 +255,12 @@ test('e2e：settings 双新键（theme/onboarded）+ 首启向导标记', async 
 
 // ---------- 技术栈管理（engine-gui-stacks） ----------
 
-test('stack-scaffold：骨架/槽位化（零专名）/校验', () => {
+test('stack-scaffold：骨架/槽位化（零专名）/校验（落本地栈库根）', () => {
   const ss = require('../lib/stack-scaffold.js');
   const engineRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'eng-'));
-  const req = ss.normalizeRequest({ name: 'demo-stack', title: '演示栈', layers: ['frontend'], requiresEnv: ['DEMO_ROOT'] });
+  const req = ss.normalizeRequest({ name: 'demo-stack', title: '演示栈', layers: ['frontend'], requiresEnv: ['DEMO_ROOT'], author: 'demo-author' });
   const sc = ss.scaffoldStack(engineRoot, req);
+  assert.strictEqual(sc.dir, path.join(engineRoot, 'demo-stack'), '骨架应落 baseDir/<name>（本地栈库布局）');
   for (const f of ['profile.yaml', 'rules/frontend-rules.md', 'skills/stack-specs/SKILL.md']) {
     assert.ok(sc.files.includes(f), `缺 ${f}`);
   }
@@ -243,34 +271,57 @@ test('stack-scaffold：骨架/槽位化（零专名）/校验', () => {
   }
   const yamlText = fs.readFileSync(path.join(sc.dir, 'profile.yaml'), 'utf8');
   assert.match(yamlText, /requires_env: \[DEMO_ROOT\]/);
-  // 校验分支
+  assert.match(yamlText, /version: 0\.1\.0/);
+  assert.match(yamlText, /author: demo-author/);
+  // 校验分支（E-STK-1 走 t('srv.stackScaffold.nameTaken')）
   assert.throws(() => ss.normalizeRequest({ name: 'Bad!' }), (e) => e.code === 'E-STK-2');
   assert.throws(() => ss.normalizeRequest({ name: 'ok-name', layers: ['db'] }), (e) => e.code === 'E-STK-3');
   assert.throws(() => ss.normalizeRequest({ name: 'ok-name', requiresEnv: ['bad-env'] }), (e) => e.code === 'E-STK-3');
-  assert.throws(() => ss.scaffoldStack(engineRoot, ss.normalizeRequest({ name: 'demo-stack' })), (e) => e.code === 'E-STK-1');
-  // 新建即 check PASS（真 core 旁证：临时引擎根 + 槽位化模板）
+  assert.throws(() => ss.scaffoldStack(engineRoot, ss.normalizeRequest({ name: 'demo-stack' })), (e) => e.code === 'E-STK-1' && e.message.includes('本地栈库已存在同名栈'));
+  // 新建即 check PASS（库上下文：临时根当作本地栈库）
   const core = require('../../cli/lib/core.js');
-  const req2 = ss.normalizeRequest({ name: 'demo-stack2', layers: ['backend', 'frontend'] });
-  ss.scaffoldStack(engineRoot, req2);
-  const chk = core.checkProfile(engineRoot, req2.name);
-  assert.strictEqual(chk.verdict, 'PASS', JSON.stringify(chk.checks.filter((c) => c.status !== 'pass')));
+  const prevDir = process.env.APE_STACKS_DIR;
+  process.env.APE_STACKS_DIR = engineRoot;
+  try {
+    const req2 = ss.normalizeRequest({ name: 'demo-stack2', layers: ['backend', 'frontend'] });
+    ss.scaffoldStack(engineRoot, req2);
+    const chk = core.checkProfile(null, req2.name, { library: true });
+    assert.strictEqual(chk.verdict, 'PASS', JSON.stringify(chk.checks.filter((c) => c.status !== 'pass')));
+  } finally {
+    if (prevDir === undefined) delete process.env.APE_STACKS_DIR; else process.env.APE_STACKS_DIR = prevDir;
+  }
 });
 
-test('e2e：stacks 清单/详情/新建错误分支（真引擎，只读不落盘）', async () => {
+test('e2e：stacks 清单/详情/新建错误分支（本地库 fixture，只读不落盘）', async () => {
   await withServer(async (base) => {
-    // 清单：真栈在列（本 server 注册表为空 → usedBy 空数组仍为字段）
+    // 清单：本地库 fixture 栈在列（本 server 注册表为空 → usedBy 空数组仍为字段）；engine.stacksDir 指向隔离 home
     const list = await api(base, 'GET', '/api/stacks');
     assert.strictEqual(list.status, 200, JSON.stringify(list.data).slice(0, 200));
+    assert.strictEqual(list.data.engine.stacksDir, path.join(fakeHome, '.ai-project-engine', 'stacks'));
+    assert.ok(Array.isArray(list.data.missing));
     const names = list.data.stacks.map((s) => s.name);
-    assert.ok(names.includes('react-vite-web') && names.includes('vue3-engine'), `真栈应在列：${names}`);
+    assert.ok(names.includes('react-vite-web') && names.includes('vue3-engine'), `fixture 栈应在列：${names}`);
     assert.ok(list.data.stacks.every((s) => Array.isArray(s.usedBy) && s.assets));
+    const rv = list.data.stacks.find((s) => s.name === 'react-vite-web');
+    assert.strictEqual(rv.location, 'library');
+    assert.strictEqual(rv.source, 'local');
+    assert.strictEqual(rv.author, 'fixture-author');
+    assert.strictEqual(rv.version, '1.0.0');
+    assert.strictEqual(rv.editable, true);
+    assert.strictEqual(rv.minEngineVerdict, 'compatible');
     // 详情
     const d = await api(base, 'GET', '/api/stacks/react-vite-web');
     assert.strictEqual(d.status, 200);
     assert.ok(d.data.stack.files.some((f) => f.startsWith('profiles/react-vite-web/')));
+    assert.strictEqual(d.data.stack.source, 'local');
+    assert.strictEqual(d.data.stack.location, 'library');
+    assert.strictEqual(d.data.stack.editable, true);
+    assert.strictEqual(d.data.stack.dir, path.join(fakeHome, '.ai-project-engine', 'stacks', 'react-vite-web'));
     assert.strictEqual((await api(base, 'GET', '/api/stacks/no-such-stack')).status, 404);
-    // 新建错误分支（正向路径会写真引擎仓，由 stack-scaffold 单测覆盖——e2e 不落盘）
+    // 新建错误分支（正向路径会写隔离 home 本地库，由 stack-scaffold 单测覆盖——e2e 不落盘）
     assert.match((await api(base, 'POST', '/api/stacks', { name: 'Bad!' })).data.error, /E-STK-2/);
-    assert.match((await api(base, 'POST', '/api/stacks', { name: 'vue3-engine' })).data.error, /E-STK-1/);
+    const dup = await api(base, 'POST', '/api/stacks', { name: 'react-vite-web' });
+    assert.match(dup.data.error, /E-STK-1/);
+    assert.ok(dup.data.error.includes('本地栈库已存在同名栈'), dup.data.error);
   });
 });

@@ -1,14 +1,15 @@
 'use strict';
-// lib/yaml 极简 YAML 子集解析器：真实 profile.yaml 回归 + 边界与报错
+// lib/yaml 极简 YAML 子集解析器：固定夹具（D-SM-17.2：不再读引擎仓 profiles/）+ 边界与报错
 const test = require('node:test');
 const assert = require('node:assert');
 const path = require('node:path');
 const yaml = require('../lib/yaml');
 
 const REPO_ROOT = path.resolve(__dirname, '..', '..', '..');
+const FIXTURES = path.join(__dirname, 'fixtures', 'yaml');
 
-test('真实 profile.yaml：node-nestjs-mongo（流式数组/引号值/键后注释）', () => {
-  const m = yaml.parseFile(path.join(REPO_ROOT, 'profiles', 'node-nestjs-mongo', 'profile.yaml'));
+test('夹具 profile.yaml：node-nestjs-mongo（流式数组/引号值/键后注释）', () => {
+  const m = yaml.parseFile(path.join(FIXTURES, 'node-nestjs-mongo.yaml'));
   assert.deepStrictEqual(m.stack.layers, ['backend']);
   assert.deepStrictEqual(m.stack.requires_env, ['BACKEND_ROOT']);
   assert.strictEqual(m.stack.build.command, 'npm run build');
@@ -27,8 +28,8 @@ test('真实 profile.yaml：node-nestjs-mongo（流式数组/引号值/键后注
   assert.deepStrictEqual(m.assets.rules, ['rules/node-rules.md']);
 });
 
-test('真实 profile.yaml：vue3-engine（值后注释）', () => {
-  const m = yaml.parseFile(path.join(REPO_ROOT, 'profiles', 'vue3-engine', 'profile.yaml'));
+test('夹具 profile.yaml：vue3-engine（值后注释）', () => {
+  const m = yaml.parseFile(path.join(FIXTURES, 'vue3-engine.yaml'));
   assert.strictEqual(m.profile.name, 'vue3-engine');
   assert.strictEqual(m.stack.build.command, 'pnpm typecheck'); // 引号值 + 尾注释
   assert.deepStrictEqual(m.stack.validation.rules, ['rules/frontend-rules.md', 'rules/selfcheck.md']);

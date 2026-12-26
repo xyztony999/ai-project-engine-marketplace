@@ -77,7 +77,8 @@ public async Task<CreateOutcome> CreateAsync(CancellationToken ct = default)    
             return new CreateOutcome(true, r.Name, notice, null);
         }
         catch (EngineApiException ex)        {
-            // 服务端短句原样显示（E-STK 系；E-STK-1 是服务端硬编码中文，未走 i18n——照原样）            
+            // 服务端短句原样显示（E-STK 系；E-STK-1 走 srv.stackScaffold.nameTaken，中英随服务端语言——照原样；
+            //   引擎仓储点已改本地用户栈库，D-SM-13.5）            
 if (!ex.Local) return new CreateOutcome(false, null, null, ex.Message);
             FailureText.LogUnexpected(ex, "新建技术栈（载荷契约）"); // i18n-ignore: 诊断日志（不上屏）
 return new CreateOutcome(false, null, null, S("Wizard.CreateFailed"));

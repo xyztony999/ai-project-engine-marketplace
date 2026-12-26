@@ -49,7 +49,7 @@ function buildCodexSkills(outDir) {
       '项目 .claude/settings.json、.claude/.profile-mounts.json 和 CLAUDE.md 是引擎兼容状态，由 CLI 维护。',
       'Codex 不会自动加载这些文件。执行阶段前读取项目 CLAUDE.md 的 Profile 绑定节、',
       '.claude/settings.json 与挂载记录，显式加载激活链的规则、知识注入、技能和 agent 文件。',
-      '业务 profile 从项目 profiles/ 解析；项目缺少的内置栈从 payload/profiles/ 解析。',
+      '业务 profile 从项目 profiles/ 解析；技术栈来自本地用户栈库（~/.ai-project-engine/stacks），缺栈用 engine-cli stack install <name> 从独立栈仓安装（或客户端技术栈广场）。',
       `读取 ../../payload/${source}，按其中流程执行当前用户输入。`,
       '其中 $ARGUMENTS 表示本次技能调用的用户参数；/profile、/design 等表示相应工作流，使用对应技能或直接读取其文件。',
       '遇到调用 pipeline agent，读取 ../../payload/agents/pipeline.md 并执行编排流程。',

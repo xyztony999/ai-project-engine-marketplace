@@ -295,6 +295,26 @@ public sealed partial class MainWindow : Window
         RootFrame.Navigate(entry.PageType, state);
     }
 
+    /// <summary>技术栈广场详情页进入（engine-stack-market D-SM-12.4 / §3.3）：带栈名的状态对象导航。
+    /// 归属页签高亮与窗口标题在 Navigated 里随动（与 NavigateToStack 同一路径）。</summary>
+    public void NavigateToMarketStack(StackMarketNavState state)
+    {
+        var entry = NavigationRegistry.Find(NavigationRegistry.StackMarketDetailTag);
+        if (entry == null)
+        {
+            ServerHost.Log($"技术栈广场详情页未登记（StackMarketDetailTag；stack={state.Name}）");
+            return;
+        }
+        RootFrame.Navigate(entry.PageType, state);
+    }
+
+    /// <summary>直达技术栈页的「技术栈广场」段（D-SM-12.1 / §3.3）：项目详情「去技术栈广场」与广场详情返回链接
+    /// 都走这里；带 StacksNavState(Market:true) 导航，页签高亮在 Navigated 里随归属页签同步。</summary>
+    public void NavigateToStacksMarket()
+    {
+        RootFrame.Navigate(typeof(StacksPage), new StacksNavState(Market: true));
+    }
+
     /// <summary>重新 Navigate 到当前页并回放它的状态（语言切换、首启向导完成后用；D-WN-13.3）——
     /// 带参数的页面（如详情页的项目 id）无参重建会丢参数，所以把 CaptureState() 作为参数再传入。</summary>
     private void RebuildCurrentPage()

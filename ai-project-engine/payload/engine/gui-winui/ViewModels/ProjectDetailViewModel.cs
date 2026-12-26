@@ -10,8 +10,9 @@ using System.Text.Json;
 using Microsoft.UI.Xaml;
 
 /// <summary>分区写操作后上抛的原因（IProjectSection.SetRow 的 reason）。一般写操作发 Overview；off 成功发 ActivationOff
-/// ——只有激活分区对它有反应（重新取 profiles 并复位选择），其余分区忽略。</summary>
-public enum ProjectChange { Overview, ActivationOff }
+/// ——只有激活分区对它有反应（重新取 profiles 并复位选择），其余分区忽略；StackInstalled（engine-stack-market
+/// D-SM-14.2）= 页头「一键安装」缺栈成功后发——激活分区重取 /profiles 让新装栈出现在复选清单（不改 ActivationOff 语义）。</summary>
+public enum ProjectChange { Overview, ActivationOff, StackInstalled }
 
 /// <summary>项目详情页的导航状态（带参导航的不可变 record，D-WN-13.2）：至少含项目 id；Sections = 各分区的
 /// CaptureState() 返回值（键 = 分区 id），无参重建（语言切换、向导完成后）时回放用。</summary>
@@ -66,6 +67,17 @@ public sealed partial class ProjectDetailViewModel : ObservableObject
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ErrorVis))]
     public partial string ErrorText { get; set; } = "";
+
+    /// <summary>缺技术栈面板文本（engine-stack-market D-SM-14.2）：PageDetail.MissingStacks 代逗号连接的栈名；
+    /// 空串 = 面板折叠。</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(MissingStacksVis))]
+    public partial string MissingStacksText { get; set; } = "";
+
+    /// <summary>当前行缺栈名列表（一键安装逐个调用的顺序源）。</summary>
+    public IReadOnlyList<string> MissingStackNames { get; private set; } = Array.Empty<string>();
+
+    public Visibility MissingStacksVis => MissingStacksText.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
 
     /// <summary>不可读行（总览行带 error）。</summary>
     [ObservableProperty]
@@ -183,6 +195,9 @@ public sealed partial class ProjectDetailViewModel : ObservableObject
 
         IsError = row.IsError;
         ErrorText = row.Error ?? "";
+        var missing = row.IsError ? Array.Empty<string>() : (row.MissingStacks ?? Array.Empty<string>());
+        MissingStackNames = missing;
+        MissingStacksText = missing.Length > 0 ? S("PageDetail.MissingStacks", string.Join(", ", missing)) : "";
         // 详情页头的 doctor 芯片没有悬停提示（对齐 Vue 详情，V-13；列表卡才有）
         Chips = ProjectRowProjection.BuildChips(row, doctorTip: false);
         OnPropertyChanged(nameof(OsBtnText));
@@ -199,6 +214,9 @@ public sealed partial class ProjectDetailViewModel : ObservableObject
         OnPropertyChanged(nameof(OsBtnText));
         OnPropertyChanged(nameof(OsStateText));
         OnPropertyChanged(nameof(SubTipOrNull));
+        MissingStacksText = MissingStackNames.Count > 0
+            ? S("PageDetail.MissingStacks", string.Join(", ", MissingStackNames))
+            : "";
     }
 
     // ---- 页头三个写操作（DetailView.vue:44-99）----

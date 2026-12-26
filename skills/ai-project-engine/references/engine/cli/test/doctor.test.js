@@ -1,5 +1,6 @@
 'use strict';
 // core.doctor：健康态 + 各类漂移态对账
+require('./isolate-home');
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
@@ -199,6 +200,29 @@ test('D-14 引擎清单：健康 pass / 插件模式 pass / 复制模式与无�
   const bad = mkRepo();
   write(path.join(bad, 'engine-manifest.json'), '{"apiVersion": 9}');
   assert.strictEqual(byId(core.doctor(bad), 'D-14').status, 'fail');
+});
+
+test('D-05 缺栈（本地栈库未安装）→ FAIL 且带 stack install 引导；activation.missingStacks 列出', () => {
+  const dir = mkRepo({ active: '', stacks: [] });
+  fs.rmSync(path.join(dir, 'profiles/stack-a'), { recursive: true, force: true });
+  const s = readSettings(dir);
+  s.env.ACTIVE_PROFILE = 'demo';
+  s.env.ACTIVE_STACKS = 'stack-a';
+  writeSettings(dir, s);
+  const report = core.doctor(dir);
+  const d05 = byId(report, 'D-05');
+  assert.strictEqual(d05.status, 'fail');
+  assert.ok(d05.detail.includes('stack install stack-a'), d05.detail);
+  assert.ok(report.activation.missingStacks.some((m) => m.name === 'stack-a' && m.why.includes('depends')));
+});
+
+test('D-08 源缺失文案带 stack install 引导（旧引擎根/库内都没有该栈资产）', () => {
+  const dir = mkRepo();
+  fs.rmSync(path.join(dir, 'profiles/stack-a/skills/sk-a'), { recursive: true });
+  const report = core.doctor(dir);
+  const d08 = byId(report, 'D-08');
+  assert.strictEqual(d08.status, 'fail');
+  assert.ok(d08.detail.includes('stack install'), d08.detail);
 });
 
 test('symlink 模式：形态与指向正确 → PASS（环境不支持符号链接时跳过）', { skip: (() => {

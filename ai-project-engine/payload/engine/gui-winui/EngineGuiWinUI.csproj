@@ -3,8 +3,9 @@
      分层：Program/App（入口）+ Infrastructure（服务托管/单实例/Job/HTTP 客户端/本地化/系统选择器）
      + ViewModels（CommunityToolkit.Mvvm）+ Views（MainWindow/页面）+ Strings（双语 JSON 串表；resw→JSON 的
      实施期替换见 Infrastructure/LocalizationService.cs 头注与 02-impl-pages.md §5，P6 起由 tools/check-res-keys.mjs v2 护航）。
-     发布闭包=引擎闭包（D-WN-4）：exe + engine-manifest.json + engine/cli/** + profiles/** + gui/ 服务
-     + cli/lib 闭包 + doc-center/——全新用户首启自动探测命中（selfRoot()=exeDir 命中 engine-manifest.json）。 -->
+     发布闭包=引擎闭包（D-WN-4；engine-stack-market D-SM-16 去内置）：exe + engine-manifest.json + engine/cli/**
+     + gui/ 服务 + cli/lib 闭包 + doc-center/——不再内置 profiles/**（官方栈在独立栈仓，按需安装到本地用户栈库
+     %USERPROFILE%\.ai-project-engine\stacks\）；全新用户首启自动探测命中（selfRoot()=exeDir 命中 engine-manifest.json）。 -->
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
@@ -29,7 +30,7 @@
     <SelfContained>true</SelfContained>
     <PublishSingleFile>false</PublishSingleFile>
     <!-- 客户端版本（独立于引擎版本；关于页「客户端版本」行读程序集版本；发版 tag client-vX.YYMM.PATCH 须与这里一致） -->
-    <Version>1.2612.2</Version>
+    <Version>1.2612.3</Version>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>latest</LangVersion>
@@ -73,7 +74,8 @@
          engine-root/engine/cli/package.json + lib/**   # 引擎 core 闭包（零 npm 依赖，196K 实测）
          engine-root/engine/gui/server.js + lib/**      # 本机服务（'../cli/lib/i18n' → engine/cli/lib，同仓库）
          engine-root/engine/doc-center/**          # doccenter.js DC_DIR（仓库源=engine/doc-center，非仓库根）
-         engine-root/profiles/**                   # 随发栈资产（237K 实测）
+       （engine-stack-market D-SM-16：发布闭包不含 profiles/**，也不新增 .claude/**；技术栈来自独立栈仓
+         ai-project-engine-stacks 按需安装到本地用户栈库）
        （移除）www-dist/**、mermaid/dist、highlight.js——原生客户端不消费（D-WN-4.1）。 -->
   <ItemGroup>
     <None Include="..\..\engine-manifest.json" Link="engine-root\engine-manifest.json" CopyToPublishDirectory="PreserveNewest" />
@@ -82,7 +84,6 @@
     <None Include="..\gui\server.js" Link="engine-root\engine\gui\server.js" CopyToPublishDirectory="PreserveNewest" />
     <None Include="..\gui\lib\**\*" Link="engine-root\engine\gui\lib\%(RecursiveDir)%(Filename)%(Extension)" CopyToPublishDirectory="PreserveNewest" />
     <None Include="..\doc-center\**\*" Link="engine-root\engine\doc-center\%(RecursiveDir)%(Filename)%(Extension)" CopyToPublishDirectory="PreserveNewest" />
-    <None Include="..\..\profiles\**\*" Link="engine-root\profiles\%(RecursiveDir)%(Filename)%(Extension)" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

@@ -3,9 +3,9 @@
 AI 工程化引擎：从需求到代码的端到端流水线。**纯引擎仓**——业务知识库以 profile 形式接入，一次激活一个。
 
 ```
-引擎核心(流水线 D0-D4/B1-B7/F1-F4/Gate门控/状态追踪)     ← .claude/ + engine/
-   ⊕ 技术栈Profile(×N：以 profiles/ 下 type=techstack 为准)  ← profiles/
-   ⊕ 业务Profile(未来项目)                                 ← profiles/{name}/，一次激活一个
+引擎核心(流水线 D0-D4/B1-B7/F1-F4/Gate门控/状态追踪)          ← .claude/ + engine/
+   ⊕ 技术栈Profile(×N：本地用户栈库〔技术栈广场按需安装〕/ 项目仓 techstack) ← ~/.ai-project-engine/stacks/ · profiles/
+   ⊕ 业务Profile(未来项目)                                      ← profiles/{name}/，一次激活一个
 ```
 
 ## 文档导航
@@ -26,7 +26,7 @@ AI 工程化引擎：从需求到代码的端到端流水线。**纯引擎仓**�
 
 - **接入新项目** → 03-extension-guide.md §1（七步）
 - **演进流水线/门控** → 01-pipeline-definition.md
-- **接入新技术栈** → 03-extension-guide.md §4
+- **接入新技术栈** → 03-extension-guide.md §4（写进独立栈仓 `ai-project-engine-stacks`，或本地用户栈库自建）
 - **profile 管理客户端** → `node engine/cli/bin/engine-cli.js help`（doctor/list；见 `engine/cli/README.md`）
 
 > 老版「文档中心」已于 2026-11-09 复活（`engine/doc-center/`）并接入工作台：工作台「文档视图」与 `/doc-center/` 独立页（完整功能视图）双入口。

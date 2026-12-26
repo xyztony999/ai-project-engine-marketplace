@@ -12,15 +12,17 @@ const { t, initLang, resolveLang, normalizeLang } = require('../lib/i18n');
 const usageText = () => t('cli.usage');
 
 function parseArgs(argv) {
-  const args = { command: null, name: null, root: null, out: null, target: 'all', stacks: null, withBusiness: null, json: false, version: false, force: false, title: null, layers: null, requiresEnv: null, stackTarget: null, lang: null, apply: false, tag: false, set: null, errors: [] };
+  const args = { command: null, name: null, root: null, out: null, target: 'all', stacks: null, withBusiness: null, json: false, version: false, force: false, yes: false, stackVersion: null, title: null, layers: null, requiresEnv: null, stackTarget: null, lang: null, apply: false, tag: false, set: null, errors: [] };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--json') args.json = true;
     else if (a === '--version') args.version = true;
     else if (a === '--force') args.force = true;
+    else if (a === '--yes') args.yes = true;
     else if (a === '--apply') args.apply = true;
     else if (a === '--tag') args.tag = true;
     else if (a === '--set') { const v = argv[++i]; if (!v) { args.errors.push(t('cli.args.setRequired')); break; } args.set = v; }
+    else if (a === '--stack-version') { const v = argv[++i]; if (!v) { args.errors.push(t('cli.args.stackVersionRequired')); break; } args.stackVersion = v; }
     else if (a === '--lang') args.lang = argv[++i] ?? null;
     else if (a === '--target') args.target = argv[++i];
     else if (a === '--out') args.out = argv[++i];
@@ -148,6 +150,108 @@ function renderAction(report) {
   return lines.join('\n');
 }
 
+const STACK_EXIT_2 = new Set(['E-STK-11', 'E-STK-12', 'E-STK-13', 'E-STK-14']);
+
+function stackExitCode(code) {
+  if (STACK_EXIT_2.has(code)) return 2;
+  if (/^E-STK-\d+$/.test(code || '')) return 3;
+  return 3;
+}
+
+function emitStackError(args, verb, e, err, out) {
+  const code = e && e.code ? String(e.code) : null;
+  let message = (e && e.message) || String(e);
+  let errText = message;
+  let exit;
+  if (/^E-STK-\d+$/.test(code || '')) {
+    if (!message.startsWith(`${code} `)) errText = `${code} ${message}`;
+    exit = stackExitCode(code);
+  } else if (e instanceof core.RootError || e instanceof core.CheckUsageError) {
+    exit = 3;
+  } else {
+    message = t('cli.err.stack', { n1: verb, n2: message });
+    errText = message;
+    exit = 2;
+  }
+  if (args.json) {
+    out(JSON.stringify({
+      ok: false,
+      error: { code: code || (e instanceof core.RootError ? 'E-STK-ROOT' : 'E-STK-ERR'), message },
+    }, null, 2));
+  } else {
+    err(errText);
+  }
+  return exit;
+}
+
+function renderStackReport(report, args, verb, out) {
+  if (args.json) {
+    out(JSON.stringify(report, null, 2));
+    return report.status === 'refused' ? 2 : 0;
+  }
+  if (report.status === 'refused') {
+    out(JSON.stringify(report, null, 2));
+    return 2;
+  }
+  const lines = [];
+  if (verb === 'list') {
+    lines.push(`engine-cli stack list · root: ${report.root || '∅'}` + (report.engineRoot ? t('cli.stack.engineRoot', { n1: report.engineRoot }) : ''));
+    lines.push(t('cli.stack.listState', { n1: report.activation.active || '∅', n2: report.activation.stacks.join(', ') }));
+    lines.push('');
+    for (const s of report.stacks) {
+      const mark = s.location === 'library' ? '+' : s.location === 'legacy' ? '#' : ' ';
+      lines.push(t('cli.stack.row', {
+        n1: mark,
+        n2: String(s.name).padEnd(20),
+        n3: (s.layers || []).join(','),
+        n4: ` · ${s.source}`,
+        n5: s.inChain ? t('cli.stack.inChain', { n1: s.inChain }) : '',
+        n6: s.ok ? '' : t('cli.stack.manifestError', { n1: s.error }),
+      }));
+    }
+    lines.push('', t('cli.stack.legend'));
+  } else if (verb === 'search') {
+    lines.push(`engine-cli stack search · ${report.stacks.length} · ${report.repo}${report.query ? ` · ${report.query}` : ''}`);
+    for (const s of report.stacks) {
+      lines.push(`${s.installed ? '*' : ' '} ${String(s.name).padEnd(20)} ${s.version} ${s.tier} ${s.author}${s.updateAvailable ? ' (update)' : ''}`);
+    }
+  } else if (verb === 'install') {
+    if (report.status === 'installed') lines.push(t('cli.stack.installed', { n1: report.name, n2: report.version }));
+    else if (report.status === 'already-installed') lines.push(t('cli.stack.alreadyInstalled', { n1: report.name, n2: report.version }));
+    else if (report.usedBy && report.usedBy.length) lines.push(t('cli.stack.updatedInUse', { n1: report.name, n2: report.version, n3: report.usedBy.length }));
+    else lines.push(t('cli.stack.updated', { n1: report.name, n2: report.version }));
+  } else if (verb === 'update') {
+    if (report.name) {
+      if (report.status === 'up-to-date') lines.push(t('cli.stack.upToDate', { n1: report.name, n2: report.version }));
+      else if (report.usedBy && report.usedBy.length) lines.push(t('cli.stack.updatedInUse', { n1: report.name, n2: report.to, n3: report.usedBy.length }));
+      else lines.push(t('cli.stack.updated', { n1: report.name, n2: report.to }));
+    } else {
+      lines.push(`engine-cli stack update · ${report.status}`);
+      for (const r of report.results || []) lines.push(`  ${r.name}: ${r.status}${r.version ? ` ${r.version}` : ''}`);
+    }
+  } else if (verb === 'remove' || verb === 'forget') {
+    lines.push(t('cli.stack.removed', { n1: report.name, n2: report.source }));
+    if (report.deprecatedNote) lines.push(report.deprecatedNote);
+  } else if (verb === 'scaffold') {
+    lines.push(`engine-cli stack scaffold · ${report.status} · ${report.name} · ${report.dir}`);
+    lines.push(t('cli.render.gateCheck', { n1: report.check.summary.pass, n2: report.check.summary.warn, n3: report.check.summary.fail }));
+    if (report.next) lines.push(report.next);
+  } else if (verb === 'adopt') {
+    lines.push(`engine-cli stack adopt · ${report.status} · ${report.name} → ${report.movedTo}`);
+    lines.push(t('cli.render.gateCheck', { n1: report.check.summary.pass, n2: report.check.summary.warn, n3: report.check.summary.fail }));
+    if (report.next) lines.push(report.next);
+  }
+  if (report.warnings && report.warnings.length) {
+    lines.push('', t('cli.action.warnsTitle'));
+    for (const w of report.warnings) lines.push(`  [${w.code || w.why || 'W'}] ${w.message || w.why || ''}`);
+  }
+  if (report.recovery && Array.isArray(report.recovery.actions) && report.recovery.actions.length) {
+    lines.push(t('cli.stack.recovery', { n1: report.recovery.actions.map((a) => `${a.action}:${a.name}`).join(', ') }));
+  }
+  out(lines.join('\n'));
+  return 0;
+}
+
 function main(argv, io) {
   const out = (io && io.out) || ((s) => console.log(s));
   const err = (io && io.err) || ((s) => console.error(s));
@@ -159,7 +263,12 @@ function main(argv, io) {
     else { err(t('cli.args.langInvalid', { n1: args.lang }) + '\n\n' + usageText()); return 3; }
   }
   if (args.errors.length) {
-    err(args.errors.join('\n') + '\n\n' + usageText());
+    const msg = args.errors.join('\n');
+    if (args.command === 'stack' && args.json) {
+      out(JSON.stringify({ ok: false, error: { code: 'E-STK-USAGE', message: msg + '\n\n' + t('cli.stack.usage') } }, null, 2));
+      return 3;
+    }
+    err(msg + '\n\n' + (args.command === 'stack' ? t('cli.stack.usage') : usageText()));
     return 3;
   }
   if (args.version) {
@@ -248,34 +357,33 @@ function main(argv, io) {
       return report.verdict === 'FAIL' ? 2 : report.verdict === 'WARN' ? 1 : 0;
     }
     case 'stack': {
-      const { stackList, stackScaffold, stackAdopt, stackForget } = require('../lib/stack');
-      const verbs = { list: stackList, scaffold: stackScaffold, adopt: stackAdopt, forget: stackForget };
-      const verb = args.name;
-      if (!verb || !verbs[verb]) { err(t('cli.stack.usage')); return 3; }
-      let report;
+      const stackLib = require('../lib/stack');
+      const rawVerb = args.name;
+      const verbAlias = { delete: 'remove', uninstall: 'remove' };
+      const verb = verbAlias[rawVerb] || rawVerb;
+      const known = ['list', 'search', 'install', 'update', 'remove', 'forget', 'scaffold', 'adopt'];
+      if (!verb || !known.includes(verb)) {
+        const msg = t('cli.stack.usage');
+        if (args.json) out(JSON.stringify({ ok: false, error: { code: 'E-STK-USAGE', message: msg } }, null, 2));
+        else err(msg);
+        return 3;
+      }
+      const finish = (report) => renderStackReport(report, args, verb, out);
+      const fail = (e) => emitStackError(args, verb, e, err, out);
+      let result;
       try {
-        if (verb === 'list') report = verbs[verb](args.root);
-        else if (verb === 'scaffold') report = verbs[verb](args.root, { name: args.stackTarget, title: args.title, layers: args.layers, requiresEnv: args.requiresEnv });
-        else report = verbs[verb](args.root, args.stackTarget);
+        if (verb === 'list') result = finish(stackLib.stackList({ root: args.root }));
+        else if (verb === 'search') result = Promise.resolve(stackLib.stackSearch({ query: args.stackTarget, root: args.root })).then(finish, fail);
+        else if (verb === 'install') result = Promise.resolve(stackLib.stackInstall({ name: args.stackTarget, stackVersion: args.stackVersion, root: args.root })).then(finish, fail);
+        else if (verb === 'update') result = Promise.resolve(stackLib.stackUpdate({ name: args.stackTarget || null, root: args.root })).then(finish, fail);
+        else if (verb === 'remove') result = finish(stackLib.stackRemove({ name: args.stackTarget, yes: args.yes, root: args.root }));
+        else if (verb === 'forget') result = finish(stackLib.stackForget({ name: args.stackTarget, yes: args.yes, root: args.root }));
+        else if (verb === 'scaffold') result = finish(stackLib.stackScaffold({ name: args.stackTarget, title: args.title, layers: args.layers, requiresEnv: args.requiresEnv }));
+        else if (verb === 'adopt') result = finish(stackLib.stackAdopt({ name: args.stackTarget, root: args.root }));
       } catch (e) {
-        if (e instanceof core.RootError || e instanceof core.CheckUsageError) { err(e.message); return 3; }
-        if (/^E-STK-\d$/.test(e.code || '')) { err(`${e.code} ${e.message}`); return 3; }
-        err(t('cli.err.stack', { n1: verb, n2: e.message }));
-        return 2;
+        result = fail(e);
       }
-      if (args.json) out(JSON.stringify(report, null, 2));
-      else if (verb === 'list') {
-        const lines = [`engine-cli stack list · root: ${report.root}` + (report.engineRoot ? t('cli.stack.engineRoot', { n1: report.engineRoot }) : ''),
-          t('cli.stack.listState', { n1: report.activation.active || '∅', n2: report.activation.stacks.join(', ') }), ''];
-        for (const s of report.stacks) {
-          lines.push(t('cli.stack.row', { n1: s.source === 'bundled' ? '#' : s.source === 'local' ? ' ' : '+', n2: s.name.padEnd(20), n3: s.layers.join(','), n4: s.distributed ? t('cli.stack.distributed') : t('cli.stack.notDistributed'), n5: s.inChain ? t('cli.stack.inChain', { n1: s.inChain }) : '', n6: s.ok ? '' : t('cli.stack.manifestError', { n1: s.error }) }));
-        }
-        lines.push('', t('cli.stack.legend'));
-        out(lines.join('\n'));
-      } else {
-        out(JSON.stringify(report, null, 2)); // scaffold/adopt/forget 报告字段语义强，统一 JSON 呈现再由调用方转述
-      }
-      return report.status === 'refused' ? 2 : 0;
+      return result;
     }
     case 'release': {
       const { planRelease, applyRelease, commitRelease } = require('../lib/release');
@@ -349,5 +457,5 @@ module.exports = { main, usageText };
 // 进程内调用方（测试/GUI server）不走此入口——测试天然钉扎默认 zh-CN，server 自行 initLang(settings.lang)。
 if (require.main === module) {
   initLang(resolveLang(process.env));
-  process.exit(main(process.argv.slice(2)));
+  Promise.resolve(main(process.argv.slice(2))).then((code) => process.exit(code));
 }

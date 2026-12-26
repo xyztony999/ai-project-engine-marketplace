@@ -21,13 +21,19 @@ using System.Text.RegularExpressions;
 
 /// <summary>GET .../profiles 的 result（core.js listProfiles，:553-585 实读）。
 /// <para>界面取数口径（ActivateSection.vue:19-20）：业务 = parseOk &amp;&amp; type=="business"；
-/// 栈 = parseOk &amp;&amp; type=="techstack" &amp;&amp; selectableAsStack。</para></summary>
-public sealed record ProfilesResult(ProfilesActivation Activation, List<ProfileItem> Profiles);
+/// 栈 = parseOk &amp;&amp; type=="techstack" &amp;&amp; selectableAsStack。</para>
+/// engine-stack-market（D-SM-11.2 / D-SM-14.1）：顶层新增 missingStacks:[{name,why[]}]（激活链引用的未安装
+/// 技术栈；老服务端缺键时 null，消费端按空数组防御）。</summary>
+public sealed record ProfilesResult(ProfilesActivation Activation, List<ProfileItem> Profiles, List<MissingStack>? MissingStacks = null);
+
+/// <summary>激活链引用的一个缺失技术栈（D-SM-14.1）：name + why（active|depends|mounts）。</summary>
+public sealed record MissingStack(string Name, string[]? Why = null);
 
 /// <summary>当前激活态（以 settings 为准）：active 是业务名，未激活是空串。</summary>
 public sealed record ProfilesActivation(string Active, string[] Stacks);
 
-/// <summary>一枚档案。type 解析失败时为 null；origin: project=本仓，engine=引擎随发栈（项目仓没有的 techstack 从引擎根合并）。</summary>
+/// <summary>一枚档案。type 解析失败时为 null；origin（D-SM-6 / §2.1）：project=项目仓，library=本地用户栈库，
+/// engine=旧引擎根只读回退（兼容旧客户端的投影；location 区分 library|legacy）。</summary>
 public sealed record ProfileItem(
     string Name,
     string? Type,

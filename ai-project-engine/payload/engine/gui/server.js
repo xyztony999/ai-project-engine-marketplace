@@ -17,6 +17,11 @@ const pipelineLib = require('./lib/pipeline');
 const history = require('./lib/history');
 const fixes = require('./lib/fixes');
 const stackScaffold = require('./lib/stack-scaffold');
+const stackFiles = require('./lib/stack-files');
+const md = require('./lib/md');
+const stackStore = require('../cli/lib/stack-store');
+const stackMarket = require('../cli/lib/stack-market');
+const stackLib = require('../cli/lib/stack');
 const domains = require('./lib/domains');
 const doccenter = require('./lib/doccenter');
 const { t, initLang, resolveLang, lang } = require('../cli/lib/i18n');
@@ -175,56 +180,197 @@ function projectAction(handler, histAction) {
   };
 }
 
-// ---- 技术栈管理（engine-gui-stacks 02 §2）：辅助函数 ----
+// ---- 技术栈管理（D-SM-11/D-SM-14）：辅助函数 ----
 
-// 栈清单：manifest + 资产计数 + usedBy（各注册项目激活态并集）
-function stackSummaries(core, engineRoot) {
-  const entries = core.readManifests(engineRoot);
-  const usedByAll = new Map(); // stackName -> [{id, note, root}]
-  for (const p of registry.list()) {
-    if (p.error) continue;
+// 栈清单元数据投影（profile.yaml 可选字段 + 来源/位置 + minEngineVerdict）
+function stackMetaFor(entry, engineVersion) {
+  const m = entry.ok && entry.manifest ? entry.manifest : {};
+  const p = m.profile || {};
+  const st = m.stack || {};
+  const minEngine = typeof st.min_engine === 'string' ? st.min_engine : null;
+  const verdict = stackMarket.minEngineVerdict(minEngine, engineVersion);
+  const loc = entry.location;
+  const source = loc === 'legacy' ? 'legacy' : (entry.source || (entry.meta && entry.meta.source) || 'local');
+  return {
+    title: entry.ok ? (p.title || entry.name) : '',
+    description: p.description || null,
+    author: p.author || null,
+    maintainers: Array.isArray(p.maintainers) ? p.maintainers : [],
+    version: p.version || entry.version || null,
+    minEngine,
+    minEngineVerdict: verdict,
+    source,
+    location: loc,
+    layers: entry.ok && Array.isArray(st.layers) ? st.layers : [],
+    requiresEnv: entry.ok && Array.isArray(st.requires_env) ? st.requires_env : [],
+    installedAt: entry.installedAt || (entry.meta && entry.meta.installedAt) || null,
+    editable: loc === 'library' && source === 'local',
+    parseOk: entry.ok,
+    parseError: entry.ok ? null : (entry.error || t('srv.parse.failed')),
+  };
+}
+
+function countsFor(dir) {
+  const counts = { rules: 0, skills: 0, agents: 0 };
+  for (const kind of Object.keys(counts)) {
     try {
-      const act = core.readActivation(p.root);
-      const stacks = new Set([...(act.settingsStacks || []), ...(act.mountsStacks || [])]);
-      for (const s of stacks) {
-        if (!usedByAll.has(s)) usedByAll.set(s, []);
-        usedByAll.get(s).push({ id: p.id, note: p.note, root: p.root });
+      const d = path.join(dir, kind);
+      for (const ent of fs.readdirSync(d, { withFileTypes: true })) {
+        if (ent.isDirectory() || ent.isFile()) counts[kind]++; // 文件计 1；目录（如 skills/<name>-specs）计 1
+      }
+    } catch { /* 目录不存在 → 0 */ }
+  }
+  return counts;
+}
+
+// 合并清单（library 优先于 legacy）：只列本地栈库 + 旧引擎根，不列项目业务 profile
+function mergedInventory(core, engineRoot) {
+  const inv = core.readStackInventory(engineRoot);
+  const map = new Map();
+  for (const [name, ent] of inv.legacy) map.set(name, ent);
+  for (const [name, ent] of inv.library) map.set(name, ent);
+  return [...map.values()].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+}
+
+function findInventoryEntry(core, name) {
+  const inv = core.readStackInventory(core.engineSelfRoot());
+  if (inv.library.has(name)) return inv.library.get(name);
+  if (inv.legacy.has(name)) return inv.legacy.get(name);
+  return null;
+}
+
+function sourceOfEntry(entry) {
+  if (!entry) return null;
+  if (entry.location === 'legacy') return 'legacy';
+  return entry.source || (entry.meta && entry.meta.source) || 'local';
+}
+
+function stackSummariesNew(core, engineRoot) {
+  const engineVersion = stackMarket.currentEngineVersion(core);
+  const inv = core.readStackInventory(engineRoot);
+  const map = new Map();
+  for (const [name, ent] of inv.legacy) map.set(name, ent);
+  for (const [name, ent] of inv.library) map.set(name, ent);
+  const entries = [...map.values()].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+  const out = [];
+  for (const entry of entries) {
+    const meta = stackMetaFor(entry, engineVersion);
+    out.push({
+      name: entry.name,
+      title: meta.title,
+      description: meta.description,
+      author: meta.author,
+      maintainers: meta.maintainers,
+      version: meta.version,
+      minEngine: meta.minEngine,
+      minEngineVerdict: meta.minEngineVerdict,
+      source: meta.source,
+      location: meta.location,
+      layers: meta.layers,
+      requiresEnv: meta.requiresEnv,
+      assets: countsFor(entry.dir),
+      usedBy: stackLib.usedByFor(core, entry.name),
+      installedAt: meta.installedAt,
+      editable: meta.editable,
+      parseOk: meta.parseOk,
+      parseError: meta.parseError,
+    });
+  }
+  return { stacks: out, metaError: inv.metaError || null };
+}
+
+function listStackFiles(dir, name) {
+  const files = [];
+  const walk = (absDir, relDir) => {
+    let entries;
+    try { entries = fs.readdirSync(absDir, { withFileTypes: true }); } catch { return; }
+    for (const ent of entries) {
+      const rel = relDir ? `${relDir}/${ent.name}` : ent.name;
+      if (ent.isDirectory()) walk(path.join(absDir, ent.name), rel);
+      else if (ent.isFile() && /\.(md|yaml|json)$/.test(ent.name)) files.push(`profiles/${name}/${rel}`);
+    }
+  };
+  walk(dir, '');
+  return files.sort();
+}
+
+// 各注册项目缺栈聚合（只读本地清单，不联网）
+function missingAggregate(core) {
+  const map = new Map();
+  for (const p of registry.list()) {
+    try {
+      const lp = core.listProfiles(p.root);
+      for (const m of lp.missingStacks || []) {
+        if (!map.has(m.name)) map.set(m.name, []);
+        map.get(m.name).push({ id: p.id, root: p.root, note: p.note });
       }
     } catch { /* 项目不可读跳过 */ }
   }
-  const countsFor = (name) => {
-    const counts = { rules: 0, skills: 0, agents: 0 };
-    const base = path.join(engineRoot, 'profiles', name);
-    for (const kind of Object.keys(counts)) {
-      try {
-        const d = path.join(base, kind);
-        for (const ent of fs.readdirSync(d, { withFileTypes: true })) {
-          counts[kind]++; // 文件计 1；目录（如 skills/<name>-specs）计 1
-        }
-      } catch { /* 目录不存在 → 0 */ }
-    }
-    return counts;
-  };
-  const out = [];
-  for (const [name, entry] of entries) {
-    const p = entry.manifest && entry.manifest.profile;
-    if (!p || p.type !== 'techstack') continue;
-    const stack = (entry.manifest && entry.manifest.stack) || {};
-    out.push({
-      name,
-      title: entry.ok ? (p.title || name) : '',
-      layers: Array.isArray(stack.layers) ? stack.layers : [],
-      requiresEnv: Array.isArray(stack.requires_env) ? stack.requires_env : [],
-      assets: countsFor(name),
-      usedBy: usedByAll.get(name) || [],
-      parseOk: entry.ok,
-      parseError: entry.ok ? null : (entry.error || t('srv.parse.failed')),
-    });
-  }
-  return out.sort((a, b) => a.name.localeCompare(b.name));
+  return [...map.entries()]
+    .sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))
+    .map(([name, projects]) => ({ name, projects }));
 }
 
-// 引擎仓注册项 id（栈文件查看/编辑复用 docs 端点用；D-S6）
+// 市场条目投影（GET /api/stack-market*）
+function marketItem(s, inst, engineVersion) {
+  const installed = !!inst;
+  const instMeta = inst && inst.meta ? inst.meta : null;
+  const instVersion = inst
+    ? ((instMeta && instMeta.version) || (inst.ok && inst.manifest && inst.manifest.profile && inst.manifest.profile.version) || null)
+    : null;
+  const instSource = inst ? inst.source : null;
+  const verdict = stackMarket.minEngineVerdict(s.minEngine, engineVersion);
+  return {
+    name: s.name,
+    title: s.title,
+    description: s.description,
+    author: s.author,
+    maintainers: Array.isArray(s.maintainers) ? s.maintainers : [],
+    version: s.version,
+    tier: s.tier,
+    minEngine: s.minEngine || null,
+    minEngineVerdict: verdict,
+    layers: s.layers || [],
+    requiresEnv: s.requiresEnv || [],
+    installed,
+    installedVersion: instVersion,
+    updateAvailable: installed && instSource !== 'local' && stackMarket.compareVersion(s.version, instVersion) > 0,
+    compatible: verdict !== 'incompatible',
+    ...(verdict === 'unknown' ? { minEngineWarning: true } : {}),
+  };
+}
+
+function sendMarketError(res, e, name, kind) {
+  if (!e) return sendJson(res, 500, { ok: false, error: 'unknown error' });
+  const r = e.reason;
+  if (r === 'notFound' || r === 'versionNotFound' || r === 'badName') {
+    return sendJson(res, 404, { ok: false, error: t('srv.market.notFound', { n1: name }) });
+  }
+  if (r === 'localNameTaken') return sendJson(res, 400, { ok: false, error: t('srv.stacks.installNameTaken', { n1: name }) });
+  if (r === 'minEngine') return sendJson(res, 400, { ok: false, error: t('srv.market.minEngine', { n1: e.minEngine, n2: e.currentVersion }) });
+  if (r === 'localNotManaged') return sendJson(res, 400, { ok: false, error: t('srv.stacks.updateNotManaged') });
+  if (r === 'legacy') return sendJson(res, 400, { ok: false, error: t('srv.stacks.legacyReadOnly') });
+  if (r === 'notInstalled') return sendJson(res, 404, { ok: false, error: t('srv.stacks.notInstalled') });
+  if (e.code === 'E-STK-11') {
+    if (kind === 'preview') return sendJson(res, 502, { ok: false, error: t('srv.market.filePreviewFailed') });
+    if (kind === 'market') return sendJson(res, 502, { ok: false, error: t('srv.market.fetchFailed') });
+    return sendJson(res, 502, { ok: false, error: t('srv.market.downloadFailed') });
+  }
+  if (e.code === 'E-STK-12') {
+    if (kind === 'market') return sendJson(res, 502, { ok: false, error: t('srv.market.badIndex') });
+    if (r === 'indexBad') {
+      if (kind === 'install') return sendJson(res, 502, { ok: false, error: t('srv.market.badIndex') });
+      return sendJson(res, 502, { ok: false, error: t('srv.market.badPayload') });
+    }
+    return sendJson(res, 502, { ok: false, error: t('srv.market.badPayload') });
+  }
+  if (e.code === 'E-STK-4' || e.code === 'E-STK-8' || e.code === 'E-STK-9') {
+    return sendJson(res, 400, { ok: false, error: e.message });
+  }
+  return sendJson(res, e.statusCode || 500, { ok: false, error: e.message });
+}
+
+// 引擎仓注册项 id（兼容字段；栈文件读写不再依赖引擎目录注册项）
 function engineProjectId() {
   const info = engineInfo();
   if (!info.ok) return null;
@@ -244,7 +390,7 @@ const ROUTES = [
       return sendJson(res, 400, { ok: false, error: t('srv.os.openSourceInvalid') });
     }
     try {
-      const abs = getCore().validateRoot(body.root); // 锚定：必须是引擎仓（.claude/ 或 profiles/）
+      const abs = getCore().validateRoot(body.root); // 锚定：项目仓或引擎根（.claude/、profiles/ 或 engine-manifest.json 之一）
       const osFlag = typeof body.openSource === 'boolean' ? body.openSource : undefined;
       const entry = registry.add(abs, typeof body.note === 'string' ? body.note : '', osFlag);
       sendJson(res, 200, { ok: true, project: entry });
@@ -333,6 +479,11 @@ const ROUTES = [
       try {
         const act = core.readActivation(p.root);
         const doc = core.doctor(p.root);
+        let missingStacks = [];
+        try {
+          const lp = core.listProfiles(p.root);
+          missingStacks = (lp.missingStacks || []).map((m) => m.name);
+        } catch { /* 不可读行 → 空数组 */ }
         // 版本来源：manifest/cli=仓内实装；created_with=状态写入者（插件模式项目仓，GUI 据此区分展示）
         const vd = typeof core.readEngineVersionDetail === 'function'
           ? core.readEngineVersionDetail(p.root)
@@ -346,10 +497,11 @@ const ROUTES = [
           engineVersion: vd.version, engineVersionSource: vd.source,
           active: doc.activation.active, stacks: doc.activation.stacks,
           doctor: { verdict: doc.verdict, summary: doc.summary },
+          missingStacks,
           openSource: osInfo,
         };
       } catch (e) {
-        return { id: p.id, root: p.root, note: p.note, error: e.message, openSource: null };
+        return { id: p.id, root: p.root, note: p.note, error: e.message, openSource: null, missingStacks: [] };
       }
     });
     sendJson(res, 200, { ok: true, projects: rows });
@@ -419,87 +571,348 @@ const ROUTES = [
     sendJson(res, 200, { ok: true, settings: info });
   }],
 
-  // ---- 技术栈管理（engine-gui-stacks 02 §2）：三端点 ----
+  // ---- 技术栈管理（D-SM-11）：本地栈库 + 旧引擎根只读回退，栈文件独立端点 ----
 
   ['GET', /^\/api\/stacks$/, async (req, res) => {
     let core = null;
     try { core = getCore(); } catch (e) { return sendJson(res, e.statusCode || 500, { ok: false, error: e.message }); }
     const info = engineInfo();
-    sendJson(res, 200, {
-      ok: true,
-      engine: { version: info.engineVersion, root: info.effectiveRoot, projectId: engineProjectId() },
-      stacks: stackSummaries(core, core.engineSelfRoot()),
-    });
+    try {
+      const stacksDir = core.libraryRoot();
+      const sm = stackSummariesNew(core, core.engineSelfRoot());
+      const missing = missingAggregate(core);
+      sendJson(res, 200, {
+        ok: true,
+        engine: { version: info.engineVersion, root: info.effectiveRoot, projectId: engineProjectId(), stacksDir },
+        stacks: sm.stacks,
+        metaError: sm.metaError || null,
+        missing,
+      });
+    } catch (e) {
+      sendJson(res, e.code === 'E-STK-9' ? 400 : (e.statusCode || 500), { ok: false, error: e.message });
+    }
   }],
 
   ['GET', /^\/api\/stacks\/([a-z0-9-]+)$/, async (req, res, params) => {
     let core = null;
     try { core = getCore(); } catch (e) { return sendJson(res, e.statusCode || 500, { ok: false, error: e.message }); }
     const name = params[1];
-    const engineRoot = core.engineSelfRoot();
-    const dir = path.join(engineRoot, 'profiles', name);
-    if (!fs.existsSync(dir)) return sendJson(res, 404, { ok: false, error: t('srv.stacks.notFound', { n1: name }) });
-    const summaries = stackSummaries(core, engineRoot);
-    const summary = summaries.find((s) => s.name === name);
-    const files = [];
-    const walk = (relDir) => {
-      let entries;
-      try { entries = fs.readdirSync(path.join(dir, relDir), { withFileTypes: true }); } catch { return; }
-      for (const ent of entries) {
-        const rel = relDir ? `${relDir}/${ent.name}` : ent.name;
-        if (ent.isDirectory()) walk(rel);
-        else if (/\.(md|yaml|json)$/.test(ent.name)) files.push(`profiles/${name}/${rel}`.split(path.sep).join('/'));
-      }
-    };
-    walk('');
-    const manifest = (() => {
-      try { return core.readManifests(engineRoot).get(name).manifest; } catch { return null; }
-    })();
+    let entry = null;
+    try { entry = findInventoryEntry(core, name); } catch (e) { return sendJson(res, e.code === 'E-STK-9' ? 400 : 500, { ok: false, error: e.message }); }
+    if (!entry) return sendJson(res, 404, { ok: false, error: t('srv.stacks.notFound', { n1: name }) });
+    const meta = stackMetaFor(entry, stackMarket.currentEngineVersion(core));
     sendJson(res, 200, {
       ok: true,
       stack: {
         name,
-        manifest,
-        files: files.sort(),
-        usedBy: summary ? summary.usedBy : [],
-        engineProjectId: engineProjectId(),
+        manifest: entry.ok ? entry.manifest : null,
+        files: listStackFiles(entry.dir, name),
+        usedBy: stackLib.usedByFor(core, name),
+        source: meta.source,
+        location: meta.location,
+        author: meta.author,
+        maintainers: meta.maintainers,
+        version: meta.version,
+        description: meta.description,
+        minEngine: meta.minEngine,
+        minEngineVerdict: meta.minEngineVerdict,
+        installedAt: meta.installedAt,
+        editable: meta.editable,
+        parseOk: meta.parseOk,
+        parseError: meta.parseError,
+        dir: entry.dir,
+        engineProjectId: null,
       },
     });
   }],
 
-  // 新建（D-S4：只落骨架 + check 回显，不激活）
+  ['GET', /^\/api\/stacks\/([a-z0-9-]+)\/file$/, async (req, res, params) => {
+    let core = null;
+    try { core = getCore(); } catch (e) { return sendJson(res, e.statusCode || 500, { ok: false, error: e.message }); }
+    const name = params[1];
+    const entry = (() => { try { return findInventoryEntry(core, name); } catch { return null; } })();
+    if (!entry) return sendJson(res, 404, { ok: false, error: t('srv.stacks.notFound', { n1: name }) });
+    const query = new URL(req.url, 'http://127.0.0.1').searchParams;
+    try {
+      const result = stackFiles.readStackFile(
+        { dir: entry.dir, name, source: sourceOfEntry(entry) },
+        query.get('path'),
+        { raw: query.get('raw') === '1' },
+      );
+      sendJson(res, 200, { ok: true, result });
+    } catch (e) {
+      sendJson(res, e.statusCode || (e.code === 'E-STK-4' ? 400 : 500), { ok: false, error: e.message });
+    }
+  }],
+
+  ['PUT', /^\/api\/stacks\/([a-z0-9-]+)\/file$/, async (req, res, params, body) => {
+    let core = null;
+    try { core = getCore(); } catch (e) { return sendJson(res, e.statusCode || 500, { ok: false, error: e.message }); }
+    const name = params[1];
+    const entry = (() => { try { return findInventoryEntry(core, name); } catch { return null; } })();
+    if (!entry) return sendJson(res, 404, { ok: false, error: t('srv.stacks.notFound', { n1: name }) });
+    try {
+      const result = stackFiles.writeStackFile(
+        { dir: entry.dir, name, source: sourceOfEntry(entry) },
+        body && body.path,
+        body && body.content,
+      );
+      sendJson(res, 200, { ok: true, result });
+    } catch (e) {
+      sendJson(res, e.statusCode || (e.code === 'E-STK-4' ? 400 : 500), { ok: false, error: e.message });
+    }
+  }],
+
+  ['POST', /^\/api\/stacks\/([a-z0-9-]+)\/update$/, async (req, res, params) => {
+    let core = null;
+    try { core = getCore(); } catch (e) { return sendJson(res, e.statusCode || 500, { ok: false, error: e.message }); }
+    const name = params[1];
+    try {
+      const r = await stackMarket.updateFromMarket({ core, name, useCache: true });
+      const result = { status: r.status, name: r.name || name, from: r.from, to: r.to };
+      if (r.warnings && r.warnings.length) result.warnings = r.warnings;
+      if (r.status === 'updated') {
+        const assoc = stackLib.findAssociations(name, { core });
+        if (assoc.projects.length) {
+          result.usedBy = assoc.projects;
+          result.note = t('srv.stacks.updatedInUse', { n1: name, n2: r.to, n3: assoc.projects.length });
+        } else {
+          result.note = t('srv.stacks.updated', { n1: name, n2: r.to });
+        }
+      } else {
+        result.note = t('srv.stacks.alreadyUpToDate', { n1: name, n2: r.version || r.from });
+      }
+      sendJson(res, 200, { ok: true, result });
+    } catch (e) {
+      sendMarketError(res, e, name, 'update');
+    }
+  }],
+
+  ['POST', /^\/api\/stacks\/([a-z0-9-]+)\/remove$/, async (req, res, params, body) => {
+    let core = null;
+    try { core = getCore(); } catch (e) { return sendJson(res, e.statusCode || 500, { ok: false, error: e.message }); }
+    const name = params[1];
+    if (!body || body.yes !== true) {
+      return sendJson(res, 400, { ok: false, error: t('srv.stacks.confirmRequired') });
+    }
+    let inv = null;
+    let libRoot = null;
+    try {
+      inv = core.readStackInventory(core.engineSelfRoot());
+      libRoot = core.libraryRoot();
+    } catch (e) {
+      return sendJson(res, e.code === 'E-STK-9' ? 400 : 500, { ok: false, error: e.message });
+    }
+    const libEntry = inv.library.get(name);
+    const legEntry = inv.legacy.get(name);
+    if (!libEntry && legEntry) return sendJson(res, 400, { ok: false, error: t('srv.stacks.legacyReadOnly') });
+    if (!libEntry) return sendJson(res, 404, { ok: false, error: t('srv.stacks.notFound', { n1: name }) });
+    const source = libEntry.source || 'local';
+    try {
+      stackStore.readInstalledStrict(libRoot);
+    } catch (e) {
+      return sendJson(res, 400, { ok: false, error: e.message });
+    }
+    const assoc = stackLib.findAssociations(name, { core });
+    if (assoc.projects.length) {
+      return sendJson(res, 200, {
+        ok: true,
+        result: {
+          status: 'refused',
+          code: 'E-STK-13',
+          error: t('srv.stacks.removeInUse', { n1: name, n2: assoc.projects.length }),
+          stack: name,
+          projects: assoc.projects,
+          warnings: assoc.warnings,
+        },
+      });
+    }
+    try {
+      let recovery = null;
+      stackStore.withLibraryLock((root, rec) => {
+        recovery = rec;
+        if (!fs.existsSync(path.join(root, name, 'profile.yaml'))) {
+          const e = new Error(t('srv.stacks.notFound', { n1: name })); e.statusCode = 404; throw e;
+        }
+        return stackStore.removeInstalledFromDisk(root, name);
+      }, { root: libRoot });
+      const result = {
+        status: 'removed', name, source, reinstallable: source !== 'local',
+        warnings: assoc.warnings, note: t('srv.stacks.removed', { n1: name }),
+      };
+      if (recovery && (recovery.actions.length || recovery.cleaned.length)) result.recovery = recovery;
+      sendJson(res, 200, { ok: true, result });
+    } catch (e) {
+      sendJson(res, e.statusCode || (e.code === 'E-STK-8' || e.code === 'E-STK-9' ? 400 : 500), { ok: false, error: e.message });
+    }
+  }],
+
+  // 新建（D-S4/D-SM-13.5：骨架落本地用户栈库 + check 回显，不激活）
   ['POST', /^\/api\/stacks$/, async (req, res, params, body) => {
     let core = null;
     try { core = getCore(); } catch (e) { return sendJson(res, e.statusCode || 500, { ok: false, error: e.message }); }
     try {
-      const req2 = stackScaffold.normalizeRequest(body || {});
-      const engineRoot = core.engineSelfRoot();
-      const sc = stackScaffold.scaffoldStack(engineRoot, req2);
-      const check = core.checkProfile(engineRoot, req2.name); // 应 PASS（模板槽位化）；requires_env → C-08 WARN 属预期
+      const req2 = stackScaffold.normalizeRequest({
+        name: body && body.name,
+        title: body && body.title,
+        layers: body && body.layers,
+        requiresEnv: body && body.requiresEnv,
+        author: scaffold.gitUserName(),
+      });
+      let sc = null;
+      stackStore.withLibraryLock((libRoot) => {
+        const data = stackStore.readInstalledStrict(libRoot);
+        sc = stackScaffold.scaffoldStack(libRoot, req2);
+        try {
+          const now = new Date().toISOString();
+          data.stacks[req2.name] = {
+            source: 'local', repo: null, version: '0.1.0', installedAt: now, updatedAt: now,
+            files: stackStore.computeFiles(sc.dir),
+          };
+          stackStore.writeInstalledRaw(libRoot, data);
+        } catch (e) {
+          try { fs.rmSync(sc.dir, { recursive: true, force: true }); } catch { /* ignore */ }
+          throw e;
+        }
+      });
+      const check = core.checkProfile(core.libraryRoot(), req2.name, { library: true });
       sendJson(res, 200, {
         ok: true,
-        stack: { name: req2.name, dir: sc.dir, files: sc.files, check: { verdict: check.verdict, summary: check.summary } },
+        stack: {
+          name: req2.name, dir: sc.dir, source: 'local', location: 'library',
+          version: '0.1.0', author: req2.author || null, files: sc.files,
+          check: { verdict: check.verdict, summary: check.summary },
+        },
         check,
       });
     } catch (e) {
-      sendJson(res, /^E-STK/.test(e.code || '') ? 400 : (e.statusCode || 500), { ok: false, error: e.message });
+      sendJson(res, /^E-STK-(1|2|3|8|9)/.test(e.code || '') ? 400 : (e.statusCode || 500), { ok: false, error: e.message });
+    }
+  }],
+
+  // ---- 技术栈广场（D-SM-8/D-SM-11）：统一 /api/stack-market* 前缀（避开 /api/stacks/:name 吞并） ----
+
+  ['GET', /^\/api\/stack-market$/, async (req, res) => {
+    let core = null;
+    try { core = getCore(); } catch (e) { return sendJson(res, e.statusCode || 500, { ok: false, error: e.message }); }
+    const query = new URL(req.url, 'http://127.0.0.1').searchParams;
+    let idx = null;
+    try {
+      idx = await stackMarket.getIndex({ useCache: true, refresh: query.get('refresh') === '1' });
+    } catch (e) {
+      return sendMarketError(res, e, '', 'market');
+    }
+    const engineVer = stackMarket.currentEngineVersion(core);
+    const lib = stackStore.scanLibrary();
+    const byName = new Map(lib.entries.map((e) => [e.name, e]));
+    const stacks = idx.index.stacks.map((s) => marketItem(s, byName.get(s.name) || null, engineVer));
+    sendJson(res, 200, {
+      ok: true,
+      source: { repo: stackMarket.STACK_REPO, base: idx.base },
+      fetchedAt: idx.fetchedAt,
+      stacks,
+    });
+  }],
+
+  ['GET', /^\/api\/stack-market\/([a-z0-9-]+)$/, async (req, res, params) => {
+    let core = null;
+    try { core = getCore(); } catch (e) { return sendJson(res, e.statusCode || 500, { ok: false, error: e.message }); }
+    const name = params[1];
+    let idx = null;
+    try {
+      idx = await stackMarket.getIndex({ useCache: true });
+    } catch (e) {
+      return sendMarketError(res, e, name, 'market');
+    }
+    const entry = idx.index.stacks.find((s) => s.name === name);
+    if (!entry) return sendJson(res, 404, { ok: false, error: t('srv.market.notFound', { n1: name }) });
+    const lib = stackStore.scanLibrary();
+    const inst = lib.entries.find((e) => e.name === name) || null;
+    const item = marketItem(entry, inst, stackMarket.currentEngineVersion(core));
+    sendJson(res, 200, {
+      ok: true,
+      stack: {
+        ...item,
+        path: entry.path,
+        repoUrl: stackMarket.repoUrlFor(name),
+        files: entry.files.map((f) => ({ path: f.path, size: f.size })),
+      },
+    });
+  }],
+
+  ['GET', /^\/api\/stack-market\/([a-z0-9-]+)\/file$/, async (req, res, params) => {
+    let core = null;
+    try { core = getCore(); } catch (e) { return sendJson(res, e.statusCode || 500, { ok: false, error: e.message }); }
+    const name = params[1];
+    const query = new URL(req.url, 'http://127.0.0.1').searchParams;
+    const rel = query.get('path');
+    try {
+      const r = await stackMarket.fetchMarketFile({ name, path: rel, useCache: true });
+      const ext = path.extname(r.file.path).toLowerCase();
+      const result = ext === '.md'
+        ? { path: r.file.path, raw: r.text, html: md.render(r.text), kind: 'markdown' }
+        : { path: r.file.path, raw: r.text, kind: 'raw' };
+      sendJson(res, 200, { ok: true, result });
+    } catch (e) {
+      if (e.reason === 'notFound' || e.reason === 'badName') {
+        const label = e.path ? `${name}/${e.path}` : name;
+        return sendJson(res, 404, { ok: false, error: t('srv.market.notFound', { n1: label }) });
+      }
+      sendMarketError(res, e, name, 'preview');
+    }
+  }],
+
+  ['POST', /^\/api\/stack-market\/install$/, async (req, res, params, body) => {
+    let core = null;
+    try { core = getCore(); } catch (e) { return sendJson(res, e.statusCode || 500, { ok: false, error: e.message }); }
+    const name = body && body.name;
+    try {
+      const r = await stackMarket.installFromMarket({ core, name, useCache: true });
+      const result = { status: r.status, name: r.name, version: r.version };
+      if (r.from) result.from = r.from;
+      if (r.warnings && r.warnings.length) result.warnings = r.warnings;
+      if (r.status === 'installed') {
+        result.note = t('srv.stacks.installed', { n1: r.name, n2: r.version });
+      } else if (r.status === 'already-installed') {
+        result.note = t('srv.stacks.alreadyInstalled', { n1: r.name, n2: r.version });
+      } else {
+        const assoc = stackLib.findAssociations(r.name, { core });
+        if (assoc.projects.length) {
+          result.usedBy = assoc.projects;
+          result.note = t('srv.stacks.updatedInUse', { n1: r.name, n2: r.version, n3: assoc.projects.length });
+        } else {
+          result.note = t('srv.stacks.updated', { n1: r.name, n2: r.version });
+        }
+      }
+      sendJson(res, 200, { ok: true, result });
+    } catch (e) {
+      sendMarketError(res, e, typeof name === 'string' ? name : String(name), 'install');
     }
   }],
 
   // ---- engine-gui-improvements 新增端点（02 §3）----
 
-  // 引擎目录（向导选栈数据源；templates 为业务模板预留位，本期恒空）
+  // 选栈数据源：本地栈库 + 旧引擎根（legacy）；origin 与 /profiles 同一值域（legacy→'engine'）
   ['GET', /^\/api\/engine\/catalog$/, async (req, res) => {
     let core = null;
     try { core = getCore(); } catch (e) { return sendJson(res, e.statusCode || 500, { ok: false, error: e.message }); }
     const info = engineInfo();
     const stacks = [];
     try {
-      const selfRoot = core.engineSelfRoot();
-      const manifests = core.readManifests(selfRoot);
-      for (const [name, entry] of manifests) {
-        const p = entry.ok && entry.manifest && entry.manifest.profile;
-        if (p && p.type === 'techstack') stacks.push({ name, title: p.title || name, origin: 'engine' });
+      for (const entry of mergedInventory(core, core.engineSelfRoot())) {
+        if (!entry.ok) continue;
+        const p = entry.manifest && entry.manifest.profile;
+        if (!p || p.type !== 'techstack') continue;
+        const loc = entry.location;
+        stacks.push({
+          name: entry.name,
+          title: p.title || entry.name,
+          origin: loc === 'legacy' ? 'engine' : 'library',
+          location: loc,
+          source: sourceOfEntry(entry),
+          author: p.author || null,
+          version: p.version || entry.version || null,
+        });
       }
     } catch { /* 目录不可用 → 空表，向导端会提示 */ }
     sendJson(res, 200, { ok: true, engine: { version: info.engineVersion, root: info.effectiveRoot }, stacks, templates: [], gitUserName: scaffold.gitUserName() });
@@ -526,19 +939,27 @@ const ROUTES = [
         return sendJson(res, 400, { ok: false, error: t('srv.wizard.targetExists', { n1: target }) });
       }
       const stacks = Array.isArray(body.stacks) ? body.stacks.filter((s) => typeof s === 'string') : [];
-      // 栈白名单（E-WIZ-4）：全部须在当前引擎目录内
+      // 栈白名单（E-WIZ-4）：本地栈库 + 旧引擎根（空库也校验全部 stacks，不再用 if (catalog.length) 跳过）
       let catalog = [];
       try {
-        const manifests = core.readManifests(core.engineSelfRoot());
-        catalog = [...manifests.entries()]
-          .filter(([, e]) => e.ok && e.manifest && e.manifest.profile && e.manifest.profile.type === 'techstack')
-          .map(([n]) => n);
+        const inv = core.readStackInventory(core.engineSelfRoot());
+        const names = new Set();
+        for (const ent of inv.library.values()) {
+          if (ent.ok && ent.manifest && ent.manifest.profile && ent.manifest.profile.type === 'techstack') names.add(ent.name);
+        }
+        for (const ent of inv.legacy.values()) {
+          if (ent.ok && ent.manifest && ent.manifest.profile && ent.manifest.profile.type === 'techstack') names.add(ent.name);
+        }
+        catalog = [...names].sort();
       } catch { /* 下方逐名校验 */ }
-      if (catalog.length) {
+      {
         const known = new Set(catalog);
         const unknown = stacks.filter((s) => !known.has(s));
         if (unknown.length) {
-          return sendJson(res, 400, { ok: false, error: t('srv.wizard.stackCheckFailed', { n1: unknown.join(', '), n2: catalog.join(', ') }) });
+          const msg = catalog.length
+            ? t('srv.wizard.stackCheckFailed', { n1: unknown.join(', '), n2: catalog.join(', ') })
+            : t('srv.wizard.stackCheckNoStacks', { n1: unknown.join(', ') });
+          return sendJson(res, 400, { ok: false, error: msg });
         }
       }
       // 开源字段校验（D-OS-8）：任何落盘之前；版权人没填时才去读本机 git 用户名

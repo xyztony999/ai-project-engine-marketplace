@@ -26,7 +26,7 @@
 
 ## 五分钟上手（TL;DR）
 
-1. **装插件**：ZCode 或 Cursor → 添加 GitHub 插件市场 `ai-project-engine-marketplace`（地址向维护者索取）→ 安装 `ai-project-engine`
+1. **装插件**：ZCode 或 Cursor → 添加 GitHub 插件市场 `xyztony999/ai-project-engine-marketplace`（公开仓，直接添加）→ 安装 `ai-project-engine`
 2. **激活项目 profile**：在项目仓根运行 `/profile use <项目名>`（没有 profile？先看[第 5 章接入](05-new-project.md)）
 3. **跑设计**：`/design <模块名或一句话需求>`——引擎会带你澄清需求、产出架构/PRD/API/交互四层文档
 4. **继续生成代码**：`/pipeline <模块名>`（端到端）或 `/feature`（仅后端）+ `/validate`（验收门控）

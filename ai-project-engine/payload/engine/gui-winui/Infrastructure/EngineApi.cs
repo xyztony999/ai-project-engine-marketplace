@@ -54,7 +54,9 @@ public sealed record SettingsInfo(
 public sealed record ProjectEntry(string Id, string Root, string Note, bool? OpenSource = null);
 
 /// <summary>GET /api/overview 行（server.js :333-355：doctor 汇总 + 激活态 + 版本；不可读项目 error 短句）。
-/// OpenSource（D-OS-5）：开源判定对象；错误行恒为 null，老服务端缺键时也是 null（消费端按可空防御）。</summary>
+/// OpenSource（D-OS-5）：开源判定对象；错误行恒为 null，老服务端缺键时也是 null（消费端按可空防御）。
+/// MissingStacks（engine-stack-market D-SM-11.2 / D-SM-14.1）：该行激活链引用的未安装技术栈名列表；
+/// 不可读行/老服务端缺键时 null（消费端按空数组防御）。</summary>
 public sealed record ProjectOverviewRow(
     string Id,
     string Root,
@@ -65,7 +67,8 @@ public sealed record ProjectOverviewRow(
     string[]? Stacks,
     DoctorSummary? Doctor,
     string? Error,
-    OpenSourceInfo? OpenSource = null)
+    OpenSourceInfo? OpenSource = null,
+    string[]? MissingStacks = null)
 {
     public bool IsError => Error != null;
 }

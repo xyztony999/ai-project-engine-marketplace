@@ -13,6 +13,20 @@ const fakeHome = fs.mkdtempSync(path.join(os.tmpdir(), 'engine-gui-home-'));
 process.env.USERPROFILE = fakeHome; // Windows（os.homedir 优先读 USERPROFILE）
 process.env.HOME = fakeHome;        // *nix 兜底
 
+// 本地栈库 fixture（D-SM-17.3）：origin=library 可选栈
+const libStacks = path.join(fakeHome, '.ai-project-engine', 'stacks');
+fs.mkdirSync(path.join(libStacks, 'lib-stack'), { recursive: true });
+fs.writeFileSync(path.join(libStacks, 'lib-stack', 'profile.yaml'), `apiVersion: 1
+profile:
+  name: lib-stack
+  type: techstack
+  title: 本地库 fixture 栈
+  depends: []
+
+stack:
+  layers: [backend]
+`);
+
 const { createServer } = require('../server.js');
 const { mkRepo } = require('../../cli/test/helper.js');
 
@@ -41,10 +55,11 @@ test('全链路：注册 → 总览 → doctor/check → use → off → 移除'
   await withServer(async (base) => {
     const dir = mkRepo({ active: '' });
 
-    // 坏路径拒绝（非引擎仓）
+    // 坏路径拒绝（非项目仓/引擎根；v1.5 R-1：新文案口径）
     const bad = await api(base, 'POST', '/api/projects', { root: os.tmpdir() });
     assert.strictEqual(bad.status, 400);
-    assert.ok(bad.data.error.includes('不是引擎仓'));
+    assert.ok(bad.data.error.includes('不是项目仓或引擎根'), bad.data.error);
+    assert.ok(bad.data.error.includes('engine-manifest.json'), bad.data.error);
 
     // 给 fixture 补一个 engine/cli/package.json（版本回退源；主源=manifest engine.version）
     fs.mkdirSync(path.join(dir, 'engine', 'cli'), { recursive: true });
@@ -202,10 +217,11 @@ test('redesign：引擎设置 + 项目改绑 + 组合激活（engine-gui-redesig
     assert.match((await api(base, 'POST', `/api/projects/${id}/activate`, { business: null, stacks: ['demo'] })).data.error, /E-CMB-2/);
     assert.match((await api(base, 'POST', `/api/projects/${id}/activate`, { business: 'stack-a', stacks: [] })).data.error, /E-CMB-1/);
 
-    // profiles 扩展：origin 全量标注，引擎随发栈在列
+    // profiles 扩展：origin 全量标注（project/library/engine），本地库 fixture 栈在列
     const prof = await api(base, 'GET', `/api/projects/${id}/profiles`);
-    assert.ok(prof.data.result.profiles.every((p) => ['project', 'engine'].includes(p.origin)));
-    assert.ok(prof.data.result.profiles.some((p) => p.origin === 'engine' && p.selectableAsStack === true));
+    assert.ok(prof.data.result.profiles.every((p) => ['project', 'library', 'engine'].includes(p.origin)));
+    assert.ok(prof.data.result.profiles.some((p) => p.origin === 'library' && p.location === 'library' && p.selectableAsStack === true));
+    assert.ok(Array.isArray(prof.data.result.missingStacks));
 
     // 收尾：off → 纯引擎态；移除
     assert.strictEqual((await api(base, 'POST', `/api/projects/${id}/off`)).data.result.status, 'off');

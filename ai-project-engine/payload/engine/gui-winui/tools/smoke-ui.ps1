@@ -5,15 +5,17 @@
 # 与 smoke.ps1 的关系：同契约（独立目录/独立端口/隔离 HOME-USERPROFILE-TEMP/不触碰用户实例），
 # 但驱动真实 UI——端口缺省 47797、Mutex 缺省 Global\engine-gui-winui-smoke-ui（与 smoke.ps1 的 47799 正交）。
 #
-# 用法：powershell -ExecutionPolicy Bypass -File engine\gui-winui\tools\smoke-ui.ps1 [-Port 47797] [-WorkDir <dir>] [-Keep] [-UcOnly] [-PfOnly]
+# 用法：powershell -ExecutionPolicy Bypass -File engine\gui-winui\tools\smoke-ui.ps1 [-Port 47797] [-WorkDir <dir>] [-Keep] [-UcOnly] [-PfOnly] [-SmOnly]
 #   -UcOnly：反向验证专用，向驱动透传 --uconly（只跑第九期 UC 段：版本检查与启动失败分因；D-UC-12）
 #   -PfOnly：反向验证专用，向驱动透传 --pfonly（只跑 PF 段：自绘顶栏——品牌标题与顶栏主题钮、窗格脚部收起态引擎信息行隐藏）
+#   -SmOnly：反向验证专用，向驱动透传 --smonly（只跑技术栈广场 SM 段 SM-01…SM-16；engine-stack-market D-SM-16/17）
 param(
     [int]$Port = 47797,
     [string]$WorkDir = "",
     [switch]$Keep,
     [switch]$UcOnly,
-    [switch]$PfOnly
+    [switch]$PfOnly,
+    [switch]$SmOnly
 )
 
 $ErrorActionPreference = "Stop"
@@ -63,6 +65,7 @@ $driverArgs = @(
 )
 if ($UcOnly) { $driverArgs += "--uconly" }
 if ($PfOnly) { $driverArgs += "--pfonly" }
+if ($SmOnly) { $driverArgs += "--smonly" }
 & $Dotnet run @driverArgs
 $exit = $LASTEXITCODE
 

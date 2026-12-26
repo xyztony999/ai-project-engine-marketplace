@@ -301,6 +301,52 @@
                             </Border>
                         </views:AutomationContentControl>
 
+                        <!-- 缺技术栈面板（engine-stack-market D-SM-14.2）：项目头下方、分区列之前；有缺栈才显示。
+                             文本 = PageDetail.MissingStacks 代逗号连接的栈名；一键安装 + 去技术栈广场链接 -->
+                        <views:AutomationStackPanel
+                            x:Name="DetailMissingStacksPanel"
+                            AutomationProperties.AutomationId="DetailMissingStacksPanel"
+                            Spacing="6"
+                            Visibility="{x:Bind Vm.MissingStacksVis, Mode=OneWay}">
+                            <Border Style="{StaticResource CardBorderStyle}" Padding="14,10">
+                                <Grid ColumnSpacing="10">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <FontIcon
+                                        Grid.Column="0"
+                                        FontFamily="{ThemeResource SymbolThemeFontFamily}"
+                                        Glyph="&#xE7BA;"
+                                        FontSize="16"
+                                        Foreground="{ThemeResource SystemFillColorCautionBrush}"
+                                        VerticalAlignment="Center" />
+                                    <TextBlock
+                                        x:Name="DetailMissingStacksText"
+                                        AutomationProperties.AutomationId="DetailMissingStacksText"
+                                        Grid.Column="1"
+                                        Style="{StaticResource BodyTextBlockStyle}"
+                                        TextWrapping="Wrap"
+                                        VerticalAlignment="Center"
+                                        Text="{x:Bind Vm.MissingStacksText, Mode=OneWay}" />
+                                    <Button
+                                        x:Name="DetailMissingInstallBtn"
+                                        AutomationProperties.AutomationId="DetailMissingInstallBtn"
+                                        Grid.Column="2"
+                                        Click="OnMissingInstallClick"
+                                        VerticalAlignment="Center" />
+                                    <HyperlinkButton
+                                        x:Name="DetailMissingMarketLink"
+                                        AutomationProperties.AutomationId="DetailMissingMarketLink"
+                                        Grid.Column="3"
+                                        Click="OnMissingMarketClick"
+                                        VerticalAlignment="Center" />
+                                </Grid>
+                            </Border>
+                        </views:AutomationStackPanel>
+
                         <!-- 分区列：页面按 DetailSectionRegistry 逐条实例化分区控件并追加（代码侧生成，无占位） -->
                         <views:AutomationStackPanel
                             x:Name="SectionsHost"

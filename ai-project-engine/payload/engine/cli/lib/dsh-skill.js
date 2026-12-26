@@ -53,12 +53,12 @@ const SKILL_BODY = `# AI Project Engine（DSH 技能形态）
 | 验收门控（Gate 2） | \`references/commands/validate.md\` + \`references/skills/validation/SKILL.md\` |
 | 修一个问题 / 做小改动（轻量，不跑全量门控） | \`references/commands/fix.md\` + \`references/skills/fix/SKILL.md\` |
 | 看一眼改动有没有问题（轻量代码评审，只评不改） | \`references/commands/review.md\` + \`references/skills/review/SKILL.md\` |
-| 技术栈管理（list/create/adopt/edit/forget） | \`references/commands/stack.md\` |
+| 技术栈管理（list/search/install/update/remove/scaffold/adopt；remove 别名 delete/uninstall，forget 为弃用别名） | \`references/commands/stack.md\` |
 
 ## 执行纪律
 
 1. 项目状态（\`.claude/settings.json\`、\`.claude/.profile-mounts.json\`、CLAUDE.md Profile 绑定节）不会自动加载——
-   执行阶段前**显式读取**；业务 profile 从项目 \`profiles/\` 解析，项目缺失的内置栈回退 \`references/skills\` 同级引擎资产目录解析。
+   执行阶段前**显式读取**；业务 profile 从项目 \`profiles/\` 解析，技术栈来自本地用户栈库（\`~/.ai-project-engine/stacks\`），缺栈用 \`engine-cli stack install <name>\` 从独立栈仓安装（或客户端技术栈广场）。
 2. 槽位（{ws.*}/{stack.*}/{engine.*} 等）按激活 profile 的 manifest 心智替换后执行；未激活引导用户先 use。
 3. 执行方式在入口探测后选择（\`references/engine/05-workflow-adapter.md\` §1-§2、§9-§10）：本会话有 \`workflow\` 工具 → 可选工作流模式，
    模板在 \`references/engine/workflows/dsh-design.js\`（设计四阶段）、\`dsh-code.js\`（前后端并行）与 \`dsh-fix.js\`（修复；/fix 点名工作流时用），门控与命令检查回到主会话做；

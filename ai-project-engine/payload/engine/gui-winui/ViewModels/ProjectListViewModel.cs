@@ -140,6 +140,10 @@ public sealed partial class ProjectCardVm : ObservableObject
     public string VerTip { get; } = "";         // 版本尾注 tooltip（来源语义，gui.fmt.* 键）
     public string DoctorVerdict { get; } = "";  // PASS|WARN|FAIL（错误行为空）
     public string ErrorText { get; } = "";
+    /// <summary>缺技术栈警示行文本（engine-stack-market D-SM-14.2：PageList.MissingStacksChip 代个数；
+    /// 无缺栈为空串=隐藏；不出现按钮——点进详情处理）。</summary>
+    public string MissingText { get; } = "";
+    public Visibility MissingVis => MissingText.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
     /// <summary>卡片按钮的 AutomationId（ProjectCard_&lt;项目 id&gt;）：备注可重复，冒烟按它定位到确定的一张卡。</summary>
     public string AutomationId => "ProjectCard_" + Id;
     /// <summary>卡片芯片行（ListView.vue .chips flex-wrap 对应物：ItemsRepeater + FlowLayout 逐项换行）。</summary>
@@ -186,6 +190,8 @@ public sealed partial class ProjectCardVm : ObservableObject
         Sub = tail.HasTail ? $"{Root} · {tail.Text}" : Root;
         DoctorVerdict = row.Doctor?.Verdict ?? "";
         Chips = ProjectRowProjection.BuildChips(row, doctorTip: true);
+        var missingCount = (row.MissingStacks ?? Array.Empty<string>()).Length;
+        MissingText = missingCount > 0 ? S("PageList.MissingStacksChip", missingCount) : "";
 
         RawActive = string.IsNullOrEmpty(row.Active) ? null : row.Active;
         RawStacks = row.Stacks;

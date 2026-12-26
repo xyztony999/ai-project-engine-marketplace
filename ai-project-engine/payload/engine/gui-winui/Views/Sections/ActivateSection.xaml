@@ -40,6 +40,24 @@
                 x:Name="LoadedPanel"
                 Spacing="12"
                 Visibility="Collapsed">
+                <!-- 缺技术栈行（engine-stack-market D-SM-14.2）：技术栈组上方；/profiles 的 missingStacks 非空才显示 -->
+                <local:AutomationStackPanel
+                    x:Name="MissingRow"
+                    AutomationProperties.AutomationId="ActivateMissingRow"
+                    Spacing="4"
+                    Visibility="Collapsed">
+                    <TextBlock
+                        x:Name="MissingText"
+                        AutomationProperties.AutomationId="ActivateMissingText"
+                        Style="{StaticResource CautionTextBlockStyle}"
+                        TextWrapping="Wrap" />
+                    <Button
+                        x:Name="MissingInstallBtn"
+                        AutomationProperties.AutomationId="ActivateMissingInstallBtn"
+                        Click="OnMissingInstallClick"
+                        HorizontalAlignment="Left" />
+                </local:AutomationStackPanel>
+
                 <!-- 业务组（.activate-group） -->
                 <local:AutomationStackPanel
                     x:Name="BizGroup"

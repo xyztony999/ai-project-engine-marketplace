@@ -74,6 +74,8 @@ Write-Host "[1/6] dotnet publish（独立目录）…"
 if ($LASTEXITCODE -ne 0) { Fail("dotnet publish 失败（exit $LASTEXITCODE）"); exit 1 }
 if (-not (Test-Path (Join-Path $PublishDir "EngineGuiWinUI.exe"))) { Fail("发布目录无 EngineGuiWinUI.exe"); exit 1 }
 if (-not (Test-Path (Join-Path $PublishDir "engine-root/engine-manifest.json"))) { Fail("发布闭包无 engine-root/engine-manifest.json（D-WN-4 引擎闭包缺清单）") }
+# engine-stack-market D-SM-16/D-SM-17：去内置后发布闭包不得再带 engine-root/profiles（官方栈在独立栈仓，按需安装到本地用户栈库）
+if (Test-Path (Join-Path $PublishDir "engine-root/profiles")) { Fail("发布闭包仍含 engine-root/profiles（D-SM-16 去内置：不得再内置技术栈）") } else { Pass("发布闭包无 engine-root/profiles（技术栈来自独立栈仓 + 本地用户栈库）") }
 $sizeMb = [math]::Round((Get-ChildItem $PublishDir -Recurse | Measure-Object Length -Sum).Sum / 1MB, 1)
 Write-Host "  发布闭包 $sizeMb MB"
 
@@ -147,6 +149,10 @@ try {
 
     $projects = Invoke-RestMethod -Uri "http://127.0.0.1:$Port/api/projects" -Method Get -TimeoutSec 10
     if ($projects.ok -and $projects.projects.Count -eq 0) { Pass("GET /api/projects → ok:true, projects:[]") } else { Fail("GET /api/projects 形状不符（隔离家目录应为空注册表）") }
+
+    # 全新用户本地栈库为空（engine-stack-market D-SM-16/D-SM-17）：GET /api/stacks → ok:true 且 stacks:[]
+    $stacks = Invoke-RestMethod -Uri "http://127.0.0.1:$Port/api/stacks" -Method Get -TimeoutSec 10
+    if ($stacks.ok -and @($stacks.stacks).Count -eq 0) { Pass("全新用户 GET /api/stacks → ok:true, stacks:[]（官方栈不预装）") } else { Fail("全新用户 GET /api/stacks 形状不符（应 ok:true 且 stacks:[]，隔离本地栈库初始为空）") }
 
     $overview = Invoke-RestMethod -Uri "http://127.0.0.1:$Port/api/overview" -Method Get -TimeoutSec 15
     if ($overview.ok -eq $true) { Pass("GET /api/overview → 200 ok:true（不再 503）") } else { Fail("GET /api/overview ok!=true") }

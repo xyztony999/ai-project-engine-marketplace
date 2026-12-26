@@ -13,13 +13,13 @@
 | `/validate` | 只跑 Gate 2 验收，出报告 | §5 |
 | `/fix <问题描述>` | 修一个已交付模块里的问题或做小改动（轻量，不跑全量门控） | §7 |
 | `/review [范围]` | 轻量代码评审：对照规则与设计，输出分级问题清单与结论（只评不改） | §8 |
-| `/stack <子命令>` | 技术栈管理（列出/创建/纳管/修改/移除） | §6（详见[第 6 章](06-stacks.md)） |
+| `/stack <子命令>` | 技术栈管理（查看/搜索/安装/更新/新建/纳管/修改/删除） | §6（详见[第 6 章](06-stacks.md)） |
 
 ## §1 /profile
 
 | 子命令 | 类型 | 说明 |
 |--------|------|------|
-| `list` | 确定性 | 全部 profile 与激活链（`*`激活业务 `+`链内栈 `#`引擎随发） |
+| `list` | 确定性 | 全部 profile 与激活链（`*` 激活业务、`+` 链内栈、`#` 旧版内置（legacy）；本地栈库条目无标记，细分看 `--json` 的 `origin`/`location`） |
 | `create <name> [--stack a,b]` | 生成式 | 生成业务 profile 骨架（知识库四目录 + 工作区模板） |
 | `kb <name> --from <材料>` | 生成式 | 知识库冷启动：拿需求文档/痛点清单生成知识四类（可增量重复） |
 | `check [<name>]` | 确定性 | 契约校验 C-01~C-11；有 FAIL 禁止激活 |
@@ -60,8 +60,14 @@
 
 ## §6 /stack（速查，详见第 6 章）
 
-`list` / `create <name>`（分析项目→引擎仓建栈）/ `adopt <name>`（项目内栈纳管进引擎仓）/
-`edit <name>`（会话修改引擎仓内的栈）/ `forget <name>`（移除纳管）。
+- `list` — 项目本地栈 + 本地栈库（`+`）+ 旧版内置（`#`）合并视图
+- `search [关键词]` — 搜技术栈广场（独立栈仓 `ai-project-engine-stacks` 的 `index.json`）
+- `install <name>` — 从栈仓下载到本地用户栈库（`%USERPROFILE%/.ai-project-engine/stacks/`；幂等、不降级、校验 `min_engine`）
+- `update [name]` — 更新已装官方/社区栈（省略名字更新全部；本地自建与旧版内置跳过）
+- `create <name>` — 分析项目本体 → `stack scaffold` 落本地栈库 → 会话填充
+- `adopt <name>` — 项目仓内 `profiles/<name>/` 迁入本地栈库（move，原件归档 `.archived/profiles/`；链内占用先 `/profile off`）
+- `edit <name>` — 会话修改本地栈库里的自建栈（官方/社区栈本地只读，去栈仓贡献或另建自建栈）
+- `remove <name>` — 从本地栈库真删（需确认 / CLI 带 `--yes`；被项目引用会拒绝删除；`forget` 为弃用别名）
 
 ## §7 /fix
 
@@ -88,7 +94,7 @@
 ## engine-cli（终端）
 
 入口：`node <引擎根>/engine/cli/bin/engine-cli.js`（插件内同路径；下称 `engine-cli`）。
-通用：`--root <项目仓>` 多仓操作、`--json` 机器可读、退出码 `0` PASS / `1` WARN / `2` FAIL / `3` 用法错误。
+通用：`--root <项目仓>` 多仓操作、`--json` 机器可读、退出码 `0` PASS / `1` WARN / `2` FAIL / `3` 用法错误；`stack` 子命令退出码：`0` 成功（含已安装/已最新/已删除）· `2` 拒绝或运行失败（E-STK-11/12/13/14、`status: refused`）· `3` 用法/参数/目标错误（其余 E-STK；`--json` 下错误也输出 `{ok:false,error:{code,message}}`）。
 
 | 命令 | 用途 |
 |------|------|
@@ -96,7 +102,7 @@
 | `check [<name>]` | 契约校验（同 /profile check） |
 | `use <name>` · `use --stacks a,b [--with <业务>]` · `off` · `sync` | 激活态管理 |
 | `doccenter [<name>] [--force]` | 按最新设计文档再生成 doc-center.json（领域视图数据源；手工编辑过的默认跳过） |
-| `stack <list\|scaffold\|adopt\|forget>` | 技术栈确定性操作（第 6 章） |
+| `stack <list\|search\|install\|update\|remove\|scaffold\|adopt>` | 技术栈确定性操作（第 6 章；`remove` 需 `--yes`，`--stack-version <v>` 只认 index 当前版本，`forget` 为弃用别名） |
 | `pack [--target payload\|zcode\|claude\|codex\|market\|all]` | 打包插件（维护者用，第 8 章） |
 | `release <engine\|client> [--set <版本>] [--apply] [--tag]` | 引擎仓发版助手（只适用于 ai-project-engine 引擎仓）：检查 → 算下一个日期版号 → bump → 提交 → 打 tag；默认只打印计划（详见 [RELEASING.md](../../RELEASING.md) §四） |
 
@@ -107,4 +113,4 @@
 | D-xx | doctor 对账 | D-01 状态不一致 · D-14 清单无效 |
 | C-xx | 契约校验 | C-09 引擎纯净性（正文出现项目专名） |
 | E-xx | use/激活 | E-02 无激活 · E-06 冲突 · E-07 缺环境变量 |
-| E-STK-x | 栈管理 | 4 非法/非栈 · 6 引擎仓同名 · 占用 refused |
+| E-STK-x | 栈管理 | 1 本地库同名 · 2/3 名或分层非法 · 4 非法/只读 · 6 同名冲突 · 7 未安装 · 8 元数据损坏 · 10 广场无此栈 · 11/12 下载或校验失败 · 13 被引用拒绝 · 14 引擎版本过低 · 15 缺确认（全表见第 6 章） |

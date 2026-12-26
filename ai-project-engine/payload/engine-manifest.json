@@ -3,7 +3,7 @@
   "kind": "ai-project-engine-manifest",
   "engine": {
     "name": "ai-project-engine",
-    "version": "1.2612.2"
+    "version": "1.2612.3"
   },
   "docs": {
     "pipeline-definition": "engine/01-pipeline-definition.md",
@@ -32,22 +32,7 @@
       ".claude/skills/design/",
       ".claude/skills/validation/",
       ".claude/skills/fix/",
-      ".claude/skills/review/",
-      "profiles/vue3-engine/",
-      "profiles/react-vite-web/",
-      "profiles/go-vue3/",
-      "profiles/node-nestjs-mongo/",
-      "profiles/springboot-vue-web/",
-      "profiles/go-core/",
-      "profiles/windows-winui3/",
-      "profiles/node-mcp/",
-      "profiles/winui3/",
-      "profiles/node-cli/",
-      "profiles/electron-vue3/",
-      "profiles/python-fastapi/",
-      "profiles/android-java/",
-      "profiles/dotnet-core/",
-      "profiles/dotnet-desktop/"
+      ".claude/skills/review/"
     ],
     "project": [
       "profiles/",
@@ -60,6 +45,6 @@
     "shared": [
       "CLAUDE.md（「Profile 绑定」节由 use/off 维护，其余内容归项目）"
     ],
-    "note": "ownership 描述分发归属（插件 payload / 项目仓）。技术栈 profile 随引擎分发（engine 列显式列出）——项目仓的 depends 引用栈时，若项目仓无此栈则回退引擎根解析（engine-rules「引擎根解析」；CLI 所在目录即引擎根标记）。project 列中的 .claude/{agents,rules,skills}/ 指挂载产物与项目自建资产。第三方技能一律不随引擎分发。"
+    "note": "ownership 描述分发归属（插件 payload / 项目仓）。技术栈由独立栈仓按需安装到本地用户栈库；ownership.project 的 profiles/ 是项目业务 profile 与项目本地栈。project 列中的 .claude/{agents,rules,skills}/ 指挂载产物与项目自建资产。第三方技能一律不随引擎分发。"
   }
 }

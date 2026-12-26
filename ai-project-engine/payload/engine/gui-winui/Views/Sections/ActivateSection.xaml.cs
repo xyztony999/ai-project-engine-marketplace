@@ -42,6 +42,7 @@ public sealed partial class ActivateSection : UserControl, IProjectSection
     private bool _applying;
     private bool _offing;
     private bool _syncing;             // 程序化改选中项期间不理会 Checked / Unchecked
+    private bool _installingMissing;   // 缺栈一键安装在途（防重入）
 
     private readonly Dictionary<string, RadioButton> _bizRadios = new(StringComparer.Ordinal);
     private readonly Dictionary<string, CheckBox> _stackChecks = new(StringComparer.Ordinal);
@@ -99,6 +100,11 @@ public sealed partial class ActivateSection : UserControl, IProjectSection
         {
             // 任何一处 off 之后：清掉本区报告面板，重新取 /profiles，选择复位为服务端现状
             Report.SetReport(null);
+            _ = LoadAsync();
+        }
+        else if (reason == ProjectChange.StackInstalled)
+        {
+            // 页头一键安装缺栈成功（D-SM-14.2）：重取 /profiles，新装的栈出现在复选清单
             _ = LoadAsync();
         }
         else if (!_everFetched && !_rowUnreadable)
@@ -159,7 +165,72 @@ public sealed partial class ActivateSection : UserControl, IProjectSection
         UnreadableText.Visibility = _hasRow && _rowUnreadable ? Visibility.Visible : Visibility.Collapsed;
         State.Visibility = _hasRow && !_rowUnreadable && _profiles == null ? Visibility.Visible : Visibility.Collapsed;
         LoadedPanel.Visibility = _hasRow && !_rowUnreadable && _profiles != null ? Visibility.Visible : Visibility.Collapsed;
+        UpdateMissingRow();
     }
+
+    // 缺技术栈行（D-SM-14.2）：/profiles 的 missingStacks 非空才显示；文本 = Activate.MissingStacks 代名字
+    private void UpdateMissingRow()
+    {
+        var missing = _profiles?.MissingStacks ?? new List<MissingStack>();
+        var visible = _hasRow && !_rowUnreadable && _profiles != null && missing.Count > 0;
+        MissingRow.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+        MissingText.Text = visible ? S("Activate.MissingStacks", string.Join(", ", missing.Select(m => m.Name ?? ""))) : "";
+        MissingInstallBtn.Content = S("Activate.MissingInstallBtn");
+        MissingInstallBtn.IsEnabled = !_installingMissing;
+    }
+
+    // 一键安装（D-SM-14.2）：按 missingStacks 顺序逐个 POST /api/stack-market/install；首个失败即停并显示服务端短句；
+    // 有成功即重取 /profiles（LoadAsync），新装的栈出现在复选清单、缺栈行随新数据消失
+    private async void OnMissingInstallClick(object sender, RoutedEventArgs e)
+    {
+        if (_installingMissing || _host == null) return;
+        var missing = _profiles?.MissingStacks;
+        if (missing == null || missing.Count == 0) return;
+        _installingMissing = true;
+        UpdateMissingRow();
+        var okMsgs = new List<string>();
+        string? failMsg = null;
+        try
+        {
+            foreach (var m in missing)
+            {
+                var name = m.Name ?? "";
+                if (name.Length == 0) continue;
+                try
+                {
+                    var r = await Services.Api.InstallStackAsync(name);
+                    okMsgs.Add(S("PageStacks.InstalledToast", name, r.Version ?? ""));
+                }
+                catch (Exception ex)
+                {
+                    if (!_alive) return;
+                    if (ex is EngineApiException { Local: false } ae)
+                    {
+                        ServerHost.Log($"一键安装缺失技术栈（服务端拒绝）: [{ae.StatusCode}] {ae.Message}");
+                        failMsg = ae.Message;
+                    }
+                    else
+                    {
+                        FailureText.LogUnexpected(ex, "一键安装缺失技术栈"); // i18n-ignore: 诊断日志（不上屏）
+                        failMsg = PageStacksActionFailed();
+                    }
+                    break; // 首个失败即停，其余不继续
+                }
+            }
+        }
+        finally
+        {
+            _installingMissing = false;
+        }
+        if (!_alive) return;
+        if (okMsgs.Count > 0) await LoadAsync();
+        else UpdateMissingRow();
+        if (failMsg != null) _host?.ShowMsg(InfoBarSeverity.Error, failMsg);
+        else if (okMsgs.Count > 0)
+            _host?.ShowMsg(InfoBarSeverity.Success, string.Join(S("Common.SemicolonSeparator"), okMsgs), autoClose: true);
+    }
+
+    private static string PageStacksActionFailed() => S("PageStacks.ActionFailed");
 
     // ---- 选择界面（按 /profiles 生成） ----
 
@@ -172,10 +243,13 @@ public sealed partial class ActivateSection : UserControl, IProjectSection
         AllProfiles.FirstOrDefault(x => x.Name == name)?.Depends ?? Array.Empty<string>();
 
     /// <summary>可见文字的后半段：名称与来源间的间隔符（Common.WideSpace，zh=全角空格/en=半角空格，P6 表 B-3）
-    /// + 来源（引擎 / 本仓）+ 「 · 类型」+ 可选的「 · 当前激活」。</summary>
+    /// + 来源（engine=旧版内置 / library=本地栈库 / 其它=项目仓本仓，D-SM-14.2 F-2 三分支）+ 「 · 类型」+
+    /// 可选的「 · 当前激活」。</summary>
     private TextBlock MutedPart(ProfileItem item, string typeWord, bool currentlyActive)
     {
-        var origin = item.Origin == "engine" ? S("Activate.OriginEngine") : S("Activate.OriginLocal");
+        var origin = item.Origin == "engine" ? S("Activate.OriginEngine")
+            : item.Origin == "library" ? S("Activate.OriginLibrary")
+            : S("Activate.OriginLocal");
         return new TextBlock
         {
             Text = S("Common.WideSpace") + origin + " · " + typeWord + (currentlyActive ? S("Activate.CurrentlyActive") : ""),

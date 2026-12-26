@@ -10,9 +10,11 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const os = require('node:os');
 const crypto = require('node:crypto');
 const yaml = require('./yaml');
 const { t } = require('./i18n');
+const stackStore = require('./stack-store');
 
 const MOUNTS_REL = path.join('.claude', '.profile-mounts.json');
 const SETTINGS_REL = path.join('.claude', 'settings.json');
@@ -26,7 +28,7 @@ class RootError extends Error {
   constructor(message) { super(message); this.name = 'RootError'; }
 }
 
-// --root 边界锚定：必须是存在的目录，且具备引擎仓标志（.claude/ 或 profiles/）。
+// --root 边界锚定：必须是存在的目录，且具备项目仓或引擎根标志（.claude/、profiles/ 或 engine-manifest.json 文件之一）。
 // doctor/list 的全部文件访问都以该已验证根派生；记录级路径另有 isWithinRoot 防越界。
 function validateRoot(raw) {
   const abs = path.resolve(raw === null || raw === undefined || raw === '' ? process.cwd() : raw);
@@ -34,7 +36,9 @@ function validateRoot(raw) {
   try { st = fs.statSync(abs); } catch { /* 不存在 */ }
   if (!st) throw new RootError(t('cli.root.notExists', { n1: abs }));
   if (!st.isDirectory()) throw new RootError(t('cli.root.notDir', { n1: abs }));
-  if (!fs.existsSync(path.join(abs, '.claude')) && !fs.existsSync(path.join(abs, 'profiles'))) {
+  if (!fs.existsSync(path.join(abs, '.claude'))
+    && !fs.existsSync(path.join(abs, 'profiles'))
+    && !fs.existsSync(path.join(abs, 'engine-manifest.json'))) {
     throw new RootError(t('cli.root.notEngineRepo', { n1: abs }));
   }
   return abs;
@@ -95,23 +99,101 @@ function engineSelfRoot() {
   }
 }
 
-// 引擎随发资产根回退：项目仓有则项目仓，否则引擎根（L2 栈随插件分发的文件解析）
+// 本地用户栈库根：%USERPROFILE%/.ai-project-engine/stacks；APE_STACKS_DIR 绝对路径覆盖（非法抛 E-STK-9）
+function libraryRoot() {
+  return stackStore.libraryRoot();
+}
+
+function relWithinSafe(base, rel) {
+  try {
+    const abs = path.resolve(base, rel);
+    const back = path.relative(base, abs);
+    if (back === '' || back.startsWith('..') || path.isAbsolute(back)) return null;
+    return abs;
+  } catch {
+    return null;
+  }
+}
+
+// 逻辑路径 profiles/<name>/<rest> 解析（返回 { name, rest } 或 null）
+function parseProfileRel(rel) {
+  const s = String(rel === undefined || rel === null ? '' : rel).replace(/\\/g, '/');
+  const m = /^profiles\/([^/]+)\/(.+)$/.exec(s);
+  if (!m) return null;
+  if (m[1] === '.' || m[1] === '..') return null;
+  if (m[2].split('/').some((seg) => !seg || seg === '.' || seg === '..')) return null;
+  return { name: m[1], rest: m[2] };
+}
+
+// 三层栈资产解析（D-SM-6）：项目仓 → 本地用户栈库 → 旧引擎根（legacy 只读回退）。
+// 返回 { abs, rootKind: 'project'|'library'|'legacy' } 或 null；路径包含校验失败返回 null。
+function resolveStackFile(root, name, rel) {
+  const n = String(name === undefined || name === null ? '' : name);
+  if (!n || n === '.' || n === '..' || /[\\/]/.test(n)) return null;
+  const r = String(rel === undefined || rel === null ? '' : rel);
+  if (!r) return null;
+  const candidates = [];
+  if (root) candidates.push({ base: path.join(path.resolve(root), 'profiles', n), rootKind: 'project' });
+  const lib = libraryRoot();
+  candidates.push({ base: path.join(lib, n), rootKind: 'library' });
+  const er = engineSelfRoot();
+  if (er && (!root || path.resolve(er) !== path.resolve(root))) {
+    candidates.push({ base: path.join(er, 'profiles', n), rootKind: 'legacy' });
+  }
+  for (const c of candidates) {
+    const abs = relWithinSafe(c.base, r);
+    if (!abs) continue;
+    if (fs.existsSync(abs)) return { abs, rootKind: c.rootKind };
+  }
+  return null;
+}
+
+// 资产源根回退：项目仓有则项目仓，否则本地用户栈库（profiles/<name>/<rest> 映射），再旧引擎根。
+// 注意：本地栈库的目录布局是 <stacks>/<name>/<rest>（没有 profiles/ 中间层），需要真实绝对路径的调用方
+// 用 resolveAssetAbs（下面）而不是 within(srcRootFor(...), rel)。
 function srcRootFor(root, rel) {
   if (fs.existsSync(within(root, rel))) return root;
+  const pr = parseProfileRel(rel);
+  if (pr) {
+    const lib = libraryRoot();
+    const libAbs = relWithinSafe(path.join(lib, pr.name), pr.rest);
+    if (libAbs && fs.existsSync(libAbs)) return lib;
+  }
   const er = engineSelfRoot();
-  if (er && er !== root && fs.existsSync(within(er, rel))) return er;
+  if (er && path.resolve(er) !== path.resolve(root)) {
+    try {
+      if (fs.existsSync(within(er, rel))) return er;
+    } catch { /* 越界/非法 rel 按原逻辑回落 root */ }
+  }
   return root;
 }
 
-function existsInEither(root, name, rel) {
-  if (existsWithin(root, name, rel)) return true;
+// 逻辑资产路径 → 真实绝对路径：项目仓 → 本地栈库（<stacks>/<name>/<rest>）→ 旧引擎根；不存在时回落项目仓路径
+function resolveAssetAbs(root, rel) {
+  if (fs.existsSync(within(root, rel))) return within(root, rel);
+  const pr = parseProfileRel(rel);
+  if (pr) {
+    const lib = libraryRoot();
+    const libAbs = relWithinSafe(path.join(lib, pr.name), pr.rest);
+    if (libAbs && fs.existsSync(libAbs)) return libAbs;
+  }
   const er = engineSelfRoot();
-  return !!(er && er !== root && existsWithin(er, name, rel));
+  if (er && path.resolve(er) !== path.resolve(root)) {
+    try {
+      const abs = within(er, rel);
+      if (fs.existsSync(abs)) return abs;
+    } catch { /* ignore */ }
+  }
+  return within(root, rel);
 }
 
-// 扫描 profiles/*/profile.yaml → Map<name, {dir, ok, manifest, error, bundled?}>。
-// 依赖解析含引擎随发栈（L2 随插件分发）：项目仓缺失的 techstack 回退引擎根合并（bundled 标记）。
-// profiles/ 不存在（.claude/-only 轻仓）时 entries 为空、仍走 bundled 合并——轻仓可直选引擎栈（engine-gui-redesign）。
+function existsInEither(root, name, rel) {
+  return resolveStackFile(root, name, rel) !== null;
+}
+
+// 扫描合并清单 → Map<name, {dir, ok, manifest, error, location: 'project'|'library'|'legacy', bundled?}>。
+// 优先级：项目仓 profiles/* → 本地用户栈库（仅 techstack）→ 旧引擎根 profiles/*（仅 techstack，legacy 回退）。
+// profiles/ 不存在（.claude/-only 轻仓）时项目侧为空，仍合并本地栈库与旧引擎根。
 function readManifests(root) {
   const profilesDir = path.join(root, 'profiles');
   const result = new Map();
@@ -119,7 +201,7 @@ function readManifests(root) {
   try {
     entries = fs.readdirSync(profilesDir, { withFileTypes: true });
   } catch {
-    entries = []; // 无 profiles/：继续（下方合并引擎随发栈）
+    entries = [];
   }
   for (const ent of entries) {
     if (!ent.isDirectory()) continue;
@@ -127,29 +209,100 @@ function readManifests(root) {
       const manifestRel = within(root, path.join('profiles', ent.name, 'profile.yaml'));
       if (!fs.existsSync(manifestRel)) continue;
       const manifest = yaml.parse(fs.readFileSync(manifestRel, 'utf8'));
-      result.set(ent.name, { dir: ent.name, ok: true, manifest, error: null });
+      result.set(ent.name, { dir: ent.name, ok: true, manifest, error: null, location: 'project' });
     } catch (e) {
-      result.set(ent.name, { dir: ent.name, ok: false, manifest: null, error: e.message });
+      result.set(ent.name, { dir: ent.name, ok: false, manifest: null, error: e.message, location: 'project' });
     }
   }
-  // 引擎随发栈回退合并：引擎根 profiles/ 下项目仓没有的 techstack（引擎仓自身则天然去重）
+  // 本地用户栈库（仅 techstack；项目仓同名优先）
+  const lib = stackStore.scanLibrary();
+  for (const ent of lib.entries) {
+    if (result.has(ent.name)) continue;
+    if (ent.ok) {
+      const type = ent.manifest && ent.manifest.profile && ent.manifest.profile.type;
+      if (type !== 'techstack') continue;
+    }
+    result.set(ent.name, {
+      dir: ent.name, ok: ent.ok, manifest: ent.manifest, error: ent.error,
+      location: 'library', bundled: false,
+    });
+  }
+  // 旧引擎根 profiles/（legacy 只读回退，仅 techstack；与项目/库同名不覆盖）
   const er = engineSelfRoot();
   if (er && path.resolve(er) !== path.resolve(root)) {
-    let bundled = [];
-    try { bundled = fs.readdirSync(path.join(er, 'profiles'), { withFileTypes: true }); } catch { /* 无 */ }
-    for (const ent of bundled) {
+    let legacy = [];
+    try { legacy = fs.readdirSync(path.join(er, 'profiles'), { withFileTypes: true }); } catch { /* 无 */ }
+    for (const ent of legacy) {
       if (!ent.isDirectory() || result.has(ent.name)) continue;
       try {
         const p = path.join(er, 'profiles', ent.name, 'profile.yaml');
         if (!fs.existsSync(p)) continue;
         const manifest = yaml.parse(fs.readFileSync(p, 'utf8'));
         const type = manifest && manifest.profile && manifest.profile.type;
-        if (type !== 'techstack') continue; // 引擎只随发技术栈，业务 profile 不回退
-        result.set(ent.name, { dir: ent.name, ok: true, manifest, error: null, bundled: true });
+        if (type !== 'techstack') continue; // 旧引擎根只回退技术栈，业务 profile 不回退
+        result.set(ent.name, { dir: ent.name, ok: true, manifest, error: null, bundled: true, location: 'legacy' });
       } catch { /* 坏清单不合并 */ }
     }
   }
   return result;
+}
+
+// 栈库/旧引擎根清单（服务端列表/catalog 与 CLI stack list 用；避免 readManifests(root) 的歧义）
+// 返回 { library: Map<name, entry>, legacy: Map<name, entry>, legacyRoot }
+function readStackInventory(engineRoot) {
+  const library = new Map();
+  const legacy = new Map();
+  const libScan = stackStore.scanLibrary();
+  for (const ent of libScan.entries) {
+    if (ent.ok) {
+      const p = ent.manifest && ent.manifest.profile;
+      if (!p || p.type !== 'techstack') continue;
+    }
+    library.set(ent.name, {
+      name: ent.name, dir: ent.dir, ok: ent.ok, manifest: ent.manifest, error: ent.error,
+      meta: ent.meta, source: ent.source, version: ent.version, installedAt: ent.installedAt,
+      location: 'library',
+    });
+  }
+  const er = engineRoot === undefined ? engineSelfRoot() : engineRoot;
+  if (er) {
+    let entries = [];
+    try { entries = fs.readdirSync(path.join(er, 'profiles'), { withFileTypes: true }); } catch { entries = []; }
+    for (const ent of entries) {
+      if (!ent.isDirectory()) continue;
+      try {
+        const p = path.join(er, 'profiles', ent.name, 'profile.yaml');
+        if (!fs.existsSync(p)) continue;
+        const manifest = yaml.parse(fs.readFileSync(p, 'utf8'));
+        const prof = manifest && manifest.profile;
+        if (!prof || prof.type !== 'techstack') continue;
+        legacy.set(ent.name, {
+          name: ent.name, dir: path.join(er, 'profiles', ent.name), ok: true, manifest, error: null,
+          meta: null, source: 'legacy', version: prof.version || null, installedAt: null,
+          location: 'legacy',
+        });
+      } catch { /* 坏清单/非 techstack 不列 */ }
+    }
+  }
+  return { library, legacy, legacyRoot: er || null, metaError: libScan.metaError || null };
+}
+
+// 单栈目录定位：library → legacy（只读回退）；找不到返回 null
+function resolveStackDir(name) {
+  if (typeof name !== 'string' || !/^[a-z][a-z0-9-]{1,31}$/.test(name)) return null;
+  const lib = libraryRoot();
+  const libDir = path.join(lib, name);
+  try {
+    if (fs.statSync(path.join(libDir, 'profile.yaml')).isFile()) return { dir: libDir, location: 'library' };
+  } catch { /* 不在本地栈库 */ }
+  const er = engineSelfRoot();
+  if (er) {
+    const legDir = path.join(er, 'profiles', name);
+    try {
+      if (fs.statSync(path.join(legDir, 'profile.yaml')).isFile()) return { dir: legDir, location: 'legacy' };
+    } catch { /* 不在旧引擎根 */ }
+  }
+  return null;
 }
 
 // ---------- 激活态推导 ----------
@@ -256,7 +409,8 @@ function auditMountRecords(root, records) {
     if (!r || !r.src || !r.dst || !MOUNT_MODES.includes(r.mode)) continue; // D-07 已报
     if (!isWithinRoot(root, r.src) || !isWithinRoot(root, r.dst)) continue; // D-07 已报（越界）
     const tag = `${r.src} → ${r.dst}`;
-    const srcAbs = within(srcRootFor(root, canonicalSrc(root, r.src)), canonicalSrc(root, r.src));
+    const srcRel = canonicalSrc(root, r.src);
+    const srcAbs = resolveAssetAbs(root, srcRel);
     const dstAbs = within(root, r.dst);
     if (!fs.existsSync(srcAbs)) { missingSrc.push(t('cli.doctor.probeSrcMissing', { n1: tag })); continue; }
     const dstLstat = fs.lstatSync(dstAbs, { throwIfNoEntry: false });
@@ -294,6 +448,13 @@ function canonicalSrc(root, src) {
   const back = path.relative(root, path.resolve(root, src));
   if (back === '' || back.startsWith('..') || path.isAbsolute(back)) return src;
   if (fs.existsSync(path.join(root, src))) return src;
+  // 本地用户栈库：逻辑 profiles/<name>/<rest> 映射到 <stacks>/<name>/<rest>
+  const pr = parseProfileRel(src);
+  if (pr) {
+    const lib = libraryRoot();
+    const libAbs = relWithinSafe(path.join(lib, pr.name), pr.rest);
+    if (libAbs && fs.existsSync(libAbs)) return src;
+  }
   const er0 = engineSelfRoot();
   if (er0 && er0 !== root && fs.existsSync(path.join(er0, src))) return src;
   const profilesDir = path.join(root, 'profiles');
@@ -306,6 +467,35 @@ function canonicalSrc(root, src) {
     if (fs.existsSync(path.join(root, cand))) return cand;
   }
   return src;
+}
+
+// 缺栈检测（D-SM-14，不联网）：扫 settingsStacks / mountsStacks / 已激活业务 depends / mounts 记录的 src，
+// 凡不在合并清单（项目→本地栈库→legacy）的名字去重列出 [{ name, why: ['active'|'depends'|'mounts'] }]
+function computeMissingStacks(manifests, act) {
+  const why = new Map();
+  const add = (name, w) => {
+    const n = String(name || '').trim();
+    if (!n || manifests.has(n)) return;
+    if (!why.has(n)) why.set(n, []);
+    if (!why.get(n).includes(w)) why.get(n).push(w);
+  };
+  for (const s of act.settingsStacks || []) add(s, 'active');
+  for (const s of act.mountsStacks || []) add(s, 'active');
+  if (act.settingsActive) {
+    const m = manifests.get(act.settingsActive);
+    const deps = m && m.ok && m.manifest && m.manifest.profile ? m.manifest.profile.depends : null;
+    if (Array.isArray(deps)) for (const d of deps) add(d, 'depends');
+  }
+  const records = act.mounts && act.mounts.exists && act.mounts.data && Array.isArray(act.mounts.data.mounts)
+    ? act.mounts.data.mounts : [];
+  for (const r of records) {
+    if (!r || !r.src) continue;
+    const pr = parseProfileRel(r.src);
+    if (pr) add(pr.name, 'mounts');
+  }
+  return [...why.entries()]
+    .sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))
+    .map(([name, reasons]) => ({ name, why: reasons }));
 }
 
 // ---------- doctor ----------
@@ -549,6 +739,7 @@ function doctor(rootArg) {
       stacks,
       mountsFileExists: act.mounts.exists,
       recordCount: records.length,
+      missingStacks: computeMissingStacks(manifests, act),
     },
     checks,
   };
@@ -570,10 +761,11 @@ function listProfiles(rootArg) {
   const manifests = readManifests(root);
   const act = readActivation(root);
   const profiles = [];
-  // bundled 标记 = 引擎随发栈（readManifests 回退合并）→ origin:'engine'；本仓 profile → origin:'project'
-  // （engine-gui-redesign 02 §3.4：两仓同名时 readManifests 以项目仓优先，bundled 不重复出现）
+  // origin 投影（§2.1）：location project→project、library→library、legacy→engine（旧客户端兼容）
   for (const [name, m] of [...manifests.entries()].sort((a, b) => a[0].localeCompare(b[0]))) {
     const p = m.ok && m.manifest ? m.manifest.profile || {} : {};
+    const location = m.location || (m.bundled ? 'legacy' : 'project');
+    const origin = location === 'library' ? 'library' : location === 'legacy' ? 'engine' : 'project';
     profiles.push({
       name,
       type: p.type || null,
@@ -583,7 +775,8 @@ function listProfiles(rootArg) {
       inStack: act.settingsStacks.includes(name),
       parseOk: m.ok,
       parseError: m.error,
-      origin: m.bundled ? 'engine' : 'project',
+      origin,
+      location,
       selectableAsStack: p.type === 'techstack',
     });
   }
@@ -596,6 +789,7 @@ function listProfiles(rootArg) {
     activation: { active: act.settingsActive, stacks: act.settingsStacks },
     profilesDirExists: profilesDirExists(root),
     profiles,
+    missingStacks: computeMissingStacks(manifests, act),
   };
 }
 
@@ -696,8 +890,9 @@ function checkSourceIndexAssumptions(root, name, rel) {
     : { status: 'pass', detail: t('cli.check.c11.none') };
 }
 
-function checkProfile(rootArg, nameArg) {
-  const root = validateRoot(rootArg);
+function checkProfile(rootArg, nameArg, opts) {
+  const libraryMode = !!(opts && opts.library);
+  const root = libraryMode ? libraryRoot() : validateRoot(rootArg);
   const manifests = readManifests(root);
   const act = readActivation(root);
   const name = nameArg || act.settingsActive;
@@ -733,6 +928,29 @@ function checkProfile(rootArg, nameArg) {
       if (profile.type === 'techstack') {
         const st = manifest.stack || {};
         if (!Array.isArray(st.layers) || !st.layers.length) problems.push(t('cli.check.c01.layersMissing'));
+        if (st.min_engine !== undefined && (typeof st.min_engine !== 'string' || !/^\d+\.\d+\.\d+$/.test(st.min_engine))) {
+          problems.push(t('cli.check.c01.minEngineInvalid'));
+        }
+      }
+      // 可选元数据字段（D-SM-3）：出现时才校验类型/格式，不设必填
+      if (profile.description !== undefined) {
+        const desc = typeof profile.description === 'string' ? Array.from(profile.description).length : 0;
+        if (typeof profile.description !== 'string' || desc < 1 || desc > 200) problems.push(t('cli.check.c01.descriptionInvalid'));
+      }
+      if (profile.author !== undefined) {
+        const author = typeof profile.author === 'string' ? Array.from(profile.author).length : 0;
+        if (typeof profile.author !== 'string' || author < 1 || author > 80) problems.push(t('cli.check.c01.authorInvalid'));
+      }
+      if (profile.maintainers !== undefined) {
+        if (!Array.isArray(profile.maintainers) || !profile.maintainers.every((x) => typeof x === 'string' && x.length > 0)) {
+          problems.push(t('cli.check.c01.maintainersInvalid'));
+        }
+      }
+      if (profile.version !== undefined && (typeof profile.version !== 'string' || !/^\d+\.\d+\.\d+$/.test(profile.version))) {
+        problems.push(t('cli.check.c01.versionInvalid'));
+      }
+      if (profile.tier !== undefined && !['official', 'community'].includes(profile.tier)) {
+        problems.push(t('cli.check.c01.tierInvalid'));
       }
     }
     add('C-01', t('cli.check.c01.title'), problems.length ? 'fail' : 'pass', problems.join('；') || t('cli.check.c01.fieldsOk'));
@@ -897,11 +1115,15 @@ function checkProfile(rootArg, nameArg) {
       missing.length ? t('cli.check.c08.missing', { n1: missing.join('、') }) : t('cli.check.c08.allSet'));
   }
 
-  // C-09 引擎纯净性
+  // C-09 引擎纯净性（库上下文跳过扫描）
   {
-    const hits = scanEnginePurity(root, name);
-    add('C-09', t('cli.check.c09.title'), hits.length ? 'fail' : 'pass',
-      hits.length ? t('cli.check.c09.hits', { n1: hits.length, n2: hits.slice(0, 8).join('；') }) : t('cli.check.c09.clean'));
+    if (libraryMode) {
+      add('C-09', t('cli.check.c09.title'), 'pass', t('cli.check.c09.skip'));
+    } else {
+      const hits = scanEnginePurity(root, name);
+      add('C-09', t('cli.check.c09.title'), hits.length ? 'fail' : 'pass',
+        hits.length ? t('cli.check.c09.hits', { n1: hits.length, n2: hits.slice(0, 8).join('；') }) : t('cli.check.c09.clean'));
+    }
   }
 
   // C-10 workspace INDEX schema
@@ -965,7 +1187,7 @@ function removeMounted(root, dstRel) {
 
 // 挂载单个资产；symlink 失败降级 copy（E-09），返回实际 mode
 function mountAsset(root, srcRel, dstRel, mode) {
-  const srcAbs = within(srcRootFor(root, srcRel), srcRel);
+  const srcAbs = resolveAssetAbs(root, srcRel);
   const dstAbs = within(root, dstRel);
   fs.mkdirSync(path.dirname(dstAbs), { recursive: true });
   if (mode === 'symlink') {
@@ -1037,6 +1259,7 @@ function activateCombo(rootArg, combo) {
   if (direct.some((s, i) => direct.indexOf(s) !== i)) throw new CheckUsageError(t('cli.combo.duplicateStacks'));
   if (direct.length > 8) throw new CheckUsageError(t('cli.combo.tooManyStacks', { n1: direct.length }));
   if (!business && !direct.length) throw new CheckUsageError(t('cli.combo.emptyCombo'));
+  let missingStacks0 = [];
   {
     const manifests0 = readManifests(root);
     const typeOf = (n) => {
@@ -1051,6 +1274,10 @@ function activateCombo(rootArg, combo) {
       const tv = typeOf(s); // 局部名避让 i18n 的 t（engine-i18n）
       if (tv !== null && tv !== 'techstack') throw new CheckUsageError(t('cli.combo.notTechstack', { n1: s, n2: tv }));
     }
+    const dep0 = business !== null && manifests0.get(business) && manifests0.get(business).ok
+      && Array.isArray(manifests0.get(business).manifest.profile.depends)
+      ? manifests0.get(business).manifest.profile.depends : [];
+    missingStacks0 = [...new Set([...dep0, ...direct])].filter((n) => !manifests0.has(n));
   }
 
   // 1. check 门禁：business 与每个直选栈逐项 check，存在 FAIL 拒绝激活（02-spec 接入门禁语义）
@@ -1061,6 +1288,7 @@ function activateCombo(rootArg, combo) {
         profile: { name: business || '', type: business ? 'business' : 'none', chain: [] },
         verdict: 'FAIL', summary: c.summary, // 与 doctor/check 报告同形，消费方免特判
         reason: t('cli.combo.gateRefused', { n1: name, n2: name }),
+        missingStacks: missingStacks0,
         checkSummary: c.summary, checks: c.checks };
     }
     return null;
@@ -1075,6 +1303,7 @@ function activateCombo(rootArg, combo) {
     ? manifests.get(business).manifest.profile.depends : [];
   const stacks = [...new Set([...dep, ...direct])];
   const chain = business !== null ? [...stacks, business] : [...stacks];
+  const missingStacks = [...new Set([...dep, ...direct])].filter((n) => !manifests.has(n));
 
   // 3. 挂载计划：层序（栈→业务），跨层同名 = 覆盖（后者胜，记入报告）；同层同名已被 C-07 拦截
   const plan = new Map(); // dst -> {src, owner}
@@ -1107,7 +1336,7 @@ function activateCombo(rootArg, combo) {
     if (r && r.dst && isWithinRoot(root, r.dst) && removeMounted(root, r.dst)) cleaned++;
   }
 
-  // 6. 层序挂载（E-09：symlink 失败降级 copy 并记录；bundled 栈经 srcRootFor 回退引擎根）
+  // 6. 层序挂载（E-09：symlink 失败降级 copy 并记录；栈资产经 srcRootFor 解析：项目仓 → 本地栈库 → 旧引擎根）
   const mode = mountModeDefault();
   const mounts = [];
   const degraded = [];
@@ -1155,7 +1384,7 @@ function activateCombo(rootArg, combo) {
   return { ...base, combo: { business, stacks }, chain, status: 'activated',
     profile: business ? { name: business, type: 'business', chain } : { name: '', type: 'none', chain },
     mode, mounts: mounts.map((m) => `${m.src} → ${m.dst} (${m.mode})`), mountsRaw: mounts,
-    overrides, cleaned, claudemd, warns, note: t('cli.combo.doneNote') };
+    overrides, cleaned, claudemd, warns, missingStacks, note: t('cli.combo.doneNote') };
 }
 
 // use = 组合激活的业务直选形态（stacks 恒为业务 depends，无直选增量——行为与历史版本一致）
@@ -1214,7 +1443,7 @@ function syncMounts(rootArg) {
     if (!isWithinRoot(root, r.src) || !isWithinRoot(root, r.dst)) continue;
     // 先确认源在（项目仓或引擎根）再动目标：源缺失时先删后复制会删掉已挂载文件再抛错，留下半残状态
     const srcRel = canonicalSrc(root, r.src);
-    const srcAbs = within(srcRootFor(root, srcRel), srcRel);
+    const srcAbs = resolveAssetAbs(root, srcRel);
     if (!fs.existsSync(srcAbs)) { missing.push(r.src); continue; }
     if (r.mode === 'symlink') {
       symlinkChecked++;
@@ -1285,4 +1514,4 @@ function readEngineManifest(root) {
   return { exists: true, ok: problems.length === 0, data: d, error: problems.join('；') || null };
 }
 
-module.exports = { doctor, listProfiles, checkProfile, useProfile, activateCombo, offProfile, syncMounts, readManifests, engineSelfRoot, srcRootFor, readActivation, expectedMounts, expectedImports, resolveRoot, validateRoot, readEngineVersion, readEngineVersionDetail, readEngineManifest, RootError, CheckUsageError };
+module.exports = { doctor, listProfiles, checkProfile, useProfile, activateCombo, offProfile, syncMounts, readManifests, readStackInventory, resolveStackDir, resolveStackFile, libraryRoot, engineSelfRoot, srcRootFor, readActivation, expectedMounts, expectedImports, resolveRoot, validateRoot, readEngineVersion, readEngineVersionDetail, readEngineManifest, RootError, CheckUsageError };

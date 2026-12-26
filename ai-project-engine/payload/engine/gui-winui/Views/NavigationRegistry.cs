@@ -22,6 +22,8 @@ internal static class NavigationRegistry
     /// stack-detail 是它的二级页（不进页签栏，Frame 进入带参导航 NavigateToStack）。</summary>
     public const string StacksTag = "stacks";
     public const string StackDetailTag = "stack-detail";
+    /// <summary>技术栈广场详情页（非页签，归属「技术栈」页签；engine-stack-market D-SM-12.4 / §3.3）。</summary>
+    public const string StackMarketDetailTag = "stack-market-detail";
 
     /// <summary>导航注册表。「项目」必须保持第一条（Default => Items[0]）。
     /// 非页签页的 TitleKey 不显示，填归属页签的标题键即可。第五期把 stacks（页签）与 stack-detail（非页签）
@@ -37,8 +39,9 @@ internal static class NavigationRegistry
         // 非页签页（归属「项目」页签）：添加项目（P1）、项目详情（P2）
         new(AddTag,      "PageAdd.Title",     typeof(AddProjectPage), IsTab: false, OwnerTag: ProjectsTag),
         new(ProjectTag,  "Shell.NavProjects", typeof(ProjectDetailPage), IsTab: false, OwnerTag: ProjectsTag),
-        // 非页签页（归属「技术栈」页签）：栈详情（P5，末条）
+        // 非页签页（归属「技术栈」页签）：栈详情（P5）、技术栈广场详情（engine-stack-market，末条）
         new(StackDetailTag, "Shell.NavStacks", typeof(StackDetailPage), IsTab: false, OwnerTag: StacksTag),
+        new(StackMarketDetailTag, "Shell.NavStacks", typeof(StackMarketDetailPage), IsTab: false, OwnerTag: StacksTag),
     };
 
     public static NavItem? Find(string tag) => Items.FirstOrDefault(i => i.Tag == tag);

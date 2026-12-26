@@ -8,14 +8,17 @@
 ## 架构
 
 ```
-lib/core.js    唯一逻辑层（UI 无关）：状态读取、doctor 对账、check 校验、报告对象建模
+lib/core.js    唯一逻辑层（UI 无关）：状态读取、doctor 对账、check 校验、报告对象建模、栈解析（项目→本地栈库→legacy）
+lib/stack.js   栈管理（/stack 命令族确定性部分：list/search/install/update/remove/scaffold/adopt + 关联校验）
+lib/stack-store.js  本地用户栈库（~/.ai-project-engine/stacks、installed.json、锁、原子换入与崩溃恢复）
+lib/stack-market.js 独立栈仓下载/校验/索引缓存（请求不带 Authorization/Cookie，不读 token）
 lib/yaml.js    极简 YAML 子集解析器（零依赖，覆盖 profile.yaml + INDEX.md 契约语法）
 bin/engine-cli.js  薄壳：参数解析 + 渲染。导出 main(argv, io)，可被测试/GUI 进程内调用
 ```
 
 - 事实源不变：`.claude/.profile-mounts.json`（挂载记录）、`.claude/settings.json`（ACTIVE_PROFILE/ACTIVE_STACKS）、
-  根 `CLAUDE.md`（Profile 绑定节）、`profiles/*/profile.yaml`。本工具只读取与对账，不产生第二事实源。
-- 路径安全：`--root` 经 `validateRoot` 锚定（必须是含 `.claude/` 或 `profiles/` 的引擎仓）；
+  根 `CLAUDE.md`（Profile 绑定节）、项目仓 `profiles/*/profile.yaml`；技术栈另有本地用户栈库 `~/.ai-project-engine/stacks/`（`installed.json` 记来源/版本/校验和）。本工具只读取与对账，不产生第二事实源。
+- 路径安全：`--root` 经 `validateRoot` 锚定（必须含 `.claude/`、`profiles/` 或 `engine-manifest.json` 之一）；
   所有文件访问经 `within()`/`pWithin()` 包含校验（拒绝越出仓库根的相对路径）；越界挂载记录不做文件系统访问。
 - 零运行时依赖（Node >= 18），测试用 Node 内置 `node:test`。
 
@@ -31,9 +34,9 @@ node engine/cli/bin/engine-cli.js <command> [options]
 | `check [<name>]` | profile 契约校验 C-01~C-11（默认当前激活项；存在 FAIL 则门禁禁止激活） |
 | `use <name>` | 激活：check 门禁 → E-06 冲突预检 → 清理旧挂载 → 层序挂载（E-09 降级）→ 写 settings/CLAUDE.md/mounts（最后写，无半挂载态） |
 | `off` | 摘除激活：清理挂载/注入行，回到纯引擎态（幂等） |
-| `sync` | copy 模式按记录同步：内容与源一致的不重写，不一致的重新复制；symlink 模式校验并重连。文本文件只差换行符（CRLF/LF）算一致。源文件在项目仓和引擎根都找不到的记录跳过，已挂载的目标不动，结果为 `partial`（带 `skipped`/`missing`），退出码 2 |
+| `sync` | copy 模式按记录同步：内容与源一致的不重写，不一致的重新复制；symlink 模式校验并重连。文本文件只差换行符（CRLF/LF）算一致。源文件在项目仓和本地用户栈库（旧引擎根只读回退）都找不到的记录跳过，已挂载的目标不动，结果为 `partial`（带 `skipped`/`missing`），退出码 2；通常是技术栈还没安装，按提示到技术栈广场或 `stack install <name>` 安装后再 sync |
 | `doccenter [name] [--force]` | 按当前设计文档再生成 `profiles/<激活>/doc-center.json`（GUI 领域视图/功能视图数据源；复用 gui/doccenter 合成器）。`/design`、`/pipeline` 在 D1/D2 领域架构变更后调用；文件被手工编辑过（无 `_generated` 标记）默认 WARN 跳过，`--force` 覆盖 |
-| `stack <verb> [name]` | 技术栈管理（/stack 命令族的确定性部分）：`list`（本地 + 引擎随发 bundled 合并视图，含 ownership 分发登记与链内占用）；`scaffold <name> [--title --layers --env]`（引擎仓槽位化骨架 + ownership 登记，复用 gui/stack-scaffold，新建即 check PASS）；`adopt <name>`（项目内栈纳管至引擎仓，**move**：原件归档项目仓 `.archived/`，depends/`use --stacks` 引用不变）；`forget <name>`（去登记 + 目录归档引擎仓 `archived/`，不删除）。链内占用返回 `status: refused`（exit 2），先 `/profile off`；E-STK-4~8 用法/冲突（exit 3） |
+| `stack <verb> [name]` | 技术栈管理（/stack 命令族的确定性部分，**独立栈仓 + 本地用户栈库**，不再写引擎根、无 ownership 登记）：`list`（项目本地栈 + 本地栈库 `+` + 旧版内置 legacy `#` 合并视图，含来源/版本/链内占用/项目使用）；`search [query]`（搜技术栈广场 index）；`install <name>`（从栈仓下载到本地栈库，逐文件校验 sha256，幂等/不降级/min_engine，`--stack-version <v>` 只认当前版本）；`update [name]`（更新官方/社区栈，跳过本地自建与 legacy）；`remove <name>`（本地栈库真删，必须 `--yes`；关联校验拒绝 `status: refused`；别名 `delete`/`uninstall`，`forget` 为弃用别名）；`scaffold <name> [--title --layers --env]`（本地栈库槽位化骨架，写 `installed.json` 的 `source: local`/`version: 0.1.0`，复用 gui/stack-scaffold，新建即 check PASS）；`adopt <name> --root <项目仓>`（项目内栈迁入本地栈库，**move**：原件归档项目仓 `.archived/profiles/`，depends/`use --stacks` 引用不变）。`list`/`search`/`install`/`update`/`remove`/`scaffold` 不要求项目根（`--root` 只给可选项目上下文，无效仅 warnings）；退出码 `0` 成功 · `2` 拒绝或运行失败（E-STK-11/12/13/14、`status: refused`）· `3` 用法/参数/目标错误（其余 E-STK，含缺 `--yes` 的 E-STK-15）；E-STK-1~15 见 `engine/manual/06-stacks.md` |
 | `pack [--out] [--target payload\|zcode\|claude\|all]` | 按 engine-manifest 组装插件 payload 与双壳（默认 → `<root>/dist/engine-plugin`；P3） |
 | `release <engine\|client> [--set <版本>] [--apply] [--tag]` | 引擎仓发版助手（**只适用于 ai-project-engine 引擎仓本身**；其他项目按各自 RELEASING.md 发版）：检查引擎仓识别 / 工作区干净 / 三处版本一致 / tag 未占用 → 算下一个日期版号（同月 PATCH+1、跨月归零，`--set` 可指定）→ bump（manifest/cli/gui 或 csproj + README 中英徽章与版本节 + RELEASING 基线）→ 提交；`--tag` 再打 tag 并推送触发对应 CI。默认只打印计划 |
 | `list` | 列出全部 profile 与激活链（`*` = 激活业务，`+` = 链内栈） |
@@ -74,7 +77,7 @@ node engine/cli/bin/engine-cli.js <command> [options]
 
 | # | 检查 | 说明 |
 |----|------|------|
-| C-01 | manifest 可解析且符合 schema | apiVersion=1；business/techstack 必填字段齐全 |
+| C-01 | manifest 可解析且符合 schema | apiVersion=1；business/techstack 必填字段齐全；可选元数据字段（description/author/maintainers/version/tier/min_engine）出现才校验格式 |
 | C-02 | 命名合法且与目录一致 | `^[a-z][a-z0-9-]*$`；name=目录名 |
 | C-03 | depends 链有效 | 可空（=无栈依赖）；非空时可达、techstack、无环（含纯栈间环） |
 | C-04 | knowledge 引用存在 | inject 文件 + sections 全部 index 文件（business） |
@@ -104,7 +107,7 @@ node engine/cli/bin/engine-cli.js <command> [options]
 ## 测试
 
 ```
-cd engine/cli && npm test    # node --test，111 例（doctor/check/use/pack 等）
+cd engine/cli && npm test    # node --test，166 例（doctor/check/use/pack/stack/stack-store/stack-market/pipeline-generic 等）
 ```
 
 ## Codex 插件

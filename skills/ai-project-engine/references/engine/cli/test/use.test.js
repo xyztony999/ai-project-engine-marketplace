@@ -1,5 +1,6 @@
 'use strict';
-// use/off/sync：八步激活序列代码化（幂等/门禁/冲突/原子性）
+// use/off/sync：八步激活序列代码化（幂等/门禁/冲突/原子性；D-SM-17.2：sync 回退源改本地库并保留 legacy 用例）
+require('./isolate-home');
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
@@ -7,6 +8,9 @@ const os = require('node:os');
 const path = require('node:path');
 const core = require('../lib/core');
 const { mkRepo, write, RULE_V1, SKILL_V1 } = require('./helper');
+const { home } = require('./isolate-home');
+
+const LIB_DIR = path.join(home, '.ai-project-engine', 'stacks');
 
 const readJson = (dir, rel) => JSON.parse(fs.readFileSync(path.join(dir, rel), 'utf8'));
 const readMounts = (dir) => readJson(dir, '.claude/.profile-mounts.json');
@@ -245,15 +249,32 @@ test('sync：symlink 记录源缺失 → 链接原样保留', { skip: symlinkUns
   assert.ok(fs.lstatSync(path.join(dir, '.claude/skills/sk-a')).isSymbolicLink(), '链接没被动');
 });
 
-test('sync：symlink 记录重连 → 目标取源实际所在（引擎随发栈回退引擎根），与 D-10 期望指向一致', { skip: symlinkUnsupported }, () => {
-  // 项目仓没有该栈资产、引擎根有：随插件/客户端分发的 bundled 栈形态
+test('sync：symlink 记录重连 → 项目仓没有时回退本地用户栈库，与 D-10 期望指向一致', { skip: symlinkUnsupported }, () => {
+  // 项目仓没有该栈资产、本地库有：栈装进本地用户栈库后的形态
+  write(path.join(LIB_DIR, 'stack-a', 'profile.yaml'), fs.readFileSync(path.join(mkRepo({ active: '' }), 'profiles/stack-a/profile.yaml'), 'utf8'));
+  write(path.join(LIB_DIR, 'stack-a', 'skills/sk-a/SKILL.md'), SKILL_V1);
+  const dir = mkRepo();
+  fs.rmSync(path.join(dir, 'profiles/stack-a/skills/sk-a'), { recursive: true });
+  const mounts = readMounts(dir);
+  mounts.mounts[1].mode = 'symlink'; // 目标当前是降级留下的普通副本
+  writeMounts(dir, mounts);
+  const r = core.syncMounts(dir);
+  assert.strictEqual(r.status, 'synced');
+  assert.strictEqual(r.relinked, 1);
+  assert.strictEqual(fs.readlinkSync(path.join(dir, '.claude/skills/sk-a')), path.join(LIB_DIR, 'stack-a', 'skills/sk-a'));
+  assert.strictEqual(core.doctor(dir).verdict, 'PASS');
+});
+
+test('sync：symlink 记录重连 → 旧引擎根 legacy 只读回退仍可用', { skip: symlinkUnsupported }, () => {
+  write(path.join(LIB_DIR, 'stack-a', 'profile.yaml'), fs.readFileSync(path.join(mkRepo({ active: '' }), 'profiles/stack-a/profile.yaml'), 'utf8'));
+  fs.rmSync(path.join(LIB_DIR, 'stack-a', 'skills/sk-a'), { recursive: true, force: true }); // 让 legacy 成为唯一可用源
   const er = fs.mkdtempSync(path.join(os.tmpdir(), 'engine-cli-er-'));
   write(path.join(er, 'engine-manifest.json'), '{"apiVersion":1,"engine":{"name":"er","version":"0.0.1"}}');
   write(path.join(er, 'profiles/stack-a/skills/sk-a/SKILL.md'), SKILL_V1);
   const dir = mkRepo();
   fs.rmSync(path.join(dir, 'profiles/stack-a/skills/sk-a'), { recursive: true });
   const mounts = readMounts(dir);
-  mounts.mounts[1].mode = 'symlink'; // 目标当前是降级留下的普通副本
+  mounts.mounts[1].mode = 'symlink';
   writeMounts(dir, mounts);
   const prev = process.env.APE_ENGINE_ROOT;
   process.env.APE_ENGINE_ROOT = er;

@@ -6,15 +6,31 @@
     xmlns:views="using:EngineGuiWinUI"
     xmlns:local="using:EngineGuiWinUI"
     xmlns:vm="using:EngineGuiWinUI">
-    <!-- 技术栈列表页（第五期，14-design-p5.md §4.1 / D-P5-2；StacksView.vue 同构）：
-         头行（标题 + 引擎版本弱化尾注 + 右端「+ 新建技术栈」主按钮——空态文案说「右上」，钮必须在最右）
-         + 栈卡自适应网格（AdaptiveGridLayout 最小 420，末行靠左）+ 态区（加载/空/失败，失败附「到设置页」链接）。
+    <!-- 技术栈页（第五期 14-design-p5.md §4.1；engine-stack-market D-SM-12 同页两段式）：
+         头行（标题 + 引擎版本弱化尾注 + 右端「+ 新建技术栈」主按钮）+ 两枚分段按钮（已安装 / 技术栈广场）+
+         已安装段（缺栈面板 + 态区 + 栈卡自适应网格）｜广场段（搜索框 + 层筛选 + 刷新钮 + 态区 + 广场卡网格）。
+         切换只切两个内容区的 Visibility，不重建页面；首次切到广场才发 GET /api/stack-market（懒加载）。
          卡片 = 整卡按钮（点进详情，键盘可达）；芯片三类（分层 / env N / 资产计数，复用 ChipTemplate + ChipVm）；
          使用方行（数据条目 + 模板：首项文本 + HyperlinkButton 进项目详情；无使用方给「暂无项目使用」）；
          解析失败行照契约保留（服务端当前产生不出 parseOk=false，14-design-p5.md §3.2）。
-         新建走 StackWizardDialog（对话框）；成功 SetPendingNotice + 直达详情。 -->
+         新建走 StackWizardDialog（对话框）；成功 SetPendingNotice + 直达详情。
+         消息条置顶（成功 4s 自动收、错误手动关；安装/更新/删除回列表的接力消息都落这里）。 -->
     <Grid Padding="24,10,24,0">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <InfoBar
+            x:Name="MsgBar"
+            AutomationProperties.AutomationId="StacksMsgBar"
+            Grid.Row="0"
+            IsOpen="False"
+            IsClosable="True"
+            Severity="Success" />
+
         <ScrollViewer
+            Grid.Row="1"
             HorizontalScrollMode="Disabled"
             HorizontalScrollBarVisibility="Disabled">
             <StackPanel Spacing="12" Padding="0,10,0,24">
@@ -53,111 +69,275 @@
                     </Grid>
                 </Border>
 
-                <!-- 态区：加载 / 空 / 失败（StatePanel 前缀 Stacks → StacksState / StacksStateText）；
-                     失败态下附「到设置页检查引擎位置」链接（Vue 短句——链接同行，原生给其下一行） -->
-                <local:AutomationStackPanel x:Name="StateHost" Spacing="4">
-                    <local:StatePanel x:Name="StacksStatePanel" Prefix="Stacks" Visibility="Collapsed" />
-                    <HyperlinkButton
-                        x:Name="StacksSettingsLink"
-                        AutomationProperties.AutomationId="StacksSettingsLink"
-                        Click="OnSettingsClick"
-                        Visibility="Collapsed" />
-                </local:AutomationStackPanel>
+                <!-- 两枚分段按钮（D-SM-12.1）：已安装（默认选中）/ 技术栈广场；选中 AccentButtonStyle、未选中 QuietButtonStyle -->
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button
+                        x:Name="StacksTabInstalled"
+                        AutomationProperties.AutomationId="StacksTabInstalled"
+                        Click="OnTabInstalledClick" />
+                    <Button
+                        x:Name="StacksTabMarket"
+                        AutomationProperties.AutomationId="StacksTabMarket"
+                        Click="OnTabMarketClick" />
+                </StackPanel>
 
-                <!-- 栈卡网格：整卡按钮 + AdaptiveGridLayout（minmax(420px,1fr)，末行靠左） -->
-                <ItemsRepeater
-                    x:Name="CardsGrid"
-                    AutomationProperties.AutomationId="StacksGrid"
-                    AutomationProperties.AccessibilityView="Control"
-                    Visibility="Collapsed">
-                    <ItemsRepeater.Layout>
-                        <views:AdaptiveGridLayout MinItemWidth="420" ColumnSpacing="14" RowSpacing="14" />
-                    </ItemsRepeater.Layout>
-                    <ItemsRepeater.ItemTemplate>
-                        <DataTemplate x:DataType="vm:StackCardVm">
-                            <Button
-                                Style="{StaticResource ProjectCardButtonStyle}"
-                                Click="OnCardClick"
-                                Tag="{x:Bind Name}"
-                                AutomationProperties.AutomationId="StacksCard"
-                                AutomationProperties.Name="{x:Bind Name}"
-                                ToolTipService.ToolTip="{x:Bind OpenDetailTip}">
-                                <StackPanel Spacing="7">
-                                    <!-- 标题行：栈名加粗 + 弱化显示名（省略号） -->
-                                    <Grid ColumnSpacing="8">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="Auto" />
-                                            <ColumnDefinition Width="*" />
-                                        </Grid.ColumnDefinitions>
+                <!-- ===== 已安装段 ===== -->
+                <StackPanel x:Name="InstalledPanel" Spacing="12">
+
+                    <!-- 缺栈面板（D-SM-12.2 / D-SM-14.2）：GET /api/stacks 顶层 missing 非空才显示；每行 = 文本 + 一键安装钮 -->
+                    <local:AutomationStackPanel
+                        x:Name="StacksMissingPanel"
+                        AutomationProperties.AutomationId="StacksMissingPanel"
+                        Spacing="6"
+                        Padding="14,10"
+                        Background="{ThemeResource SystemFillColorCautionBackgroundBrush}"
+                        Visibility="Collapsed">
+                        <TextBlock
+                            x:Name="StacksMissingTitle"
+                            AutomationProperties.AutomationId="StacksMissingTitle"
+                            Style="{StaticResource BodyStrongTextBlockStyle}" />
+                        <ItemsRepeater
+                            x:Name="StacksMissingList"
+                            AutomationProperties.AccessibilityView="Control">
+                            <ItemsRepeater.Layout>
+                                <StackLayout />
+                            </ItemsRepeater.Layout>
+                            <ItemsRepeater.ItemTemplate>
+                                <DataTemplate x:DataType="vm:MissingStackVm">
+                                    <local:AutomationStackPanel
+                                        AutomationProperties.AutomationId="StacksMissingRow"
+                                        Orientation="Horizontal"
+                                        Spacing="10">
                                         <TextBlock
-                                            AutomationProperties.AutomationId="StacksCardTitle"
+                                            AutomationProperties.AutomationId="StacksMissingRowText"
+                                            Text="{x:Bind Text}"
+                                            Style="{StaticResource BodyTextBlockStyle}"
+                                            VerticalAlignment="Center"
+                                            TextWrapping="Wrap" />
+                                        <Button
+                                            AutomationProperties.AutomationId="StacksMissingInstallBtn"
+                                            AutomationProperties.Name="{x:Bind InstallText}"
+                                            Content="{x:Bind InstallText}"
+                                            Tag="{x:Bind Name}"
+                                            Click="OnMissingInstallClick"
+                                            VerticalAlignment="Center" />
+                                    </local:AutomationStackPanel>
+                                </DataTemplate>
+                            </ItemsRepeater.ItemTemplate>
+                        </ItemsRepeater>
+                    </local:AutomationStackPanel>
+
+                    <!-- 态区：加载 / 空 / 失败（StatePanel 前缀 Stacks → StacksState / StacksStateText）；
+                         失败态下附「到设置页检查引擎位置」链接 -->
+                    <local:AutomationStackPanel x:Name="StateHost" Spacing="4">
+                        <local:StatePanel x:Name="StacksStatePanel" Prefix="Stacks" Visibility="Collapsed" />
+                        <HyperlinkButton
+                            x:Name="StacksSettingsLink"
+                            AutomationProperties.AutomationId="StacksSettingsLink"
+                            Click="OnSettingsClick"
+                            Visibility="Collapsed" />
+                    </local:AutomationStackPanel>
+
+                    <!-- 已安装栈卡网格：整卡按钮 + AdaptiveGridLayout（minmax(420px,1fr)，末行靠左） -->
+                    <ItemsRepeater
+                        x:Name="CardsGrid"
+                        AutomationProperties.AutomationId="StacksGrid"
+                        AutomationProperties.AccessibilityView="Control"
+                        Visibility="Collapsed">
+                        <ItemsRepeater.Layout>
+                            <views:AdaptiveGridLayout MinItemWidth="420" ColumnSpacing="14" RowSpacing="14" />
+                        </ItemsRepeater.Layout>
+                        <ItemsRepeater.ItemTemplate>
+                            <DataTemplate x:DataType="vm:StackCardVm">
+                                <Button
+                                    Style="{StaticResource ProjectCardButtonStyle}"
+                                    Click="OnCardClick"
+                                    Tag="{x:Bind Name}"
+                                    AutomationProperties.AutomationId="StacksCard"
+                                    AutomationProperties.Name="{x:Bind Name}"
+                                    ToolTipService.ToolTip="{x:Bind OpenDetailTip}">
+                                    <StackPanel Spacing="7">
+                                        <!-- 标题行：栈名加粗 + 弱化显示名（省略号） -->
+                                        <Grid ColumnSpacing="8">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock
+                                                AutomationProperties.AutomationId="StacksCardTitle"
+                                                Text="{x:Bind Name}"
+                                                Style="{StaticResource BodyStrongTextBlockStyle}"
+                                                TextTrimming="CharacterEllipsis"
+                                                MaxLines="1" />
+                                            <TextBlock
+                                                AutomationProperties.AutomationId="StacksCardSub"
+                                                Grid.Column="1"
+                                                Text="{x:Bind Title}"
+                                                Style="{StaticResource CaptionTextBlockStyle}"
+                                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                                VerticalAlignment="Bottom"
+                                                TextTrimming="CharacterEllipsis"
+                                                MaxLines="1"
+                                                Visibility="{x:Bind TitleVis}" />
+                                        </Grid>
+                                        <!-- 芯片行（WrapLayout 换行；包装模板指回 App.xaml 的 ChipTemplate——
+                                             应用级模板实例不能直接当 ItemTemplate，README 布局约定） -->
+                                        <ItemsRepeater ItemsSource="{x:Bind Chips}">
+                                            <ItemsRepeater.Layout>
+                                                <views:WrapLayout />
+                                            </ItemsRepeater.Layout>
+                                            <ItemsRepeater.ItemTemplate>
+                                                <DataTemplate x:DataType="vm:ChipVm">
+                                                    <ContentPresenter Content="{x:Bind}" ContentTemplate="{StaticResource ChipTemplate}" />
+                                                </DataTemplate>
+                                            </ItemsRepeater.ItemTemplate>
+                                        </ItemsRepeater>
+                                        <!-- 使用方行：首项文本 + 链接（或「暂无项目使用」）；数据条目 + 模板 -->
+                                        <ItemsRepeater ItemsSource="{x:Bind UsedByItems}">
+                                            <ItemsRepeater.Layout>
+                                                <views:WrapLayout />
+                                            </ItemsRepeater.Layout>
+                                            <ItemsRepeater.ItemTemplate>
+                                                <DataTemplate x:DataType="vm:UsedByVm">
+                                                    <Grid Margin="0,0,10,2">
+                                                        <TextBlock
+                                                            Text="{x:Bind Text}"
+                                                            Style="{StaticResource MonoCaptionStyle}"
+                                                            Visibility="{x:Bind LabelVis}" />
+                                                        <HyperlinkButton
+                                                            AutomationProperties.AutomationId="StacksUsedByLink"
+                                                            AutomationProperties.Name="{x:Bind Text}"
+                                                            Content="{x:Bind Text}"
+                                                            Tag="{x:Bind Id}"
+                                                            FontSize="12"
+                                                            Padding="0"
+                                                            Margin="0,-4,0,0"
+                                                            Click="OnUsedByClick"
+                                                            ToolTipService.ToolTip="{x:Bind Root}"
+                                                            Visibility="{x:Bind LinkVis}" />
+                                                    </Grid>
+                                                </DataTemplate>
+                                            </ItemsRepeater.ItemTemplate>
+                                        </ItemsRepeater>
+                                        <!-- 解析失败行（当前不可达，照契约保留） -->
+                                        <TextBlock
+                                            AutomationProperties.AutomationId="StacksCardParseError"
+                                            Text="{x:Bind ParseErrorText}"
+                                            Style="{StaticResource CaptionTextBlockStyle}"
+                                            Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                                            TextWrapping="Wrap"
+                                            Visibility="{x:Bind ParseErrorVis}" />
+                                    </StackPanel>
+                                </Button>
+                            </DataTemplate>
+                        </ItemsRepeater.ItemTemplate>
+                    </ItemsRepeater>
+                </StackPanel>
+
+                <!-- ===== 技术栈广场段（首次切到才加载） ===== -->
+                <StackPanel x:Name="MarketPanel" Spacing="12" Visibility="Collapsed">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <TextBox
+                            x:Name="StacksMarketSearchBox"
+                            AutomationProperties.AutomationId="StacksMarketSearchBox"
+                            Width="300"
+                            TextChanged="OnMarketSearchChanged"
+                            VerticalAlignment="Center" />
+                        <ComboBox
+                            x:Name="StacksMarketLayerFilter"
+                            AutomationProperties.AutomationId="StacksMarketLayerFilter"
+                            MinWidth="140"
+                            SelectionChanged="OnMarketLayerChanged"
+                            VerticalAlignment="Center" />
+                        <Button
+                            x:Name="StacksMarketRefreshBtn"
+                            AutomationProperties.AutomationId="StacksMarketRefreshBtn"
+                            Style="{StaticResource QuietButtonStyle}"
+                            Click="OnMarketRefreshClick"
+                            VerticalAlignment="Center" />
+                    </StackPanel>
+
+                    <!-- 广场三态：加载 / 空（无条目或筛选无命中）/ 失败（主文本 MarketFailed + 副文本=服务端短句 + 重试钮） -->
+                    <local:AutomationStackPanel x:Name="MarketStateHost" Spacing="6">
+                        <local:StatePanel x:Name="StacksMarketStatePanel" Prefix="StacksMarket" Visibility="Collapsed" />
+                        <Button
+                            x:Name="StacksMarketRetryBtn"
+                            AutomationProperties.AutomationId="StacksMarketRetryBtn"
+                            Style="{StaticResource QuietButtonStyle}"
+                            Click="OnMarketRetryClick"
+                            HorizontalAlignment="Left"
+                            Visibility="Collapsed" />
+                    </local:AutomationStackPanel>
+
+                    <!-- 广场卡网格：整卡 Button + 内层操作钮（OnMarketCardClick 用视觉树判定排除内层钮） -->
+                    <ItemsRepeater
+                        x:Name="StacksMarketGrid"
+                        AutomationProperties.AutomationId="StacksMarketGrid"
+                        AutomationProperties.AccessibilityView="Control"
+                        Visibility="Collapsed">
+                        <ItemsRepeater.Layout>
+                            <views:AdaptiveGridLayout MinItemWidth="420" ColumnSpacing="14" RowSpacing="14" />
+                        </ItemsRepeater.Layout>
+                        <ItemsRepeater.ItemTemplate>
+                            <DataTemplate x:DataType="vm:MarketCardVm">
+                                <Button
+                                    Style="{StaticResource ProjectCardButtonStyle}"
+                                    Click="OnMarketCardClick"
+                                    Tag="{x:Bind Name}"
+                                    AutomationProperties.AutomationId="StacksMarketCard"
+                                    AutomationProperties.Name="{x:Bind Name}"
+                                    ToolTipService.ToolTip="{x:Bind OpenDetailTip}">
+                                    <StackPanel Spacing="7">
+                                        <TextBlock
+                                            AutomationProperties.AutomationId="StacksMarketCardTitle"
                                             Text="{x:Bind Name}"
                                             Style="{StaticResource BodyStrongTextBlockStyle}"
                                             TextTrimming="CharacterEllipsis"
                                             MaxLines="1" />
                                         <TextBlock
-                                            AutomationProperties.AutomationId="StacksCardSub"
-                                            Grid.Column="1"
+                                            AutomationProperties.AutomationId="StacksMarketCardSub"
                                             Text="{x:Bind Title}"
                                             Style="{StaticResource CaptionTextBlockStyle}"
                                             Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                            VerticalAlignment="Bottom"
                                             TextTrimming="CharacterEllipsis"
                                             MaxLines="1"
                                             Visibility="{x:Bind TitleVis}" />
-                                    </Grid>
-                                    <!-- 芯片行（WrapLayout 换行；包装模板指回 App.xaml 的 ChipTemplate——
-                                         应用级模板实例不能直接当 ItemTemplate，README 布局约定） -->
-                                    <ItemsRepeater ItemsSource="{x:Bind Chips}">
-                                        <ItemsRepeater.Layout>
-                                            <views:WrapLayout />
-                                        </ItemsRepeater.Layout>
-                                        <ItemsRepeater.ItemTemplate>
-                                            <DataTemplate x:DataType="vm:ChipVm">
-                                                <ContentPresenter Content="{x:Bind}" ContentTemplate="{StaticResource ChipTemplate}" />
-                                            </DataTemplate>
-                                        </ItemsRepeater.ItemTemplate>
-                                    </ItemsRepeater>
-                                    <!-- 使用方行：首项文本 + 链接（或「暂无项目使用」）；数据条目 + 模板 -->
-                                    <ItemsRepeater ItemsSource="{x:Bind UsedByItems}">
-                                        <ItemsRepeater.Layout>
-                                            <views:WrapLayout />
-                                        </ItemsRepeater.Layout>
-                                        <ItemsRepeater.ItemTemplate>
-                                            <DataTemplate x:DataType="vm:UsedByVm">
-                                                <Grid Margin="0,0,10,2">
-                                                    <TextBlock
-                                                        Text="{x:Bind Text}"
-                                                        Style="{StaticResource MonoCaptionStyle}"
-                                                        Visibility="{x:Bind LabelVis}" />
-                                                    <HyperlinkButton
-                                                        AutomationProperties.AutomationId="StacksUsedByLink"
-                                                        AutomationProperties.Name="{x:Bind Text}"
-                                                        Content="{x:Bind Text}"
-                                                        Tag="{x:Bind Id}"
-                                                        FontSize="12"
-                                                        Padding="0"
-                                                        Margin="0,-4,0,0"
-                                                        Click="OnUsedByClick"
-                                                        ToolTipService.ToolTip="{x:Bind Root}"
-                                                        Visibility="{x:Bind LinkVis}" />
-                                                </Grid>
-                                            </DataTemplate>
-                                        </ItemsRepeater.ItemTemplate>
-                                    </ItemsRepeater>
-                                    <!-- 解析失败行（当前不可达，照契约保留） -->
-                                    <TextBlock
-                                        AutomationProperties.AutomationId="StacksCardParseError"
-                                        Text="{x:Bind ParseErrorText}"
-                                        Style="{StaticResource CaptionTextBlockStyle}"
-                                        Foreground="{ThemeResource SystemFillColorCriticalBrush}"
-                                        TextWrapping="Wrap"
-                                        Visibility="{x:Bind ParseErrorVis}" />
-                                </StackPanel>
-                            </Button>
-                        </DataTemplate>
-                    </ItemsRepeater.ItemTemplate>
-                </ItemsRepeater>
+                                        <TextBlock
+                                            AutomationProperties.AutomationId="StacksMarketCardDesc"
+                                            Text="{x:Bind Description}"
+                                            Style="{StaticResource BodyTextBlockStyle}"
+                                            TextWrapping="Wrap"
+                                            MaxLines="2"
+                                            TextTrimming="CharacterEllipsis"
+                                            Visibility="{x:Bind DescVis}" />
+                                        <ItemsRepeater
+                                            ItemsSource="{x:Bind Chips}"
+                                            AutomationProperties.AutomationId="StacksMarketCardChips"
+                                            AutomationProperties.AccessibilityView="Control">
+                                            <ItemsRepeater.Layout>
+                                                <views:WrapLayout />
+                                            </ItemsRepeater.Layout>
+                                            <ItemsRepeater.ItemTemplate>
+                                                <DataTemplate x:DataType="vm:ChipVm">
+                                                    <ContentPresenter Content="{x:Bind}" ContentTemplate="{StaticResource ChipTemplate}" />
+                                                </DataTemplate>
+                                            </ItemsRepeater.ItemTemplate>
+                                        </ItemsRepeater>
+                                        <Button
+                                            AutomationProperties.AutomationId="StacksMarketCardActionBtn"
+                                            AutomationProperties.Name="{x:Bind ActionText, Mode=OneWay}"
+                                            Content="{x:Bind ActionText, Mode=OneWay}"
+                                            IsEnabled="{x:Bind ActionEnabled, Mode=OneWay}"
+                                            Tag="{x:Bind Name}"
+                                            Click="OnMarketActionClick"
+                                            ToolTipService.ToolTip="{x:Bind ActionTipOrNull}"
+                                            HorizontalAlignment="Left" />
+                                    </StackPanel>
+                                </Button>
+                            </DataTemplate>
+                        </ItemsRepeater.ItemTemplate>
+                    </ItemsRepeater>
+                </StackPanel>
             </StackPanel>
         </ScrollViewer>
     </Grid>

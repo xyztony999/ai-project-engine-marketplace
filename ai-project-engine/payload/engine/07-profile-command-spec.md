@@ -37,8 +37,9 @@ description: 引擎 Profile 管理 — 创建/校验/激活/摘除业务与技�
 挂载事实源 = .claude/.profile-mounts.json（缺失时按"链接指向 profiles/ 的项"兜底识别）。
 
 ## list
-遍历 profiles/*/profile.yaml，输出表格：名称|类型|title|depends|是否激活。
-无 profiles/ 目录 → 提示先 /profile create。
+合并三源列出 profile：项目仓 profiles/*/profile.yaml、本地用户栈库（默认 ~/.ai-project-engine/stacks/）、旧引擎根只读回退（legacy）；
+输出表格：名称|类型|title|depends|是否激活（来源与落点细分看 --json 的 origin/location：project/library/engine）。
+项目仓无 profiles/ 目录时仍会列出本地栈库与旧版内置栈；三源都为空 → 提示先 /profile create。
 
 ## create <name> [--stack ...]
 1. 校验名称 ^[a-z][a-z0-9-]*$ 且 profiles/<name> 不存在
@@ -63,8 +64,8 @@ description: 引擎 Profile 管理 — 创建/校验/激活/摘除业务与技�
 
 ## sync
 按 mounts 记录逐条处理：copy 模式下内容与源不一致的记录重新复制，一致的（含只差换行符的）不重写；symlink 模式目标不是链接时重建链接。
-源文件在项目仓和引擎根都找不到的记录会被跳过，已挂载的文件原样保留；结果报 `partial`、退出码 2，并列出跳过的记录。
-常见原因是这条记录用到的栈还没进当前这份引擎副本（客户端或插件版本落后，或栈还没提交发版），按 doctor 的 D-08 处理。
+源文件在项目仓和本地用户栈库（旧引擎根只读回退）都找不到的记录会被跳过，已挂载的文件原样保留；结果报 `partial`、退出码 2，并列出跳过的记录。
+常见原因是这条记录用到的栈还没安装（引擎和插件不再预装技术栈）：到技术栈广场或运行 `stack install <name>` 装进本地栈库后再 sync，按 doctor 的 D-08 提示处理。
 ````
 
 ## 2. /profile create 骨架清单
@@ -211,3 +212,4 @@ profiles/<name>/
 | v2.2 | 2026-11-12 | 开源版：脱离设计集编号独立成文（07）；演示名更换为 demo、栈示例换 node-nestjs-mongo；--stack 默认值对齐"默认全部技术栈" |
 | v2.3 | 2026-12-21 | sync 语义对齐实现：symlink 模式目标不是链接时重建（原文"no-op"已过时）；源文件缺失的记录跳过且已挂载目标不动（结果 partial、退出码 2）；§7 保证表补一行 |
 | v2.4 | 2026-12-21 | 内容比对忽略文本文件的 CRLF/LF 差异（D-11 不再因换行符报漂移）；sync 对内容一致的记录不再重写，只重新复制有变化的 |
+| v2.5 | 2026-12-26 | 技术栈改为独立栈仓 + 本地用户栈库按需安装：§1 list 合并三源（项目仓 / 本地栈库 / 旧引擎根只读回退）；sync 源表述改为项目仓和本地用户栈库（旧引擎根回退），常见原因改为「栈未安装」（技术栈广场或 `stack install <name>`） |

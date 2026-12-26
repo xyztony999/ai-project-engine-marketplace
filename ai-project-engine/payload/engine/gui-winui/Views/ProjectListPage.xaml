@@ -282,6 +282,14 @@
                                                 </DataTemplate>
                                             </ItemsRepeater.ItemTemplate>
                                         </ItemsRepeater>
+                                        <!-- 缺技术栈警示行（engine-stack-market D-SM-14.2）：有缺栈才显示；无按钮（点进详情处理） -->
+                                        <TextBlock
+                                            AutomationProperties.AutomationId="ProjectCardMissingStacks"
+                                            Text="{x:Bind MissingText}"
+                                            Style="{StaticResource CautionTextBlockStyle}"
+                                            TextWrapping="Wrap"
+                                            Visibility="{x:Bind MissingVis}"
+                                            IsHitTestVisible="False" />
                                     </StackPanel>
                                     <!-- 错误形态（不可读 chip + 错误消息，ListView.vue:104-108） -->
                                     <StackPanel Spacing="7" Visibility="{x:Bind ErrorVis}">

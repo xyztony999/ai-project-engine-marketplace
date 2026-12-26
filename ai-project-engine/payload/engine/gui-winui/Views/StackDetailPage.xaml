@@ -6,20 +6,19 @@
     xmlns:views="using:EngineGuiWinUI"
     xmlns:local="using:EngineGuiWinUI"
     xmlns:vm="using:EngineGuiWinUI">
-    <!-- 技术栈详情页（第五期，14-design-p5.md §4.2 / D-P5-3 / D-P5-4；StackDetailView.vue 同构）：
-         返回链接 → 头部（标题[+显示名] + 复制 profile 路径 + 芯片 + 解析失败行 + 使用方行）→
-         「资产文件」分区（SectionBox）：三态 = 加载/失败（StatePanel + 去设置链接）｜引擎目录未注册
-         （未注册说明 + 立即注册 + 右栏 pickFile 提示，不实例化 FileViewPane）｜已注册（FileViewPane：
-         左树 + 右正文[引导面板/Markdown/状态]，IdPrefix=StackDetailFile）。
-         取数：并行两个请求（清单摘要 + 详情），互不阻塞（D-P5-3）；404 = 不存在态；写后自刷新（注册成功
-         重拉清单——与 Vue 出入 #3）。消息条在滚动区之外常驻顶部（列表页做法）。 -->
+    <!-- 技术栈详情页（第五期 14-design-p5.md §4.2 / D-P5-3 / D-P5-4；engine-stack-market D-SM-13 改造）：
+         返回链接 → 头部（标题[+显示名] + 复制本地栈目录 + 删除技术栈 + 芯片 + 解析失败行 + 使用方行 +
+         只读提示 + 删除被拒面板）→ 「资产文件」分区（SectionBox）：加载/失败（StatePanel + 去设置链接）｜
+         已加载（始终 FileViewPane：左树 + 右正文[引导面板/Markdown/原文/状态]，IdPrefix=StackDetailFile）。
+         取数：并行两个请求（清单摘要 + 详情），互不阻塞；404 = 不存在态；文件读写走 /api/stacks/:name/file
+         新端点（不再依赖引擎目录注册项）。消息条在滚动区之外常驻顶部（列表页做法）。 -->
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <!-- 页级消息条（成功 4s 自动收、错误手动关；向导/孵化的待显消息也落这里） -->
+        <!-- 页级消息条（成功 4s 自动收、错误/告警手动关；向导/删除回列表的待显消息也落这里） -->
         <InfoBar
             x:Name="MsgBar"
             AutomationProperties.AutomationId="StackDetailMsgBar"
@@ -40,7 +39,7 @@
                     Click="OnBackClick"
                     HorizontalAlignment="Left" />
 
-                <!-- 不存在态（详情 404；引擎不可用 503 不落这里——那是失败态，与 Vue 出入 #4） -->
+                <!-- 不存在态（详情 404；引擎不可用 503 不落这里——那是失败态） -->
                 <local:AutomationStackPanel
                     x:Name="MissingPanel"
                     Orientation="Horizontal"
@@ -60,10 +59,11 @@
 
                 <!-- 正常态 -->
                 <StackPanel x:Name="NormalPanel" Spacing="12" Visibility="Collapsed">
-                    <!-- 标题行：左 标题 + 显示名；右 复制 profile 路径 -->
-                    <Grid ColumnSpacing="12">
+                    <!-- 标题行：左 标题 + 显示名；右 复制路径 + 删除技术栈 -->
+                    <Grid ColumnSpacing="8">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <StackPanel Spacing="2">
@@ -92,7 +92,49 @@
                             Click="OnCopyPathClick"
                             VerticalAlignment="Center"
                             Visibility="Collapsed" />
+                        <!-- 删除技术栈（D-SM-13.3）：危险色前景（同 ActivateOffBtn 写法，不用自造样式）；legacy 不显示 -->
+                        <Button
+                            x:Name="RemoveBtn"
+                            AutomationProperties.AutomationId="StackDetailRemoveBtn"
+                            Grid.Column="2"
+                            Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                            Click="OnRemoveClick"
+                            VerticalAlignment="Center"
+                            Visibility="Collapsed" />
                     </Grid>
+
+                    <!-- 删除被拒绝面板（D-SM-13.4）：头下；文本 + 每个阻止项目一枚链接（点击跳项目详情） -->
+                    <local:AutomationStackPanel
+                        x:Name="RemoveBlockedPanel"
+                        AutomationProperties.AutomationId="StackDetailRemoveBlockedPanel"
+                        Spacing="4"
+                        Visibility="Collapsed">
+                        <TextBlock
+                            x:Name="RemoveBlockedText"
+                            AutomationProperties.AutomationId="StackDetailRemoveBlockedText"
+                            Style="{StaticResource HintTextBlockStyle}" />
+                        <ItemsRepeater
+                            x:Name="RemoveBlockedLinks"
+                            AutomationProperties.AccessibilityView="Control">
+                            <ItemsRepeater.Layout>
+                                <views:WrapLayout />
+                            </ItemsRepeater.Layout>
+                            <ItemsRepeater.ItemTemplate>
+                                <DataTemplate x:DataType="vm:UsedByVm">
+                                    <HyperlinkButton
+                                        AutomationProperties.AutomationId="StackDetailRemoveBlockedLink"
+                                        AutomationProperties.Name="{x:Bind Text}"
+                                        Content="{x:Bind Text}"
+                                        Tag="{x:Bind Id}"
+                                        FontSize="12"
+                                        Padding="0"
+                                        Margin="0,0,10,2"
+                                        Click="OnRemoveBlockedClick"
+                                        ToolTipService.ToolTip="{x:Bind Root}" />
+                                </DataTemplate>
+                            </ItemsRepeater.ItemTemplate>
+                        </ItemsRepeater>
+                    </local:AutomationStackPanel>
 
                     <!-- 芯片（清单摘要到达才显示；AccessibilityView 让 Id 可查——README 冒烟边界） -->
                     <ItemsRepeater
@@ -166,10 +208,16 @@
                         AutomationProperties.AutomationId="StackDetailNoUsedByText"
                         Style="{StaticResource HintTextBlockStyle}"
                         Visibility="Collapsed" />
+                    <!-- 只读提示（官方/社区/旧版内置栈；D-SM-13.2） -->
+                    <TextBlock
+                        x:Name="ReadOnlyHint"
+                        AutomationProperties.AutomationId="StackDetailReadOnlyHint"
+                        Style="{StaticResource HintTextBlockStyle}"
+                        Visibility="Collapsed" />
 
                     <!-- 资产文件分区 -->
                     <views:SectionBox x:Name="FilesBox" Prefix="StackDetailFiles">
-                        <Grid>
+                        <Grid x:Name="FilesHost">
                             <!-- 加载 / 失败态（StatePanel 前缀 StackDetail → StackDetailState / StackDetailStateText） -->
                             <local:AutomationStackPanel x:Name="StateHost" Spacing="4">
                                 <views:StatePanel x:Name="DetailStatePanel" Prefix="StackDetail" Visibility="Collapsed" />
@@ -180,35 +228,7 @@
                                     Visibility="Collapsed" />
                             </local:AutomationStackPanel>
 
-                            <!-- 引擎目录未注册：左 说明 + 立即注册；右 pickFile 提示（不实例化 FileViewPane） -->
-                            <local:AutomationGrid
-                                x:Name="UnregisteredPanel"
-                                ColumnSpacing="14"
-                                Visibility="Collapsed">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="280" />
-                                    <ColumnDefinition Width="*" />
-                                </Grid.ColumnDefinitions>
-                                <StackPanel Grid.Column="0" Spacing="8">
-                                    <TextBlock
-                                        x:Name="NotRegisteredText"
-                                        AutomationProperties.AutomationId="StackDetailNotRegisteredText"
-                                        Style="{StaticResource HintTextBlockStyle}" />
-                                    <Button
-                                        x:Name="RegisterBtn"
-                                        AutomationProperties.AutomationId="StackDetailRegisterBtn"
-                                        Click="OnRegisterClick"
-                                        HorizontalAlignment="Left" />
-                                </StackPanel>
-                                <TextBlock
-                                    x:Name="PickFileText"
-                                    AutomationProperties.AutomationId="StackDetailPickFileText"
-                                    Grid.Column="1"
-                                    Style="{StaticResource HintTextBlockStyle}"
-                                    VerticalAlignment="Top" />
-                            </local:AutomationGrid>
-
-                            <!-- 已注册：FileViewPane（代码侧创建，IdPrefix=StackDetailFile） -->
+                            <!-- 已加载：FileViewPane（代码侧创建，IdPrefix=StackDetailFile） -->
                             <ContentControl
                                 x:Name="PaneHost"
                                 IsTabStop="False"

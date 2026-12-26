@@ -99,6 +99,26 @@
 //      「（子实体）」括注与「下属」行标签同灰阶（缺陷 5）；切浅色后非当前域切域钮文字区 minLum<150、
 //      切回主题复原（缺陷 4）。--p4only（反向验证专用）：预写隔离 settings.json
 //      onboarded=true 跳过 A–N 与 P3 段直接跑 S，夹具全部自行孵化。
+//   ---- engine-stack-market（SM-01…SM-16；00-decisions v1.5 D-SM-17.4；「上屏」= 元素在树上且文本正确，
+//   「消失」= 已从树上消失，「回读」= 服务端状态核对；接在 UC 之后全量跑在最后；--smonly 反向验证专用）----
+//   SM. 技术栈广场与本地栈库（夹具：隔离 home 本地栈库三夹具栈由 Main 的 SeedHomeStacks 播种；sm-old 0.9.0 由
+//      SM 段自播；本地 StackMarketStub（HttpListener，StartShell 注入 APE_STACKS_BASE_URL，默认空 index；SM 段按需
+//      切 Normal 4 条 / NormalDetail / Fail500 / Slow / BadPayload / BadIndexPath，记录请求与头）：
+//      SM-01 两分段按钮与默认已安装段、已安装卡作者/版本/来源芯片 = 回读；SM-02 广场列表 4 条角色卡（已装最新 /
+//      已装旧版 / 未装 / minEngine 过高）字段与操作钮、搜索/层筛选/无结果/刷新钮；SM-03 广场安装 sm-new（stub 收到
+//      index+文件请求、UA 含 engine-cli/无 Authorization、库目录 sha256、installed.json、按钮变已安装、toast）；
+//      SM-04 更新 sm-old 0.9.0→1.0.0（toast、磁盘替换旧文件不残留）；SM-05 广场失败态（stub 500 → MarketFailed
+//      + 重试恢复；已安装段仍可用）；SM-06 广场详情（窗口标题 StackMarket.WindowTitle / 元信息 / 仓库链接 /
+//      文件只读预览 / 返回落广场段）；SM-07 详情安装 sm-detail 与 minEngine 禁用提示（StackMarket.Incompatible）；
+//      SM-08 已安装详情（local 可编辑保存、profile.yaml 原文只读、official 只读提示 + 无编辑钮）；SM-09 删除本地
+//      自建栈（确认框文案 / 取消不删 / 确认回列表 toast、目录与 installed.json 消失）；SM-10 删除官方栈 + 广场重装；
+//      SM-11 删除被引用拒绝（Warning InfoBar = RemoveBlockedMsg + 头下阻止面板与项目链接、拒绝结构 refused/E-STK-13、
+//      点链接跳项目详情、解除后删成功）；SM-12 缺栈提示四处（列表卡 ProjectCardMissingStacks / 详情
+//      DetailMissingStacksPanel / 激活区 ActivateMissingRow / 栈页 StacksMissingPanel）与一键安装（面板消失、
+//      profiles 含新栈）；SM-13 一键安装失败（stub 404 / 500 → InfoBar 服务端短句、按钮恢复、无半装目录）；
+//      SM-14 已安装段离线不受广场失败影响；SM-15 en 通道（两分段 / 广场卡 / 详情 / 删除确认 / 缺栈提示逐字 = en、
+//      ScanLeaksPage / ScanOutOfBoundsPage 0、切回中文）；SM-16 收尾（停 stub、按 PID 清壳、隔离设置 lang=zh-CN、
+//      D:\Project 无 p5-smoke-* 与 sm-* 泄漏）。
 //   ---- 第五期（P5-A1…P5-H9；14-design-p5.md §5 的断言清单；「上屏」= 元素在树上且文本正确，
 //   「消失」= 已从树上消失，「回读」= 服务端状态核对；接在 S 之后，全量跑在最后、--p5only 反向验证专用）----
 //   P5. 技术栈与向导（夹具 §5.1：引擎目录注册项复用 F 段的 smoke-proj 前置；p5-smoke-broken 建栈后删
@@ -290,6 +310,7 @@ internal static class Program
     private static bool _osOnly; // --osonly：反向验证专用，跳过前面七期直接跑 OS（预写 onboarded=true + defaultParentDir=<home>\os-projects + lang=zh-CN）
     private static bool _ucOnly; // --uconly：反向验证专用，跳过前面八期直接跑 UC（预写 onboarded=true + defaultParentDir=<home>\uc-projects + lang=zh-CN）
     private static bool _pfOnly; // --pfonly：反向验证专用，跳过前面各期直接跑 PF（自绘顶栏：品牌标题+顶栏主题钮；窗格脚部收起态引擎信息行隐藏；预写 onboarded=true + defaultParentDir=<home>\pf-projects + lang=zh-CN）
+    private static bool _smOnly; // --smonly：反向验证专用，跳过既有各段直接跑 SM 段（技术栈广场 SM-01…SM-16；engine-stack-market D-SM-17.4；预写 onboarded=true + defaultParentDir=<home>\sm-projects + lang=zh-CN）
     private static int _p5Cycle; // --p5cycle N：布局环压力段（隐含 --p5only）——栈详情「打开→编辑→追加→保存→重开」跑 N 轮，每步核对壳进程存活
     private static string? _dbgOut; // --dbgout <文件>：以调试器身份拉起壳，把壳进程的原生调试输出（WinUI 布局环追踪等）落文件，ShellDebugger.cs
     private static int _port;
@@ -379,6 +400,19 @@ internal static class Program
             };
             File.WriteAllText(Path.Combine(cfgPf, "settings.json"), JsonSerializer.Serialize(presetPf));
         }
+        if (_smOnly)
+        {
+            // SM 反向验证专用（engine-stack-market D-SM-17.4）：预写 onboarded=true + defaultParentDir=<home>\sm-projects + lang=zh-CN
+            var cfgSm = Path.Combine(_home!, ".ai-project-engine");
+            Directory.CreateDirectory(cfgSm);
+            var presetSm = new Dictionary<string, object?>
+            {
+                ["onboarded"] = true,
+                ["defaultParentDir"] = Path.GetFullPath(Path.Combine(_home!, "sm-projects")),
+                ["lang"] = "zh-CN",
+            };
+            File.WriteAllText(Path.Combine(cfgSm, "settings.json"), JsonSerializer.Serialize(presetSm));
+        }
         // 第九期 UC 段夹具：客户端当前版本取 csproj <Version>（不硬编码），引擎当前版本在 UC-01 从 GET /api/settings 回读；
         // 本地更新检查 stub 在第一次 StartShell 之前起好，由 StartShell 默认注入全部子壳的 ENGINE_GUI_UPDATE_API_BASE
         // （D-UC-4 / D-UC-9 第 6 条 / D-UC-12 第 3 条）。
@@ -392,9 +426,23 @@ internal static class Program
             Console.WriteLine($"本地更新检查 stub 启动失败: {e.Message}");
             return 1;
         }
+        // engine-stack-market D-SM-17.4：技术栈广场本地 stub（默认空 index；各段不访问真实栈仓）在第一次 StartShell
+        // 之前起好，由 StartShell 默认注入全部子壳的 APE_STACKS_BASE_URL；并向隔离 home 的本地栈库播种三枚夹具栈
+        //（旧段 F2/K/S/P5-D/E/G/P6/PM 依赖的 node-nestjs-mongo / vue3-engine / react-vite-web；W-2）。
+        try
+        {
+            StackMarketStub.Start();
+        }
+        catch (Exception e)
+        {
+            Console.WriteLine($"本地技术栈广场 stub 启动失败: {e.Message}");
+            return 1;
+        }
+        SeedHomeStacks(_home!);
         var resw = LoadResw(_stringsDir); // key → [zh, en] 值（断言期望值不硬编码在驱动里）
         Console.WriteLine($"smoke-ui 驱动启动: {_exePath}（port={_port}, mutex={_mutex}, home={_home}）");
         Console.WriteLine($"更新检查 stub: {UpdateStub.BaseUrl}（默认 404 静默）");
+        Console.WriteLine($"技术栈广场 stub: {StackMarketStub.BaseUrl}（默认空 index；隔离本地栈库三夹具已播种）");
         StartShell();
 
         try
@@ -412,6 +460,7 @@ internal static class Program
         {
             KillShell();
             UpdateStub.Stop();
+            StackMarketStub.Stop();
         }
 
         Console.WriteLine();
@@ -423,7 +472,7 @@ internal static class Program
         }
         if (_envNotCovered > 0)
             Console.WriteLine($"说明：{_envNotCovered} 处真实鼠标断言因当前桌面锁屏未执行——按不覆盖登记（不计 ok/fail；见上方 [info] 行，解屏后仍走原断言）。");
-        Console.WriteLine("smoke-ui 通过：窗口标题/左侧导航窗格（无菜单栏·自绘顶栏的品牌标题与主题切换钮·脚部引擎信息行）/「项目」页头新建入口（强调色分体按钮·下拉直达手动表单·窗格收起后仍在）/首启向导三步/列表空态文案/设置主题选项卡文字/关于关键行/入口进添加页/非空列表卡片/列表铺满宽度 + 项目详情（进详情与返回·页头·锚点胶囊·落后尾注与升级横幅·流水线三态与复制·历史首行与展开更多·check/doctor/sync/off 报告与 E-07 修复·确认框消失·激活区与链内·门禁拒绝·备注·改绑·重新激活·不可读/项目不存在/引擎不可用） + 文档中心（胶囊与分区上屏·文档树与回读·阅读与不可编辑·渲染样例逐块·链接四路·搜索命中无命中静默·反链两列与条目打开·编辑保存逐字回读·放弃确认两路·树点击确认·超限错误条·空文档态·不可读不发请求·引擎不可用分区级） + 领域视图（L1 全景与依赖图·钻取与 L1 消失·对象清单与鱼骨肋卡·聚合根实体卡展开收起·切域大仓域·返回全景·极简域空面板·空态三路·不可读行·胶囊「领域」·页面导航与胶囊滚回·引擎失效刷新内容不动·验收缺陷像素回归：域卡/层框配色与相邻异色·主干卡蓝渐变·两图顶部带无幻影线·括注灰字·浅色切域条可见） + 技术栈与向导（页签与列表卡=回读·栈详情四态与文件树逐行·真渲染与编辑保存逐字·放弃确认·正文链接三路·添加页双模式与孵化全链路三连·使用方联动·新建栈向导两步与创建回读·未注册注册·空态与引擎不可用；想法导入 H 段按设计条款不覆盖——发布形态下导入文件选择器不弹，产品缺陷已登记上报） + en 通道（首启向导 en 重启后逐字·切 en 原元素消失与设置/列表/关于/添加页 en 精确·语言三钮与服务端 lang 回读·NavBadge 半角括注·详情页四枚胶囊·栈页与栈详情页头·泄漏扫描 0·越界扫描 0·版本落后卡尾注与升级横幅 en·升级被拒括注·持久化重启仍 en·对称回切 zh/auto） + 版本检查与启动失败分因（UC-01…UC-15 纯函数·404 静默与 30 分钟缓存·手动检查·新客户端过滤与壳层提示关闭·引擎落后·两线都新·分页 Link·检查中防重入·限流/坏 JSON·下载 URL 回退·启动自动检查·en 逐字与泄漏/越界 0·缺 engine-root 与缺 Node 两类启动失败文案）全部成立。");
+        Console.WriteLine("smoke-ui 通过：窗口标题/左侧导航窗格（无菜单栏·自绘顶栏的品牌标题与主题切换钮·脚部引擎信息行）/「项目」页头新建入口（强调色分体按钮·下拉直达手动表单·窗格收起后仍在）/首启向导三步/列表空态文案/设置主题选项卡文字/关于关键行/入口进添加页/非空列表卡片/列表铺满宽度 + 项目详情（进详情与返回·页头·锚点胶囊·落后尾注与升级横幅·流水线三态与复制·历史首行与展开更多·check/doctor/sync/off 报告与 E-07 修复·确认框消失·激活区与链内·门禁拒绝·备注·改绑·重新激活·不可读/项目不存在/引擎不可用） + 文档中心（胶囊与分区上屏·文档树与回读·阅读与不可编辑·渲染样例逐块·链接四路·搜索命中无命中静默·反链两列与条目打开·编辑保存逐字回读·放弃确认两路·树点击确认·超限错误条·空文档态·不可读不发请求·引擎不可用分区级） + 领域视图（L1 全景与依赖图·钻取与 L1 消失·对象清单与鱼骨肋卡·聚合根实体卡展开收起·切域大仓域·返回全景·极简域空面板·空态三路·不可读行·胶囊「领域」·页面导航与胶囊滚回·引擎失效刷新内容不动·验收缺陷像素回归：域卡/层框配色与相邻异色·主干卡蓝渐变·两图顶部带无幻影线·括注灰字·浅色切域条可见） + 技术栈与向导（页签与列表卡=回读·栈详情四态与文件树逐行·真渲染与编辑保存逐字·放弃确认·正文链接三路·添加页双模式与孵化全链路三连·使用方联动·新建栈向导两步与创建回读·未注册注册·空态与引擎不可用；想法导入 H 段按设计条款不覆盖——发布形态下导入文件选择器不弹，产品缺陷已登记上报） + en 通道（首启向导 en 重启后逐字·切 en 原元素消失与设置/列表/关于/添加页 en 精确·语言三钮与服务端 lang 回读·NavBadge 半角括注·详情页四枚胶囊·栈页与栈详情页头·泄漏扫描 0·越界扫描 0·版本落后卡尾注与升级横幅 en·升级被拒括注·持久化重启仍 en·对称回切 zh/auto） + 版本检查与启动失败分因（UC-01…UC-15 纯函数·404 静默与 30 分钟缓存·手动检查·新客户端过滤与壳层提示关闭·引擎落后·两线都新·分页 Link·检查中防重入·限流/坏 JSON·下载 URL 回退·启动自动检查·en 逐字与泄漏/越界 0·缺 engine-root 与缺 Node 两类启动失败文案） + 技术栈广场（SM-01…SM-16 两分段与已安装卡芯片·广场列表与搜索层筛·安装/更新与失败态·广场详情与只读预览·已安装详情只读与编辑边界·删除本地自建/官方/被引用拒绝·缺栈提示四处与一键安装·en 通道逐字与泄漏越界 0·收尾）全部成立。");
         return 0;
     }
 
@@ -569,6 +618,12 @@ internal static class Program
         {
             // 反向验证专用：直接跑 PF 段（窗格脚部：折叠态主题菜单项与引擎信息行；2026-12-21 /fix）
             RunPFSegments(resw, window, cf);
+            return;
+        }
+        if (_smOnly)
+        {
+            // 反向验证专用：直接跑 SM 段（技术栈广场；engine-stack-market D-SM-17.4；settings.json 已预写）
+            RunSMSegments(resw, window, cf, automation);
             return;
         }
 
@@ -1021,6 +1076,8 @@ internal static class Program
         RunOSSegments(resw, window, cf, automation);
         // ---- 第九期 UC 段（版本检查与启动失败分因；engine-gui-update-check D-UC-12；详见文件头注）----
         RunUCSegments(resw, window, cf, automation);
+        // ---- engine-stack-market SM 段（技术栈广场；00-decisions D-SM-17.4；详见文件头注）----
+        RunSMSegments(resw, window, cf, automation);
     }
 
     // 服务端 settings.theme（缺键=服务端缺省 dark）
@@ -1425,6 +1482,8 @@ internal static class Program
     private static bool MatchesAny(string actual, List<string> expected) => expected.Contains(actual);
 
     // 无内容按钮的 Name 属性在 UIA 里可能「不支持」——读不到不能让驱动崩掉，记为读不到并让对应断言失败
+    private static string? SmName(AutomationElement? el) => el == null ? null : SafeName(el);
+
     private static string SafeName(AutomationElement el)
     {
         try { return el.Name; } catch { return "<Name 属性不支持>"; }
@@ -1459,6 +1518,7 @@ internal static class Program
             if (args[i] == "--osonly") _osOnly = true;
             if (args[i] == "--uconly") _ucOnly = true;
             if (args[i] == "--pfonly") _pfOnly = true;
+            if (args[i] == "--smonly") _smOnly = true;
         }
     }
 
@@ -1514,6 +1574,9 @@ internal static class Program
         // 更新检查 API 基址（只供测试：驱动在 Main 起好本地 stub 后默认写入全部子壳环境，D-UC-4 / D-UC-9 / D-UC-12）
         if (!string.IsNullOrEmpty(UpdateStub.BaseUrl))
             psi.EnvironmentVariables[UpdateCheckCore.ApiBaseEnvVar] = UpdateStub.BaseUrl;
+        // 技术栈广场数据源基址（只供测试：驱动在 Main 起好本地 StackMarketStub 后默认写入全部子壳环境；D-SM-8.1 / D-SM-17.4）
+        if (!string.IsNullOrEmpty(StackMarketStub.BaseUrl))
+            psi.EnvironmentVariables["APE_STACKS_BASE_URL"] = StackMarketStub.BaseUrl;
         // C-08 的缺失判定会看服务进程的环境变量：机器上设了 BACKEND_ROOT 时 E-07 修复表单就不出现（11-design-p2.md §5.2）
         psi.EnvironmentVariables.Remove("BACKEND_ROOT");
         if (extraEnv != null)
@@ -1964,6 +2027,9 @@ internal static class Program
         return el == null ? null : SafeName(el);
     }
 
+    // 按 Id 读 UIA Name 并比对期望值：元素未实体化或 Name 单拍读不到（SafeName 返回占位串）时返回 false，供 WaitUntil 重试
+    private static bool NameIs(string id, string expected) => Name(id) == expected;
+
     // 等到某元素的名称变成期望值（数据落位 / 文案刷新），返回是否等到
     private static bool WaitName(string id, string expected, int ms) =>
         WaitFor(() => Name(id) == expected ? FindId(id) : null, ms) != null;
@@ -2346,7 +2412,7 @@ internal static class Program
             r.Done();
         }
 
-        // F2：经孵化向导端点建一个带栈项目（真实形态：业务档案 + 四个随发栈、已激活、流水线五段全待办、历史一条 wizard）
+        // F2：经孵化向导端点建一个带栈项目（真实形态：业务档案 + 本地栈库夹具栈 node-nestjs-mongo、已激活、流水线五段全待办、历史一条 wizard）
         if (!CreateF2()) { AbortFrom("J-1", "夹具 F2 没有建成"); return; }
         if (GoList()) ClickId("ListRefreshBtn");
         if (!EnterDetail(CardId(_f2Id))) { Check("J-1", "进 F2 详情", false, "详情页未出现"); AbortFrom("J-2", "F2 详情页未出现"); return; }
@@ -3020,7 +3086,7 @@ internal static class Program
         var applyMsg = "";
         {
             var r = new Row("L-3", "再勾一个业务 depends 之外的技术栈，点应用：报告标题 / 状态芯片 / 告警块 / 挂载块 = 回读激活报告；消息 = DoneToast；页头芯片随回读更新");
-            r.Is("夹具：有 depends 之外的可选栈", extra != null, "四个随发栈都在 depends 里");
+            r.Is("夹具：有 depends 之外的可选栈", extra != null, "本地栈库夹具栈都在 depends 里");
             r.Is("复选可勾", extra != null && Toggle(FindTyped(ControlType.CheckBox, extra)) && ToggleState(FindTyped(ControlType.CheckBox, extra)) == "On", $"「{extra}」Toggle 后不是 On");
             applyMsg = CaptureMsg(() => ClickId("ActivateApplyBtn"), 6000) ?? "";
             var title = L("Activate.ReportTitle", _f2Root);
@@ -3095,10 +3161,44 @@ internal static class Program
         _ => "",
     };
 
-    // 档案行名称后面的那一段：全角空格 + 来源 + 「 · 类型」+ 可选的「 · 当前激活」（11-design-p2.md §2.6 的字面量）
-    private static string Muted(JsonElement profile, string typeWord, bool currentlyActive) =>
-        "\u3000" + (JStr(profile, "origin") == "engine" ? L("Activate.OriginEngine") : L("Activate.OriginLocal"))
-        + " · " + typeWord + (currentlyActive ? L("Activate.CurrentlyActive") : "");
+    // 档案行名称后面的那一段：全角空格 + 来源 + 「 · 类型」+ 可选的「 · 当前激活」（11-design-p2.md §2.6 的字面量；
+    // engine-stack-market D-SM-14.2 F-2：来源按 origin 三分支——engine=旧版内置 / library=本地栈库 / 其它=项目仓本仓）
+    private static string Muted(JsonElement profile, string typeWord, bool currentlyActive)
+    {
+        var origin = JStr(profile, "origin");
+        var originText = origin == "engine" ? L("Activate.OriginEngine")
+            : origin == "library" ? L("Activate.OriginLibrary")
+            : L("Activate.OriginLocal");
+        return "\u3000" + originText + " · " + typeWord + (currentlyActive ? L("Activate.CurrentlyActive") : "");
+    }
+
+    // 来源芯片（D-SM-12.2）：official/community/local/legacy 四个取值（与 StackCardVm.BuildChips 同源）
+    private static string SourceChipText(string source) => source switch
+    {
+        "official" => L("PageStacks.SourceOfficial"),
+        "community" => L("PageStacks.SourceCommunity"),
+        "local" => L("PageStacks.SourceLocal"),
+        "legacy" => L("PageStacks.SourceLegacy"),
+        _ => "",
+    };
+
+    // 已安装卡/栈详情页头芯片期望（D-SM-12.2 / D-SM-13.1 固定顺序，P5-C4 精确序列）：
+    // layers（按回读原序）→ env N → 资产计数 → 作者（author 非空才加）→ 版本 → 来源
+    private static List<string> P5ExpectedCardChips(JsonElement summary)
+    {
+        var expect = new List<string>();
+        expect.AddRange(JStrArr(summary, "layers"));
+        expect.Add(L("PageStacks.EnvChip", JArr(summary, "requiresEnv").Count));
+        var assets = JGet(summary, "assets");
+        expect.Add(L("PageStacks.AssetCounts", JInt(assets, "rules"), JInt(assets, "skills"), JInt(assets, "agents")));
+        var author = JStr(summary, "author");
+        if (author.Length > 0) expect.Add(L("PageStacks.AuthorChip", author));
+        var version = JStr(summary, "version");
+        if (version.Length > 0) expect.Add(L("PageStacks.VersionChip", version));
+        var src = SourceChipText(JStr(summary, "source"));
+        if (src.Length > 0) expect.Add(src);
+        return expect;
+    }
 
     // M-1 … M-3（备注）、M-2b（成功消息条自动收）、M-7 / M-8（版本落后 → 重新激活）。此刻停在 F2 详情页（K-3 之后）
     private static void SegNoteAndReactivate()
@@ -6002,11 +6102,12 @@ internal static class Program
     };
 
     private static string _engineRootDir = "";   // 发布闭包 engine-root（引擎根）
+    private static string _stacksDir = "";       // 本地用户栈库 <isoHome>\.ai-project-engine\stacks（engine-stack-market D-SM-17.4）
     private static string _parentDir = "";       // 隔离创建位置 <home>\p5-projects（D-P5-14）
-    private static string _emptyEngine = "";     // <tmp>\p5-engine-empty（G4/G5 夹具）
+    private static string _emptyEngine = "";     // <tmp>\p5-engine-empty（G5/G6 夹具）
     private static string _ideaDir = "";         // <tmp>\p5-idea（H 段夹具）
-    private static string _p5EngProjId = "";     // 引擎目录注册项 id（栈文件读写的项目 id）
-    private static HashSet<string> _p5ProfilesBefore = new(StringComparer.Ordinal); // A3 的 profiles 基线
+    private static string _p5StdName = "p5-smoke-std"; // P5-C 文件查看/编辑的主夹具栈（三文件 + SKILL.md 相对链接）
+    private static HashSet<string> _p5ProfilesBefore = new(StringComparer.Ordinal); // A3 的本地栈库基线
 
     private const string P5IdeaSkel = "P5 冒烟的想法——零栈骨架应落 idea.md";
     private const string P5IdeaApp = "P5 冒烟带栈孵化的想法";
@@ -6031,9 +6132,11 @@ internal static class Program
         // 全部 GetFullPath 归一分隔符（宿主 shell 会把参数传成混合分隔形态，服务端回读是纯反斜杠——
         // 守卫与期望值比较前必须同形；P5 首轮 A1 恰好被守卫拦下，本行由此而来）
         _engineRootDir = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(_exePath!)!, "engine-root"));
+        _stacksDir = Path.GetFullPath(Path.Combine(_home!, ".ai-project-engine", "stacks"));
         _parentDir = Path.GetFullPath(Path.Combine(_home!, "p5-projects"));
         _emptyEngine = Path.GetFullPath(Path.Combine(_tmp!, "p5-engine-empty"));
         _ideaDir = Path.GetFullPath(Path.Combine(_tmp!, "p5-idea"));
+        _p5StdName = "p5-smoke-std";
         var sw = Stopwatch.StartNew();
         var ok0 = _newOk;
         var fail0 = _newFail;
@@ -6130,10 +6233,36 @@ internal static class Program
         return default;
     }
 
-    private static List<string> SafeProfiles() =>
-        Directory.Exists(Path.Combine(_engineRootDir, "profiles"))
-            ? Directory.GetDirectories(Path.Combine(_engineRootDir, "profiles")).Select(Path.GetFileName).OfType<string>().ToList()
-            : new List<string>();
+    // 本地栈库目录清单（D-SM-17.4 R-5/R-6）：只列非 . 开头且含 profile.yaml 的目录（.tmp/.staging/.lock/installed.json 不计入）
+    private static List<string> SafeProfiles()
+    {
+        if (!Directory.Exists(_stacksDir)) return new List<string>();
+        return Directory.GetDirectories(_stacksDir)
+            .Select(Path.GetFileName).OfType<string>()
+            .Where(n => !n.StartsWith(".", StringComparison.Ordinal) && File.Exists(Path.Combine(_stacksDir, n, "profile.yaml")))
+            .OrderBy(n => n, StringComparer.Ordinal)
+            .ToList();
+    }
+
+    // 逻辑路径 → 磁盘路径（D-SM-17.4 R-5）：GET /api/stacks/:name 的 files 仍返回逻辑前缀 profiles/<name>/<rel>，
+    // 剥掉 profiles/ 前缀后再拼本地栈库目录（不能把逻辑前缀直接拼到库目录下）。
+    private static string P5LibraryPath(string logicalRel)
+    {
+        var rel = (logicalRel ?? "").Replace('\\', '/');
+        if (rel.StartsWith("profiles/", StringComparison.Ordinal)) rel = rel["profiles/".Length..];
+        return Path.Combine(_stacksDir, rel.Replace('/', Path.DirectorySeparatorChar));
+    }
+
+    // 栈文件原文（新栈文件端点 GET /api/stacks/:name/file?path=&raw=1；替代旧的 docs 端点）
+    private static string StackFileRaw(string name, string logicalPath)
+    {
+        var resp = Api("GET", $"api/stacks/{name}/file?path={Uri.EscapeDataString(logicalPath)}&raw=1");
+        return JStr(JGet(resp.Root, "result"), "raw");
+    }
+
+    // 保存栈文件（新栈文件端点 PUT /api/stacks/:name/file）
+    private static (int Status, JsonElement Root) StackFileSave(string name, string logicalPath, string content) =>
+        Api("PUT", $"api/stacks/{name}/file", new { path = logicalPath, content });
 
     // 栈资产分组（StackDetailView.vue:38-47 / StackFileProjection.Groups 同一条规则，驱动侧自算期望）
     private static List<(string Name, List<string> Files)> P5Groups(List<string> files)
@@ -6603,7 +6732,9 @@ internal static class Program
             if (!gotOk) { P5Abort("P5-A2", "创建位置回读与隔离目录不符——实例归属存疑，按 D-P5-14 中止"); return; }
         }
 
-        // P5-A2：引擎目录注册项（p5only 下 F 段没跑——按 root 找/补注册，幂等）+ 栈清单可用
+        // P5-A2（engine-stack-market D-SM-17.4 R-2）：引擎根作纯引擎态项目 fixture 注册（全量跑由 F1 已注册则复用；
+        // p5only 下补注册——R-1 后 validateRoot 认 engine-manifest.json，POST 200）；_f1Id/_f1Root 取自 overview 行
+        // 并登记 Roots[_f1Id]；不再断言 engine.projectId 非空，改断言 engine.stacksDir = 本地栈库目录。
         {
             var entry = OverviewRowByRoot(_engineRootDir);
             if (entry.ValueKind != JsonValueKind.Object)
@@ -6614,31 +6745,54 @@ internal static class Program
             }
             _f1Id = JStr(entry, "id");
             _f1Root = JStr(entry, "root");
-            Roots[_f1Id] = _f1Root;
+            if (_f1Id.Length > 0) Roots[_f1Id] = _f1Root;
             var stacks = Api("GET", "api/stacks");
-            var projectId = JStr(JGet(stacks.Root, "engine"), "projectId");
-            var r = new Row("P5-A2", "引擎目录已注册（按 root 找到或补注册）且 GET /api/stacks 200、engine.projectId 非空");
+            var stacksDir = JStr(JGet(stacks.Root, "engine"), "stacksDir");
+            var normOk = stacksDir.Length > 0 && Path.GetFullPath(stacksDir).TrimEnd('\\', '/').ToLowerInvariant()
+                == Path.GetFullPath(_stacksDir).TrimEnd('\\', '/').ToLowerInvariant();
+            var r = new Row("P5-A2", "引擎根注册项复用/补注册成功（_f1Id 非空）+ GET /api/stacks 200 + engine.stacksDir = 隔离本地栈库目录");
+            r.Is("注册项在总览", entry.ValueKind == JsonValueKind.Object && _f1Id.Length > 0, $"entry={(entry.ValueKind == JsonValueKind.Object)} id=「{_f1Id}」");
             r.Is("清单 200", stacks.Status == 200, $"HTTP {stacks.Status} {Err(stacks.Root)}");
-            r.Is("engine.projectId 非空", projectId.Length > 0, $"projectId=「{projectId}」");
+            r.Is("engine.stacksDir = 本地栈库", normOk, $"实际=「{stacksDir}」期望=「{_stacksDir}」");
             r.Done();
-            if (stacks.Status != 200 || projectId.Length == 0) { P5Abort("P5-B1", "引擎目录注册项或栈清单不成立"); return; }
-            _p5EngProjId = projectId;
+            if (entry.ValueKind != JsonValueKind.Object || _f1Id.Length == 0 || stacks.Status != 200 || !normOk)
+            {
+                P5Abort("P5-B1", "引擎根注册项、栈清单或 engine.stacksDir 不成立");
+                return;
+            }
         }
 
         // P5-A3 基线（收尾对照在 SegP5FinishA3 完成同一行）
         _p5ProfilesBefore = SafeProfiles().ToHashSet(StringComparer.Ordinal);
-        Info($"P5-A3 基线：profiles/ 现有 {_p5ProfilesBefore.Count} 个栈目录");
+        Info($"P5-A3 基线：本地栈库现有 {_p5ProfilesBefore.Count} 个栈目录（{_stacksDir}）");
 
-        // 夹具（§5.1）：三个 p5-smoke-* 栈 + 删被拒栈资产 + 追加自造链接 + 想法文件
+        // 夹具（§5.1 / D-SM-17.4）：四个 p5-smoke-* 栈（库内） + 删被拒栈资产 + 追加自造链接 + 想法文件
         var brokenOk = P5MakeStack("p5-smoke-broken", new[] { "backend" }, Array.Empty<string>());
         var linksOk = P5MakeStack("p5-smoke-links", new[] { "backend" }, Array.Empty<string>());
         var vanishOk = P5MakeStack("p5-smoke-vanish", new[] { "backend" }, Array.Empty<string>());
-        var del1 = Path.Combine(_engineRootDir, "profiles", "p5-smoke-broken", "rules", "backend-rules.md");
-        var del2 = Path.Combine(_engineRootDir, "profiles", "p5-smoke-broken", "skills", "stack-specs", "SKILL.md");
+        var stdOk = P5MakeStack(_p5StdName, new[] { "backend" }, Array.Empty<string>());
+        // p5-smoke-std 内容规格（F-5 / R-7）：默认骨架只有 profile.yaml + rules/backend-rules.md + skills/stack-specs/SKILL.md；
+        // 自建第三个文件 backend-01-architecture.md（含 # 标题），并把相对链接追加进 SKILL.md 正文
+        var stdSkillRel = $"profiles/{_p5StdName}/skills/stack-specs/SKILL.md";
+        var stdArchRel = $"profiles/{_p5StdName}/skills/stack-specs/backend-01-architecture.md";
+        var stdExtraOk = false;
+        if (stdOk)
+        {
+            var archWrite = StackFileSave(_p5StdName, stdArchRel, "# 后端架构（backend-01-architecture）\n\n- 栈资产链接目标（冒烟夹具）\n");
+            var skillRaw = StackFileRaw(_p5StdName, stdSkillRel);
+            var linkWrite = StackFileSave(_p5StdName, stdSkillRel,
+                skillRaw.TrimEnd('\r', '\n') + "\n\n[backend-01-architecture.md](backend-01-architecture.md)\n");
+            var back = StackFileRaw(_p5StdName, stdSkillRel);
+            stdExtraOk = archWrite.Status == 200 && linkWrite.Status == 200
+                && back.Contains("[backend-01-architecture.md](backend-01-architecture.md)", StringComparison.Ordinal);
+            Info($"[P5 夹具] p5-smoke-std 补第三文件/链接：arch={archWrite.Status} link={linkWrite.Status} back={stdExtraOk}");
+        }
+        var del1 = P5LibraryPath("profiles/p5-smoke-broken/rules/backend-rules.md");
+        var del2 = P5LibraryPath("profiles/p5-smoke-broken/skills/stack-specs/SKILL.md");
         var deleted = false;
         try { if (File.Exists(del1)) File.Delete(del1); if (File.Exists(del2)) File.Delete(del2); deleted = !File.Exists(del1) && !File.Exists(del2); }
         catch (Exception e) { Info($"[P5 夹具] 删被拒栈资产失败：{e.Message}"); }
-        var skill = Path.Combine(_engineRootDir, "profiles", "p5-smoke-links", "skills", "stack-specs", "SKILL.md");
+        var skill = P5LibraryPath("profiles/p5-smoke-links/skills/stack-specs/SKILL.md");
         var appended = false;
         try
         {
@@ -6647,15 +6801,15 @@ internal static class Program
         }
         catch (Exception e) { Info($"[P5 夹具] 追加自造链接失败：{e.Message}"); }
         WriteIdeaFiles();
-        if (!brokenOk || !linksOk || !vanishOk || !deleted || !appended || !Directory.Exists(_ideaDir))
+        if (!brokenOk || !linksOk || !vanishOk || !stdOk || !stdExtraOk || !deleted || !appended || !Directory.Exists(_ideaDir))
         {
-            P5Abort("P5-B1", $"夹具构造失败（建栈 {brokenOk}/{linksOk}/{vanishOk}，删资产 {deleted}，追加链接 {appended}）");
+            P5Abort("P5-B1", $"夹具构造失败（建栈 {brokenOk}/{linksOk}/{vanishOk}/{stdOk}，std 补齐 {stdExtraOk}，删资产 {deleted}，追加链接 {appended}）");
             return;
         }
-        Info("夹具就绪：p5-smoke-broken（缺 rules/SKILL.md）/ p5-smoke-links（两条自造链接）/ p5-smoke-vanish / 想法文件 8 枚");
+        Info("夹具就绪：p5-smoke-broken（缺 rules/SKILL.md）/ p5-smoke-links（两条自造链接）/ p5-smoke-vanish / p5-smoke-std（三文件+链接）/ 想法文件 8 枚");
     }
 
-    // P5-A3 的收尾半段：profiles/ 只允许多出 p5-smoke-*；D:\Project 下不得出现本期名字（守卫的落盘面）
+    // P5-A3 的收尾半段：本地栈库只允许多出 p5-smoke-*；D:\Project 下不得出现本期名字（守卫的落盘面）
     private static void SegP5FinishA3()
     {
         var after = SafeProfiles();
@@ -6663,7 +6817,7 @@ internal static class Program
         var removed = _p5ProfilesBefore.Where(n => !after.Contains(n)).ToList();
         var dproj = Path.Combine("D:\\", "Project");
         var leaked = Directory.Exists(dproj) ? Directory.GetDirectories(dproj, "p5-smoke-*").ToList() : new List<string>();
-        var r = new Row("P5-A3", "收尾对照：隔离发布闭包 profiles/ 只允许多出 p5-smoke-* 栈、没删既有目录；D:\\Project 下没有本期名字的目录（D-P5-14 落盘面）");
+        var r = new Row("P5-A3", "收尾对照：隔离本地栈库只允许多出 p5-smoke-* 栈、没删既有目录；D:\\Project 下没有本期名字的目录（D-P5-14 / D-SM-17.4 落盘面）");
         r.Is("新增目录都是 p5-smoke-*", added.All(n => n.StartsWith("p5-smoke-", StringComparison.Ordinal)), ListDesc("新增", added));
         r.Is("没删既有目录", removed.Count == 0, ListDesc("缺失", removed));
         r.Is("D:\\Project 无 p5-smoke-*", leaked.Count == 0, ListDesc("泄漏", leaked));
@@ -6823,17 +6977,14 @@ internal static class Program
             r.Eq("复制钮", Name("StackDetailCopyPathBtn"), L("StackDetail.CopyPath"));
             r.Done();
         }
-        // C4
+        // C4（engine-stack-market D-SM-17.4 R-3 / P5-C4）：芯片精确序列按回读摘要自算——
+        // layers → env N → 资产计数 → 作者（非空才加）→ v版本 → 来源芯片
         {
             var first = FirstStack();
             var chips = TextsUnder(FindId("StackDetailChips"));
-            var expect = new List<string>();
-            expect.AddRange(JStrArr(first, "layers"));
-            expect.Add(L("PageStacks.EnvChip", JArr(first, "requiresEnv").Count));
-            var assets = JGet(first, "assets");
-            expect.Add(L("PageStacks.AssetCounts", JInt(assets, "rules"), JInt(assets, "skills"), JInt(assets, "agents")));
+            var expect = P5ExpectedCardChips(first);
             var usedBy = JArr(JGet(Api("GET", $"api/stacks/{firstName}").Root, "stack") is { } st ? st : default, "usedBy");
-            var r = new Row("P5-C4", "头部芯片 = B6 同一份逐字（卡与详情页共用同一投影）；usedBy 为空 → NoUsedByText = StackDetail.NoUsedByHint 且 UsedByText 不在档");
+            var r = new Row("P5-C4", "头部芯片 = B6 同一份逐字（卡与详情页共用同一投影）：layers → env → assets → 作者 → 版本 → 来源；usedBy 为空 → NoUsedByText = StackDetail.NoUsedByHint 且 UsedByText 不在档");
             r.Is("芯片逐字", chips.SequenceEqual(expect), ListDesc("实际", chips) + " 期望=" + ListDesc("", expect));
             if (usedBy.Count == 0)
             {
@@ -6885,12 +7036,12 @@ internal static class Program
     private static void SegP5FileOps()
     {
         var firstName = JStr(FirstStack(), "name");
-        _p5EngProjId = JStr(JGet(Api("GET", "api/stacks").Root, "engine"), "projectId");
+        _p5StdName = firstName.Length > 0 ? firstName : _p5StdName;
         var detail = Api("GET", $"api/stacks/{firstName}");
         var files = JStrArr(JGet(detail.Root, "stack"), "files");
         var rulesFull = files.FirstOrDefault(f => f.EndsWith("/backend-rules.md", StringComparison.Ordinal)) ?? "";
-        if (rulesFull.Length == 0 || _p5EngProjId.Length == 0) { P5Abort("P5-C7", $"夹具不成立（rules 文件/项目 id 缺：{rulesFull}/{_p5EngProjId}）"); return; }
-        var rulesHeading = P5FirstHeading(Path.Combine(_engineRootDir, rulesFull.Replace('/', '\\')));
+        if (rulesFull.Length == 0) { P5Abort("P5-C7", $"夹具不成立（rules 文件缺：{rulesFull}，firstName=「{firstName}」）"); return; }
+        var rulesHeading = P5FirstHeading(P5LibraryPath(rulesFull));
         if (_p5Cycle > 0) { SegP5CycleStress(rulesFull, rulesHeading); return; } // 布局环压力段：到这里与 C7–C9 同一条路径，之后不跑常规断言
         if (Environment.GetEnvironmentVariable("SMOKEUI_P5_FAST_C9") == "1") { SegP5FastC9(rulesFull, rulesHeading); return; } // 布局环复现用：只跑「打开→追加保存→高频滚底/滚顶→进编辑」
 
@@ -6907,7 +7058,7 @@ internal static class Program
         }
         // C8
         {
-            var raw = GetRaw(_p5EngProjId, rulesFull);
+            var raw = StackFileRaw(_p5StdName, rulesFull);
             var clicked = ClickIdU("StackDetailFileEditBtn");
             var editorIn = WaitFor(() => FindId("StackDetailFileEditor"), 8000) != null;
             var val = ValueOf("StackDetailFileEditor");
@@ -6919,7 +7070,7 @@ internal static class Program
         }
         // C9
         {
-            var raw = GetRaw(_p5EngProjId, rulesFull);
+            var raw = StackFileRaw(_p5StdName, rulesFull);
             var cur = ValueOf("StackDetailFileEditor") ?? "";
             var el = FindId("StackDetailFileEditor");
             var set = false;
@@ -6943,10 +7094,10 @@ internal static class Program
             }
             ScrollInner("StackDetailFileContent", 0);
             Thread.Sleep(300);
-            var serverRaw = GetRaw(_p5EngProjId, rulesFull);
+            var serverRaw = StackFileRaw(_p5StdName, rulesFull);
             var endsOk = Norm(serverRaw).EndsWith(P5AppendLine, StringComparison.Ordinal);
-            var restore = Api("PUT", $"api/projects/{_p5EngProjId}/doc", new { path = rulesFull, content = raw });
-            var restored = restore.Status == 200 && Norm(GetRaw(_p5EngProjId, rulesFull)) == Norm(raw);
+            var restore = StackFileSave(_p5StdName, rulesFull, raw);
+            var restored = restore.Status == 200 && Norm(StackFileRaw(_p5StdName, rulesFull)) == Norm(raw);
             var r = new Row("P5-C9", "在编辑框末尾追加一行后保存：★ 编辑框消失；内容区出现追加行；服务端回读以追加内容结尾；随后写回原内容");
             r.Is("赋值+保存+★ 编辑框消失", editorGone, "保存后编辑框仍在树上");
             r.Is("内容区出现追加行", lineIn, "正文文本里没有追加行");
@@ -6957,7 +7108,7 @@ internal static class Program
         }
         // C10
         {
-            var raw = GetRaw(_p5EngProjId, rulesFull);
+            var raw = StackFileRaw(_p5StdName, rulesFull);
             var edited = ClickIdU("StackDetailFileEditBtn") && WaitFor(() => FindId("StackDetailFileEditor"), 8000) != null;
             if (!edited) { Check("P5-C10", "取消编辑确认流程", false, "进编辑失败"); return; }
             var el2 = FindId("StackDetailFileEditor");
@@ -6980,21 +7131,29 @@ internal static class Program
             r.Eq("ConfirmCancelBtn", dlgCancel, L("Common.Cancel"));
             r.Is("★ 对话框消失", okClicked && P5DialogGone(), "对话框元素仍在树上");
             r.Is("★ 编辑框消失", WaitIdGone("StackDetailFileEditor", 8000), "编辑框仍在树上");
-            r.Is("服务端内容不变", Norm(GetRaw(_p5EngProjId, rulesFull)) == Norm(raw), "回读内容变了");
+            r.Is("服务端内容不变", Norm(StackFileRaw(_p5StdName, rulesFull)) == Norm(raw), "回读内容变了");
             r.Done();
         }
-        // C11
+        // C11（engine-stack-market D-SM-17.4）：新栈文件端点下 profile.yaml 走只读原文（kind=raw）——可读原文显示、无编辑钮
         {
             var yamlFull = files.FirstOrDefault(f => f.EndsWith("/profile.yaml", StringComparison.Ordinal)) ?? "";
-            var direct = yamlFull.Length > 0 ? Api("GET", $"api/projects/{_p5EngProjId}/doc?path={Uri.EscapeDataString(yamlFull)}&raw=1") : default((int, JsonElement));
-            var errText = direct.Item2.ValueKind is JsonValueKind.Object or JsonValueKind.String ? Err(direct.Item2) : "";
+            var direct = yamlFull.Length > 0
+                ? Api("GET", $"api/stacks/{firstName}/file?path={Uri.EscapeDataString(yamlFull)}&raw=1")
+                : default((int, JsonElement));
+            var directResult = JGet(direct.Item2, "result");
+            var directKind = JStr(directResult, "kind");
+            var directEditable = JBool(directResult, "editable");
             var clicked = ClickStackTreeItem("profile.yaml");
-            var stateOk = errText.Length > 0 && WaitName("StackDetailFileStateText", errText, 10000);
+            // 原文视图是等宽只读 TextBlock（无编辑钮）：等它渲染出 YAML 正文（含 name: / apiVersion: 1）
+            var shownOk = WaitUntil(() => TextsUnder("StackDetailFileContent").Any(t => Norm(t).Contains("apiVersion: 1", StringComparison.Ordinal)), 12000);
             var noEdit = WaitUntil(() => FindId("StackDetailFileEditBtn") == null, 4000);
-            var r = new Row("P5-C11", "点 profile.yaml：内容区文本 = 直接请求服务端得到的错误短句；「编辑」钮不在档");
+            var noEditor = FindId("StackDetailFileEditor") == null;
+            var r = new Row("P5-C11", "点 profile.yaml：GET 栈文件端点 200 且 kind=raw/editable=false；内容区显示只读原文；「编辑」钮与编辑框都不在档");
+            r.Is("直接请求 200 且 kind=raw/editable=false", direct.Item1 == 200 && directKind == "raw" && !directEditable, $"HTTP {direct.Item1} kind=「{directKind}」editable={directEditable}");
             r.Is("树行点击", clicked, "找不到 profile.yaml 树行");
-            r.Is("内容区短句 = 服务端 error", stateOk, $"实际=「{Vis(Name("StackDetailFileStateText"))}」期望=「{Vis(errText)}」");
+            r.Is("内容区显示只读原文", shownOk, ListDesc("实际", TextsUnder("StackDetailFileContent").Take(6).ToList()));
             r.Is("编辑钮不在档", noEdit, "编辑钮仍在树上");
+            r.Is("编辑框不在档", noEditor, "StackDetailFileEditor 在树上");
             r.Done();
         }
         // C12
@@ -7017,7 +7176,7 @@ internal static class Program
     {
         // 基准原文：每轮结束经服务端写回（C9「写回原内容」同款），保证每一轮面对的都是同一篇完整文档——
         // 二分数据表明短文档不触发，拿被写空的文档跑多少轮都不算数
-        var rulesRaw = GetRaw(_p5EngProjId, rulesFull);
+        var rulesRaw = StackFileRaw(_p5StdName, rulesFull);
         if (rulesRaw.Length < 200) { Fail($"夹具不是完整原文（{rulesRaw.Length} 字符）——压力段拒绝开跑"); return; }
         Info($"布局环压力段开始：{rulesFull}（原文 {rulesRaw.Length} 字符），计划 {_p5Cycle} 轮（打开→进编辑改一字取消→再进编辑追加→保存→写回原文）");
         var completed = 0;
@@ -7072,9 +7231,9 @@ internal static class Program
                 }
             }
             ScrollInner("StackDetailFileContent", 0);
-            var serverLen = Norm(GetRaw(_p5EngProjId, rulesFull)).Length;
+            var serverLen = Norm(StackFileRaw(_p5StdName, rulesFull)).Length;
             // 写回原文（C9 同款）：界面仍停在追加版，下一轮的打开就是一次真实重渲染
-            var restore = Api("PUT", $"api/projects/{_p5EngProjId}/doc", new { path = rulesFull, content = rulesRaw });
+            var restore = StackFileSave(_p5StdName, rulesFull, rulesRaw);
             if (restore.Status != 200) { Fail($"[CYCLE-{i}] 写回原文失败（PUT {restore.Status}）——压力段到此为止"); return; }
             Thread.Sleep(300);
             completed++;
@@ -7090,7 +7249,7 @@ internal static class Program
     // 环境变量：SMOKEUI_FAST_C9_TRIPS（趟数，缺省 25）、SMOKEUI_FAST_C9_NOUIA=1（趟内不做 UIA 文本查询，只剩滚动与等待）
     private static void SegP5FastC9(string rulesFull, string rulesHeading)
     {
-        var rulesRaw = GetRaw(_p5EngProjId, rulesFull);
+        var rulesRaw = StackFileRaw(_p5StdName, rulesFull);
         if (rulesRaw.Length < 200) { Fail($"夹具不是完整原文（{rulesRaw.Length} 字符）——拒绝开跑"); return; }
         var trips = int.TryParse(Environment.GetEnvironmentVariable("SMOKEUI_FAST_C9_TRIPS"), out var tv) && tv >= 0 ? tv : 25; // 0 = 保存后直接进编辑
         var noUia = Environment.GetEnvironmentVariable("SMOKEUI_FAST_C9_NOUIA") == "1";
@@ -7197,7 +7356,7 @@ internal static class Program
         var edited = ClickIdU("StackDetailFileEditBtn") && WaitFor(() => FindId("StackDetailFileEditor"), 8000) != null;
         if (ShellExitCode() is int d4) { Fail($"[FAST] 壳进程已退出（exit=0x{d4:X8}）——进编辑之后（编辑框上屏={edited}）"); return; }
         if (edited) { ClickIdU("StackDetailFileCancelBtn"); var ok = WaitFor(() => FindIdAnyWindow("ConfirmOkBtn"), 4000); if (ok != null) InvokeOnly(ok); WaitIdGone("StackDetailFileEditor", 8000); }
-        var restore = Api("PUT", $"api/projects/{_p5EngProjId}/doc", new { path = rulesFull, content = rulesRaw });
+        var restore = StackFileSave(_p5StdName, rulesFull, rulesRaw);
         Pass($"[FAST] 跑完：打开 {tOpen:F1}s / 保存 {tSave:F1}s / 收尾 {At():F1}s，写回原文 HTTP {restore.Status}，壳进程存活");
     }
 
@@ -7214,10 +7373,10 @@ internal static class Program
     {
         var firstName = JStr(FirstStack(), "name");
         if (!GoStacksPage() || !EnterStack(firstName)) { P5Abort("P5-C13", "回到栈详情失败"); return; }
-        // C13：go-vue3 的 SKILL.md 里的相对链接（文件内同名链接两处，点中任一即可——目标是同一文件）
+        // C13：p5-smoke-std 的 SKILL.md 里的相对链接（夹具构造时已写入 backend-01-architecture.md 链接）
         {
-            var skillHeading = P5FirstHeading(Path.Combine(_engineRootDir, "profiles", firstName, "skills", "stack-specs", "SKILL.md"));
-            var targetHeading = P5FirstHeading(Path.Combine(_engineRootDir, "profiles", firstName, "skills", "stack-specs", "backend-01-architecture.md"));
+            var skillHeading = P5FirstHeading(P5LibraryPath($"profiles/{firstName}/skills/stack-specs/SKILL.md"));
+            var targetHeading = P5FirstHeading(P5LibraryPath($"profiles/{firstName}/skills/stack-specs/backend-01-architecture.md"));
             var treeReady = WaitFor(() => FindId("StackDetailFileTree"), 12000) != null;
             var opened = treeReady && ClickStackTreeItem("SKILL.md") && WaitUntil(() => P5MdTexts().Any(t => t == skillHeading), 15000);
             var linkClicked = opened && P5ClickMdLink("backend-01-architecture.md");
@@ -7236,7 +7395,7 @@ internal static class Program
         }
         // C14 / C15：自造链接（夹具 p5-smoke-links）
         if (!GoStacksPage() || !EnterStack("p5-smoke-links")) { P5Abort("P5-C14", "进 p5-smoke-links 详情失败"); return; }
-        var linksHeading = P5FirstHeading(Path.Combine(_engineRootDir, "profiles", "p5-smoke-links", "skills", "stack-specs", "SKILL.md"));
+        var linksHeading = P5FirstHeading(P5LibraryPath("profiles/p5-smoke-links/skills/stack-specs/SKILL.md"));
         {
             var treeReady2 = WaitFor(() => FindId("StackDetailFileTree"), 12000) != null;
             var opened = treeReady2 && ClickStackTreeItem("SKILL.md") && WaitUntil(() => P5MdTexts().Any(t => t == linksHeading), 15000);
@@ -7371,14 +7530,19 @@ internal static class Program
             var gotNames = rowsEl.Select(SafeName).ToList();
             var wantNames = catalog.Select(s => JStr(s, "name")).ToList();
             var listTexts = TextsUnder("AddWizStackList");
+            // engine-stack-market D-SM-13.6 / D-SM-17.4：按 catalog 条目 origin 自算期望——
+            // origin=engine（legacy 投影）→ AddWiz.LegacyStack；library（及缺省）→ AddWiz.BundledStack（本地栈库）
+            string ExpectedRowText(JsonElement s) => JStr(s, "origin") == "engine"
+                ? L("AddWiz.LegacyStack", JStr(s, "title"))
+                : L("AddWiz.BundledStack", JStr(s, "title"));
             var bundledMissing = catalog
-                .Where(s => !listTexts.Any(t => t == L("AddWiz.BundledStack", JStr(s, "title"))))
+                .Where(s => !listTexts.Any(t => t == ExpectedRowText(s)))
                 .Select(s => JStr(s, "name")).ToList();
             var allOff = rowsEl.Count > 0 && rowsEl.All(e => ToggleState(e) == "Off");
             var toStep3 = ClickIdU("AddWizNextBtn") && WaitFor(() => FindId("AddWizPreview"), 8000) != null;
-            var r = new Row("P5-D7", "第 2 步：栈复选个数与名称集合 = 回读目录；每行含 AddWiz.BundledStack 代 title 的串；全部未勾 → 不勾任何栈直接进第 3 步");
+            var r = new Row("P5-D7", "第 2 步：栈复选个数与名称集合 = 回读目录；每行含按 origin 取的串（library=AddWiz.BundledStack 本地栈库 / engine=AddWiz.LegacyStack 旧版内置）；全部未勾 → 不勾任何栈直接进第 3 步");
             r.Is("行集 = 目录", gotNames.SequenceEqual(wantNames), ListDesc("实际", gotNames) + " 回读=" + ListDesc("", wantNames));
-            r.Is("「引擎随发」串逐字", bundledMissing.Count == 0, "缺=" + string.Join("、", bundledMissing));
+            r.Is("来源串逐字（按 origin）", bundledMissing.Count == 0, "缺=" + string.Join("、", bundledMissing));
             r.Is("全部未勾", allOff, rowsEl.Count == 0 ? "目录行没出现" : "有已勾行");
             r.Is("零选进第 3 步", toStep3, "预览未出现");
             r.Done();
@@ -7774,7 +7938,8 @@ internal static class Program
         {
             var s = JArr(Api("GET", "api/stacks").Root, "stacks").FirstOrDefault(x => JStr(x, "name") == "p5-smoke-stack");
             var files = JStrArr(JGet(Api("GET", "api/stacks/p5-smoke-stack").Root, "stack"), "files");
-            var disk = File.Exists(Path.Combine(_engineRootDir, "profiles", "p5-smoke-stack", "profile.yaml"));
+            // 新建向导落本地用户栈库（D-SM-13.5 / D-SM-17.4）：磁盘路径 = <isoHome>/.ai-project-engine/stacks/p5-smoke-stack/profile.yaml
+            var disk = File.Exists(P5LibraryPath("profiles/p5-smoke-stack/profile.yaml"));
             var assets = JGet(s, "assets");
             var attrsOk = s.ValueKind == JsonValueKind.Object
                 && JStrArr(s, "layers").SequenceEqual(new[] { "backend" })
@@ -7861,15 +8026,16 @@ internal static class Program
 
     private static void SegP5States()
     {
-        // G1：已消失的栈（夹具 p5-smoke-vanish 已在 A 段建好；先让卡片上屏，再删目录，再点卡）
+        // G1：已消失的栈（夹具 p5-smoke-vanish 已在 A 段建好；先让卡片上屏，再删库目录，再点卡；D-SM-17.4）
         if (!GoStacksPage()) { P5Abort("P5-G1", "回技术栈页失败"); return; }
         {
             var card = WaitFor(() => FindAllById("StacksCard").FirstOrDefault(c => SafeName(c) == "p5-smoke-vanish"), 8000);
             var deleted = false;
             try
             {
-                Directory.Delete(Path.Combine(_engineRootDir, "profiles", "p5-smoke-vanish"), true);
-                deleted = !Directory.Exists(Path.Combine(_engineRootDir, "profiles", "p5-smoke-vanish"));
+                var vanishDir = P5LibraryPath("profiles/p5-smoke-vanish");
+                Directory.Delete(vanishDir, true);
+                deleted = !Directory.Exists(vanishDir);
             }
             catch (Exception e) { Info($"[P5-G1] 删目录失败：{e.Message}"); }
             var clicked = card != null && TryInvoke(card) && WaitFor(() => FindId("StackDetailMissingText"), 12000) != null;
@@ -7880,7 +8046,7 @@ internal static class Program
             var grid = back && WaitFor(() => FindId("StacksGrid"), 10000) != null;
             var cardGone = WaitUntil(() => !FindAllById("StacksCard").Any(c => SafeName(c) == "p5-smoke-vanish"), 8000);
             var missingGone = WaitIdGone("StackDetailMissingText", 8000);
-            var r = new Row("P5-G1", "已消失的栈：卡片还在屏上、目录已删 → 点卡 → MissingText = StackDetail.Missing、BackToListLink = StackDetail.BackToList；点它 → 列表上屏且卡里已无该栈；★ MissingText 消失");
+            var r = new Row("P5-G1", "已消失的栈：卡片还在屏上、本地栈库目录已删 → 点卡 → MissingText = StackDetail.Missing、BackToListLink = StackDetail.BackToList；点它 → 列表上屏且卡里已无该栈；★ MissingText 消失");
             r.Is("卡片先在屏", card != null, "p5-smoke-vanish 卡不在屏上");
             r.Is("目录已删", deleted, "删不掉");
             r.Is("点卡 → 不存在态", clicked, $"MissingText=「{Name("StackDetailMissingText")}」");
@@ -7891,44 +8057,118 @@ internal static class Program
             r.Is("★ 不存在态消失", missingGone, "MissingText 仍在树上");
             r.Done();
         }
-        // G2：引擎目录未注册
+        // G2（engine-stack-market D-SM-17.4，替换旧未注册段）：官方只读——用 SeedHomeStacks 播种的 react-vite-web
+        //（installed.json source:'official'）。先 GET 断言字段 → 进详情断言只读提示/删除钮在档/无编辑钮 →
+        // 直接 PUT /api/stacks/react-vite-web/file（合法 .md 路径）返回 403 且磁盘文件字节不变。
         {
-            var pid = JStr(JGet(Api("GET", "api/stacks").Root, "engine"), "projectId");
-            var del = Api("DELETE", $"api/projects/{pid}");
-            if (!GoStacksPage() || !EnterStack("react-vite-web")) { P5Abort("P5-G3", "进 react-vite-web 详情失败（未注册态走不进去）"); return; }
-            var notRegOk = WaitName("StackDetailNotRegisteredText", L("StackDetail.NotRegistered"), 10000);
-            var regBtn = Name("StackDetailRegisterBtn");
-            var noTree = FindId("StackDetailFileTree") == null;
-            var pickOk = WaitName("StackDetailPickFileText", L("StackDetail.PickFile"), 8000);
-            var r = new Row("P5-G2", "引擎目录未注册（删注册项后进详情）：NotRegisteredText = StackDetail.NotRegistered；RegisterBtn = StackDetail.RegisterNow；文件树不在档；PickFileText = StackDetail.PickFile");
-            r.Is("删注册项 200", del.Status == 200, $"HTTP {del.Status}");
-            r.Is("未注册说明", notRegOk, $"实际=「{Name("StackDetailNotRegisteredText")}」");
-            r.Eq("注册钮", regBtn, L("StackDetail.RegisterNow"));
-            r.Is("文件树不在档", noTree, "树不该在树上");
-            r.Is("pickFile 提示", pickOk, $"实际=「{Name("StackDetailPickFileText")}」");
+            var detailResp = Api("GET", "api/stacks/react-vite-web");
+            var ds = JGet(detailResp.Root, "stack");
+            var fieldOk = detailResp.Status == 200 && JStr(ds, "source") == "official" && JStr(ds, "location") == "library" && !JBool(ds, "editable");
+            var rulesDisk = P5LibraryPath("profiles/react-vite-web/rules/frontend-rules.md");
+            var bytesBefore = File.Exists(rulesDisk) ? File.ReadAllBytes(rulesDisk) : Array.Empty<byte>();
+            var entered = GoStacksPage() && EnterStack("react-vite-web");
+            var hintOk = entered && WaitName("StackDetailReadOnlyHint", L("StackDetail.ReadOnlyHint"), 10000);
+            var removeBtn = entered && WaitFor(() => FindId("StackDetailRemoveBtn"), 8000) != null;
+            var treeReady = entered && WaitFor(() => FindId("StackDetailFileTree"), 12000) != null;
+            var clicked = treeReady && ClickStackTreeItem("frontend-rules.md");
+            var rendered = clicked && WaitUntil(() => FindId("StackDetailFileMarkdown") != null && FindId("StackDetailFileStateText") == null, 12000);
+            var noEdit = WaitUntil(() => FindId("StackDetailFileEditBtn") == null, 4000);
+            var put = StackFileSave("react-vite-web", "profiles/react-vite-web/rules/frontend-rules.md", "# 不应写入\n");
+            var bytesAfter = File.Exists(rulesDisk) ? File.ReadAllBytes(rulesDisk) : Array.Empty<byte>();
+            var diskSame = bytesBefore.Length > 0 && bytesBefore.AsSpan().SequenceEqual(bytesAfter);
+            var r = new Row("P5-G2", "官方只读（react-vite-web 播种夹具）：GET …/react-vite-web = source official / location library / editable false；进详情 StackDetailReadOnlyHint = StackDetail.ReadOnlyHint、StackDetailRemoveBtn 在档；打开 frontend-rules.md 无 StackDetailFileEditBtn；直接 PUT 返回 403 且磁盘字节不变");
+            r.Is("回读字段", fieldOk, $"HTTP {detailResp.Status} source=「{JStr(ds, "source")}」 location=「{JStr(ds, "location")}」 editable={JBool(ds, "editable")}");
+            r.Is("进详情", entered, $"实际=「{Name("StackDetailTitle") ?? Name("StackDetailMissingText")}」");
+            r.Is("只读提示", hintOk, $"实际=「{Name("StackDetailReadOnlyHint")}」");
+            r.Is("删除钮在档", removeBtn, "StackDetailRemoveBtn 不在树上");
+            r.Is("打开 frontend-rules.md 已渲染", rendered, $"treeClick={clicked} state=「{Name("StackDetailFileStateText")}」");
+            r.Is("无编辑钮", noEdit, "StackDetailFileEditBtn 在树上");
+            r.Is("直接 PUT 403", put.Status == 403, $"HTTP {put.Status} {Err(put.Root)}");
+            r.Is("磁盘字节不变", diskSame, $"before={bytesBefore.Length} after={bytesAfter.Length}");
             r.Done();
+            if (!entered) { P5Abort("P5-G3", "进 react-vite-web 详情失败"); return; }
         }
-        // G3：★ 注册
+        // G3（D-SM-17.4，替换旧注册段）：本地自建可编辑——进 p5-smoke-std（POST /api/stacks 建，source local）
         {
-            var msg = StackMsgAfter(() => ClickIdU("StackDetailRegisterBtn"), 15000);
-            var treeIn = WaitFor(() => FindId("StackDetailFileTree"), 20000) != null;
-            var threeGone = WaitGone(() => FindId("StackDetailNotRegisteredText") ?? FindId("StackDetailRegisterBtn") ?? FindId("StackDetailPickFileText"), 10000);
-            var projectId = JStr(JGet(Api("GET", "api/stacks").Root, "engine"), "projectId");
-            _p5EngProjId = projectId;
-            var entry = OverviewRowByRoot(_engineRootDir);
-            var noteOk = JStr(entry, "note") == L("StackDetail.EngineNote");
-            var r = new Row("P5-G3", "★ 点注册钮：文件树上屏；未注册说明 / 注册钮 / pickFile 提示三件消失；消息条 = StackDetail.Registered；回读 engine.projectId 非空、注册项备注 = StackDetail.EngineNote");
-            r.Eq("消息条（先读——4s 自动收）", msg, L("StackDetail.Registered"));
-            r.Is("文件树上屏", treeIn, "StackDetailFileTree 未出现");
-            r.Is("★ 三件消失", threeGone, "未注册态元素仍在树上");
-            r.Is("engine.projectId 非空", projectId.Length > 0, $"projectId=「{projectId}」");
-            r.Eq("注册项备注", JStr(entry, "note"), L("StackDetail.EngineNote"));
+            var localResp = Api("GET", $"api/stacks/{_p5StdName}");
+            var ls = JGet(localResp.Root, "stack");
+            var localEditable = localResp.Status == 200 && JStr(ls, "source") == "local" && JBool(ls, "editable");
+            var entered = GoStacksPage() && EnterStack(_p5StdName);
+            var noHint = entered && WaitUntil(() => FindId("StackDetailReadOnlyHint") == null, 4000);
+            var treeReady = entered && WaitFor(() => FindId("StackDetailFileTree"), 12000) != null;
+            var clicked = treeReady && ClickStackTreeItem("backend-rules.md");
+            var editBtn = clicked && WaitFor(() => FindId("StackDetailFileEditBtn"), 12000) != null;
+            var r = new Row("P5-G3", $"本地自建可编辑（{_p5StdName}）：GET … editable=true / source=local；详情无 StackDetailReadOnlyHint；点 rules/backend-rules.md 后 StackDetailFileEditBtn 在档");
+            r.Is("GET 回读", localEditable, $"HTTP {localResp.Status} source=「{JStr(ls, "source")}」 editable={JBool(ls, "editable")}");
+            r.Is("进详情", entered, $"实际=「{Name("StackDetailTitle") ?? Name("StackDetailMissingText")}」");
+            r.Is("只读提示不在档", noHint, "StackDetailReadOnlyHint 在树上");
+            r.Is("编辑钮在档", editBtn, "StackDetailFileEditBtn 不在树上");
             r.Done();
-            if (!treeIn || !threeGone) { P5Abort("P5-G4", "注册后界面没到位"); return; }
+            if (!entered) { P5Abort("P5-G4", "进 p5-smoke-std 详情失败"); return; }
         }
-        // G4：空态
+        // G4（D-SM-17.4，F-5 改写；不改 settings.engineRoot、不建 _emptyEngine）：空态——把隔离 home 的本地栈库目录
+        // 整体移开 + 建空目录 → GET /api/stacks stacks:[] + 技术栈页空态 → 还原（try/finally 保证异常也还原备份，
+        // 保住 P6/PM 复用的三夹具栈与 P5 保留的 p5-smoke-*）。
         {
-            var copied = false;
+            var lib = _stacksDir;
+            var bak = Path.Combine(_home!, ".ai-project-engine", "stacks.bak-p5g4");
+            var moved = false;
+            var restored = false;
+            var r = new Row("P5-G4", "空态：移开本地栈库目录 + 建空目录 → GET /api/stacks 200 且 stacks:[]、engine.stacksDir = 库目录；刷新技术栈页 → StacksStateText = PageStacks.Empty、StacksGrid 不在档、StacksNewBtn 在档；还原后三夹具与 p5-smoke-* 回库、StacksGrid 回屏、stacks.bak-p5g4 无残留");
+            try
+            {
+                if (Directory.Exists(bak)) Directory.Delete(bak, true);
+                Directory.Move(lib, bak);
+                Directory.CreateDirectory(lib);
+                moved = true;
+                var emptyResp = Api("GET", "api/stacks");
+                var emptyList = JArr(emptyResp.Root, "stacks");
+                var sd = JStr(JGet(emptyResp.Root, "engine"), "stacksDir");
+                var apiOk = emptyResp.Status == 200 && emptyList.Count == 0 && sd.Length > 0
+                    && Path.GetFullPath(sd).TrimEnd('\\', '/').ToLowerInvariant() == Path.GetFullPath(lib).TrimEnd('\\', '/').ToLowerInvariant();
+                // 刷新技术栈页（新实例重取 GET /api/stacks）
+                SwitchAwayAndBack();
+                var emptyText = WaitName("StacksStateText", L("PageStacks.Empty"), 15000);
+                var noGrid = FindId("StacksGrid") == null;
+                var newBtn = FindId("StacksNewBtn") != null;
+                r.Is("GET /api/stacks 空库 + stacksDir", apiOk, $"HTTP {emptyResp.Status} stacks={emptyList.Count} stacksDir=「{sd}」");
+                r.Is("空态文案", emptyText, $"实际=「{Name("StacksStateText")}」");
+                r.Is("卡片网格不在档", noGrid, "网格不该在树上");
+                r.Is("新建钮仍在", newBtn, "StacksNewBtn 不在树上");
+            }
+            catch (Exception e) { r.Is("空态步骤异常", false, e.Message); }
+            finally
+            {
+                try
+                {
+                    if (moved && Directory.Exists(bak))
+                    {
+                        if (Directory.Exists(lib)) Directory.Delete(lib, true);
+                        Directory.Move(bak, lib);
+                        restored = true;
+                    }
+                }
+                catch (Exception e) { Info($"[P5-G4] 还原备份失败：{e.Message}"); }
+            }
+            var backResp = Api("GET", "api/stacks");
+            var backNames = JArr(backResp.Root, "stacks").Select(s => JStr(s, "name")).ToList();
+            var fixturesBack = backNames.Contains("react-vite-web") && backNames.Contains("vue3-engine") && backNames.Contains("node-nestjs-mongo");
+            var keptP5 = backNames.Contains("p5-smoke-broken") && backNames.Contains("p5-smoke-links") && backNames.Contains(_p5StdName);
+            var gridBack = GoStacksPage() && WaitFor(() => FindId("StacksGrid"), 12000) != null;
+            var bakGone = !Directory.Exists(bak);
+            r.Is("三夹具回库", fixturesBack, $"names=[{string.Join("｜", backNames)}]");
+            r.Is("p5-smoke-* 保留", keptP5, $"names=[{string.Join("｜", backNames)}]");
+            r.Is("StacksGrid 回屏", gridBack, "StacksGrid 未出现");
+            r.Is("stacks.bak-p5g4 无残留", bakGone, bak);
+            r.Done();
+            if (!restored || !fixturesBack) { P5Abort("P5-G5", "空态还原失败"); return; }
+        }
+        // G5（D-SM-17.4）：引擎不可用——自建 _emptyEngine（删旧目录 → 建 engine\cli → 复制 engine-manifest.json、
+        // engine\cli\package.json、engine\cli\lib，无 profiles）；PUT settings {engineRoot:_emptyEngine} 断言 200 且
+        // effectiveRoot=_emptyEngine；删 package.json；再 PUT theme（不带 engineRoot，丢缓存重载）；直连 GET /api/stacks
+        // 非 200 并记 error 作副文本期望；UI 失败态同旧口径（主文本 引擎不可用、副文本服务端短句、去设置链接）。
+        {
+            var built = false;
             try
             {
                 if (Directory.Exists(_emptyEngine)) Directory.Delete(_emptyEngine, true);
@@ -7936,24 +8176,12 @@ internal static class Program
                 File.Copy(Path.Combine(_engineRootDir, "engine-manifest.json"), Path.Combine(_emptyEngine, "engine-manifest.json"));
                 File.Copy(Path.Combine(_engineRootDir, "engine", "cli", "package.json"), Path.Combine(_emptyEngine, "engine", "cli", "package.json"));
                 CopyDir(Path.Combine(_engineRootDir, "engine", "cli", "lib"), Path.Combine(_emptyEngine, "engine", "cli", "lib"));
-                copied = File.Exists(Path.Combine(_emptyEngine, "engine-manifest.json"));
+                built = File.Exists(Path.Combine(_emptyEngine, "engine-manifest.json"));
             }
-            catch (Exception e) { Info($"[P5-G4] 夹具复制失败：{e.Message}"); }
-            var put = Api("PUT", "api/settings", new { engineRoot = _emptyEngine });
-            SwitchAwayAndBack();
-            var emptyOk = WaitName("StacksStateText", L("PageStacks.Empty"), 15000);
-            var noGrid = FindId("StacksGrid") == null;
-            var newBtn = FindId("StacksNewBtn") != null;
-            var r = new Row("P5-G4", "空态：换成没有 profiles 的引擎根、切走再切回 → StacksStateText = PageStacks.Empty；StacksGrid 不在档；StacksNewBtn 仍在");
-            r.Is("夹具 + PUT", copied && put.Status == 200, $"copied={copied} PUT={put.Status}");
-            r.Is("空态文案", emptyOk, $"实际=「{Name("StacksStateText")}」");
-            r.Is("卡片网格不在档", noGrid, "网格不该在树上");
-            r.Is("新建钮仍在", newBtn, "StacksNewBtn 不在树上");
-            r.Done();
-            if (!copied || put.Status != 200) { P5Abort("P5-G5", "空态夹具不成立"); return; }
-        }
-        // G5：引擎不可用
-        {
+            catch (Exception e) { Info($"[P5-G5] 夹具复制失败：{e.Message}"); }
+            var putEmpty = Api("PUT", "api/settings", new { engineRoot = _emptyEngine });
+            var effEmpty = JStr(Settings(), "effectiveRoot");
+            var effEmptyOk = effEmpty.Length > 0 && Path.GetFullPath(effEmpty).TrimEnd('\\', '/').ToLowerInvariant() == Path.GetFullPath(_emptyEngine).TrimEnd('\\', '/').ToLowerInvariant();
             try { File.Delete(Path.Combine(_emptyEngine, "engine", "cli", "package.json")); } catch { /* 删不掉就按现状 */ }
             var themePut = Api("PUT", "api/settings", new { theme = JStr(Settings(), "theme") }); // 不带 engineRoot → 服务端丢缓存重载 → 加载失败
             var direct = Api("GET", "api/stacks");
@@ -7962,15 +8190,13 @@ internal static class Program
             WaitFor(() => FindId("ListSummary"), 10000);
             ClickNavTab(_window!, _cf, _resw["Shell.NavStacks"]);
             // 断言口径：503 → 主文本 = PageList.EngineDown（FailureText 跨期契约），服务端短句进副文本
-            // StacksStateSubText 下屏（独立验收问题 3 修复、主会话拍板 A：短句含「缺哪个文件/哪个根坏了」不能
-            // 只有泛化提示——修复前 ShowState 只传主文本、SubText 为 null，设计 §4.9「短句原文上屏」落空；
-            // 原出入登记见 24-impl-p5.md §12.3，2026-12-12 修复后本行按新口径断言）
             var stateOk = WaitName("StacksStateText", L("PageList.EngineDown"), 15000);
             var subOk = stateOk && WaitName("StacksStateSubText", directErr, 10000);
             var linkName = Name("StacksSettingsLink");
             var clicked = ClickIdU("StacksSettingsLink") && WaitFor(() => FindId("SettingsEngineBox"), 10000) != null;
             var stateGone = WaitIdGone("StacksStateText", 8000);
-            var r = new Row("P5-G5", "引擎不可用（删 cli 闭包 + 改一次设置丢缓存）→ 切回技术栈页：StacksStateText = PageList.EngineDown；StacksStateSubText = 直接请求 GET /api/stacks 的服务端短句（主会话拍板 A）；StacksSettingsLink = PageStacks.CheckEngineSettings；点它 → SettingsEngineBox 上屏，★ StacksStateText 消失");
+            var r = new Row("P5-G5", "引擎不可用（自建 _emptyEngine、PUT 200 且 effectiveRoot=_emptyEngine、删 cli/package.json、PUT theme 丢缓存）→ 切回技术栈页：StacksStateText = PageList.EngineDown；StacksStateSubText = 直接请求 GET /api/stacks 的服务端短句；StacksSettingsLink = PageStacks.CheckEngineSettings；点它 → SettingsEngineBox 上屏，★ StacksStateText 消失");
+            r.Is("自建夹具 + PUT 200 且 effectiveRoot=_emptyEngine", built && putEmpty.Status == 200 && effEmptyOk, $"built={built} PUT={putEmpty.Status} effectiveRoot=「{effEmpty}」");
             r.Is("四步生效（PUT 200、直接请求失败）", themePut.Status == 200 && direct.Status != 200, $"PUT={themePut.Status} GET={direct.Status} error=「{Vis(directErr)}」");
             r.Is("失败态主文本 = 引擎不可用", stateOk, $"实际=「{Name("StacksStateText")}」期望=「{Vis(L("PageList.EngineDown"))}」");
             r.Is("副文本 = 服务端短句原文", subOk, $"实际=「{Name("StacksStateSubText")}」期望=「{Vis(directErr)}」");
@@ -8007,15 +8233,33 @@ internal static class Program
             r.Eq("文本 = CatalogEmpty(CatalogFailed(error))", gotLine, want);
             r.Done();
         }
-        // G7：还原
+        // G7（D-SM-17.4）：还原——PUT settings { engineRoot: null } 200、effectiveRoot 回发布 engine-root；
+        // GET /api/stacks 仍含三夹具与库内保留的 p5-smoke-*（除 G1 已删的 vanish）、engine.stacksDir = 本地栈库；
+        // 刷新技术栈页 StacksGrid 回屏；最后尽力删 _emptyEngine，确认无 stacks.bak-p5g4 残留。
         {
             var back = Api("PUT", "api/settings", new { engineRoot = (string?)null });
             var stacksBack = Api("GET", "api/stacks");
+            var namesBack = JArr(stacksBack.Root, "stacks").Select(s => JStr(s, "name")).ToList();
+            var sdBack = JStr(JGet(stacksBack.Root, "engine"), "stacksDir");
             var eff = JStr(Settings(), "effectiveRoot");
             var effOk = eff.Length > 0 && Path.GetFullPath(eff).TrimEnd('\\', '/').ToLowerInvariant() == Path.GetFullPath(_engineRootDir).TrimEnd('\\', '/').ToLowerInvariant();
-            var r = new Row("P5-G7", "还原：PUT settings { engineRoot: null } 后 GET /api/stacks 恢复 200、effectiveRoot 回到本次发布闭包的 engine-root");
+            var fixturesBack = namesBack.Contains("react-vite-web") && namesBack.Contains("vue3-engine") && namesBack.Contains("node-nestjs-mongo");
+            var keptP5 = namesBack.Contains("p5-smoke-broken") && namesBack.Contains("p5-smoke-links") && namesBack.Contains(_p5StdName) && namesBack.Contains("p5-smoke-stack");
+            var vanishedGone = !namesBack.Contains("p5-smoke-vanish");
+            var sdOk = sdBack.Length > 0 && Path.GetFullPath(sdBack).TrimEnd('\\', '/').ToLowerInvariant() == Path.GetFullPath(_stacksDir).TrimEnd('\\', '/').ToLowerInvariant();
+            var gridBack = GoStacksPage() && WaitFor(() => FindId("StacksGrid"), 12000) != null;
+            try { if (Directory.Exists(_emptyEngine)) Directory.Delete(_emptyEngine, true); } catch { /* 尽力清理，不影响结果 */ }
+            var bak = Path.Combine(_home!, ".ai-project-engine", "stacks.bak-p5g4");
+            var bakGone = !Directory.Exists(bak);
+            var r = new Row("P5-G7", "还原：PUT settings { engineRoot: null } 后 GET /api/stacks 恢复 200、effectiveRoot 回到本次发布闭包的 engine-root；仍含三夹具与保留的 p5-smoke-*（除 G1 已删的 vanish）、engine.stacksDir = 本地栈库；技术栈页 StacksGrid 回屏；stacks.bak-p5g4 无残留");
             r.Is("PUT 200 且清单 200", back.Status == 200 && stacksBack.Status == 200, $"PUT={back.Status} GET={stacksBack.Status}");
             r.Is("effectiveRoot 还原", effOk, $"actual=「{eff}」");
+            r.Is("三夹具仍在", fixturesBack, $"names=[{string.Join("｜", namesBack)}]");
+            r.Is("p5-smoke-* 保留", keptP5, $"names=[{string.Join("｜", namesBack)}]");
+            r.Is("vanish 已不在", vanishedGone, "p5-smoke-vanish 仍在清单");
+            r.Is("engine.stacksDir = 本地栈库", sdOk, $"actual=「{sdBack}」期望=「{_stacksDir}」");
+            r.Is("技术栈页 StacksGrid 回屏", gridBack, "StacksGrid 未出现");
+            r.Is("stacks.bak-p5g4 无残留", bakGone, bak);
             r.Done();
         }
     }
@@ -9244,7 +9488,7 @@ internal static class Program
         "Minimize-Restore", "Maximize-Restore", "CloseButton", "StandardIcon", "TogglePaneButton",
     };
 
-    // §8.3 排除②：DATA_IDS——数据绑定元素（每个 Id 一行理由）。夹具数据本就含中文（随发栈标题是 profile.yaml
+    // §8.3 排除②：DATA_IDS——数据绑定元素（每个 Id 一行理由）。夹具数据本就含中文（本地栈库夹具栈标题是 profile.yaml
     // 的中文数据、项目备注/路径、文件名与文件正文、流水线阶段名恒中文——15 号 §5.3 第 6 点）；泄漏扫描只守「文案」层。
     private static readonly HashSet<string> LeakDataIds = new(StringComparer.Ordinal)
     {
@@ -9274,6 +9518,12 @@ internal static class Program
         "StacksCard", "StackDetailTitle", "StackDetailSub", "StackDetailChips",
         "StackDetailFileTreeList", "StackDetailFileContent", "StackDetailFileEditor",
         "StackDetailUsedByText", "UsedByList", "UsedByRow", "GuideBtns",
+        // 技术栈广场（engine-stack-market D-SM-17.4 SM-15）：广场卡（标题/描述/芯片来自 stub 索引数据，含中文夹具描述）、
+        // 广场详情（标题/副行/作者/维护者/说明来自索引数据）与只读文件预览正文/树（文件内容含中文）；文案元素（动作钮/
+        // 不兼容提示/已安装状态/标签键/缺栈行文案）不豁免
+        "StacksMarketCard", "StacksMarketCardTitle", "StacksMarketCardSub", "StacksMarketCardDesc", "StacksMarketCardChips",
+        "StackMarketDetailTitle", "StackMarketDetailSub", "StackMarketDetailAuthor", "StackMarketDetailMaintainers",
+        "StackMarketDetailDesc", "StackMarketFileTreeList", "StackMarketFileContent",
         // 添加页/孵化向导：路径与备注/名称/标题/想法输入框（用户输入）、孵化预览（名称/位置代入）、目录行
         "AddRootBox", "AddNoteBox", "AddWizPreview", "AddWizParentBox", "AddWizIdeaBox", "AddWizNameBox", "AddWizTitleBox", "AddWizNoteBox", "AddWizCatalogEmptyText",
         // 开源源码（第八期 D-OS-25）：添加页说明行（代入许可证文件名 / 服务端短句）、详情标注面板状态行（代入文件名
@@ -13510,6 +13760,1843 @@ internal static class Program
                 if (kv.Length == 2 && kv[0] == key && int.TryParse(kv[1], out var v)) return v;
             }
             return fallback;
+        }
+    }
+
+    // =====================================================================================================================
+    // engine-stack-market SM 段（00-decisions D-SM-17.4；行表 SMRows；--smonly 反向验证专用）：
+    //   SM-01 两分段按钮/默认已安装/已安装卡作者-版本-来源芯片 = 回读
+    //   SM-02 广场列表（stub 4 条：已装最新 / 已装旧版 / 未装 / minEngine 过高）+ 搜索 / 层筛选 / 空结果 / 刷新钮
+    //   SM-03 广场安装（stub 收到 index+文件请求、UA/无 Authorization、本地库目录与 sha256、installed.json、按钮变已安装、toast）
+    //   SM-04 更新（旧→新、toast、磁盘替换、旧文件不残留）
+    //   SM-05 广场失败态（stub 500 → StacksMarketStateText=PageStacks.MarketFailed + 重试恢复；已安装段仍可用）
+    //   SM-06 广场详情（进入 / 窗口标题=StackMarket.WindowTitle / 元信息 / 仓库链接 / 文件预览 / 返回落广场段）
+    //   SM-07 广场详情安装与 minEngine 禁用提示（StackMarket.Incompatible）
+    //   SM-08 已安装详情（作者/来源芯片、local 可编辑保存、profile.yaml 原文只读、official 只读提示 + 无编辑钮）
+    //   SM-09 删除本地自建栈（确认框文案 / 取消不删 / 确认后回列表 toast、目录与 installed.json 消失）
+    //   SM-10 删除官方栈 + 广场重装
+    //   SM-11 删除被引用拒绝（拒结构 / InfoBar=RemoveBlockedMsg / 阻止面板与链接 / 点链接跳项目详情 / 目录仍在；解除后删成功）
+    //   SM-12 缺栈提示（列表卡 / 详情 / 激活区 / 栈页逐一亮起；点一键安装 → 面板消失、profiles 含新栈）
+    //   SM-13 一键安装失败（stub 404/500 → InfoBar 短句、按钮恢复、无半装目录）
+    //   SM-14 已安装段离线不受广场失败影响
+    //   SM-15 en 通道（两分段 / 广场卡 / 详情 / 删除确认 / 缺栈提示 en 逐字、泄漏/越界扫描 0、切回中文）
+    //   SM-16 收尾（停 stub、按 PID 清理、恢复设置、验证 D:\Project 无 p5-smoke-* 等泄漏）
+    // =====================================================================================================================
+
+    private static readonly string[] SMRows =
+    {
+        "SM-01", "SM-02", "SM-03", "SM-04", "SM-05", "SM-06", "SM-07", "SM-08",
+        "SM-09", "SM-10", "SM-11", "SM-12", "SM-13", "SM-14", "SM-15", "SM-16",
+    };
+
+    private const string SmNewName = "sm-new";
+    private const string SmOldName = "sm-old";
+    private const string SmIncompatName = "sm-incompat";
+    private const string SmDetailName = "sm-detail";
+    private const string SmAbsentName = "sm-absent";
+    private const string SmLocalName = "sm-local";
+
+    private static string _smRefProjId = "", _smRefRoot = "";
+    private static string _smMissingProjId = "", _smMissingRoot = "";
+    private static string _smFailProjId = "", _smFailRoot = "";
+
+    private static void SmAbort(string firstId, string why)
+    {
+        var from = Array.IndexOf(SMRows, firstId);
+        if (from < 0) return;
+        foreach (var id in SMRows.Skip(from))
+            if (_rowsDone.Add(id)) { _newFail++; Fail($"[{id}] 未执行——{why}"); }
+        _aborted = true;
+    }
+
+    private static void RunSMSegments(Dictionary<string, List<string>> resw, AutomationElement window, ConditionFactory cf, UIA3Automation automation)
+    {
+        // 整包跑：上一段 UC-15 收尾已 StopShell（壳按 PID 结束；UpdateStub 已停）——SM 段在同一隔离 home 重启壳并
+        // 重取窗口（SeedHomeStacks 的夹具库、项目夹具与设置均持久）；--smonly 下壳由 Main 启好（_shell 非空），不重启。
+        if (_shell == null || _shell.HasExited)
+        {
+            Info("SM 段：上一段已停壳——按同一隔离 home 重启壳（StartShell）并重取主窗口");
+            StartShell();
+            _window = AcquireWindow(automation);
+            _mainHwnd = IntPtr.Zero;
+        }
+        else if (_window == null)
+        {
+            _window = window;
+        }
+        _cf = automation.ConditionFactory;
+        if (_mainHwnd == IntPtr.Zero) { try { _mainHwnd = _window!.Properties.NativeWindowHandle.Value; } catch { /* 读不到就靠现值 */ } }
+        _resw = resw;
+        _window ??= window;
+        cf = _cf;
+        _stacksDir = Path.GetFullPath(Path.Combine(_home!, ".ai-project-engine", "stacks"));
+        if (_parentDir.Length == 0) _parentDir = Path.GetFullPath(Path.Combine(_home!, "sm-projects"));
+        var sw = Stopwatch.StartNew();
+        var ok0 = _newOk;
+        var fail0 = _newFail;
+        Info("SM 段开始（技术栈广场 SM-01…SM-16，engine-stack-market D-SM-17.4）…");
+        if (_aborted)
+        {
+            foreach (var id in SMRows)
+                if (_rowsDone.Add(id)) { _newFail++; Fail($"[{id}] 未执行——前面的段中断，环境不可信"); }
+            return;
+        }
+        var why = GuardInstanceWhy();
+        if (why.Length > 0) { SmAbort("SM-01", why); return; }
+        Pass("[SM-00] 实例归属守卫：GET /api/settings 的 effectiveRoot = 本次发布目录的 engine-root");
+        _lang = DetectLang();
+        TallWindowForP5();
+        Guard("SM 段夹具（sm-old 0.9.0 播种 / stub Normal）", SegSmFixtures);
+        Guard("SM-01…SM-02 两分段与广场列表", SegSmList);
+        Guard("SM-03…SM-05 安装 / 更新 / 广场失败态", SegSmInstallUpdateFail);
+        Guard("SM-06…SM-07 广场详情", SegSmMarketDetail);
+        Guard("SM-08…SM-11 已安装详情与删除", SegSmInstalledAndRemove);
+        Guard("SM-12…SM-14 缺栈提示与一键安装", SegSmMissing);
+        Guard("SM-15 en 通道", () => SegSmEn(automation));
+        Guard("SM-16 收尾", SegSmFinish);
+        Info($"SM 段结束：过 {_newOk - ok0}，败 {_newFail - fail0}，用时 {sw.Elapsed.TotalSeconds:F0}s");
+    }
+
+    private static void SegSmFixtures()
+    {
+        StackMarketStub.SetMode(SmStubMode.Normal);
+        StackMarketStub.Reset();
+        _smRefProjId = _smRefRoot = "";
+        _smMissingProjId = _smMissingRoot = "";
+        _smFailProjId = _smFailRoot = "";
+        SeedSmOldInstalled(_home!);
+        // 服务器进程内 60s 索引缓存：预热为 stub Normal 的 4 条（后续 UI 加载命中缓存，不重发网络）
+        var warm = Api("GET", "api/stack-market?refresh=1");
+        Info($"[SM 夹具] sm-old 0.9.0 播种完成；stub 模式 Normal；本地栈库={_stacksDir}；market warm HTTP {warm.Status}");
+        if (warm.Status != 200) Fail($"[SM 夹具] GET /api/stack-market?refresh=1 HTTP {warm.Status} {Err(warm.Root)}");
+    }
+
+    // 在隔离目录建一个最小项目夹具（.claude/settings.json env.ACTIVE_STACKS + 注册到工作台）
+    private static (string Id, string Root) SmRegisterProject(string name, string activeStacks)
+    {
+        var dir = Path.Combine(_home!, "sm-projects", name);
+        Directory.CreateDirectory(Path.Combine(dir, ".claude"));
+        File.WriteAllText(Path.Combine(dir, ".claude", "settings.json"),
+            JsonSerializer.Serialize(new Dictionary<string, object?>
+            {
+                ["env"] = new Dictionary<string, object?> { ["ACTIVE_STACKS"] = activeStacks },
+            }) + "\n", new UTF8Encoding(false));
+        var reg = Api("POST", "api/projects", new { root = dir, note = name });
+        var row = OverviewRowByRoot(dir);
+        var id = JStr(row, "id");
+        Info($"[SM 夹具] 项目 {name} 注册 HTTP {reg.Status} id=「{id}」 ACTIVE_STACKS=「{activeStacks}」");
+        return (id, dir);
+    }
+
+    private static void SmSetActiveStacks(string root, string activeStacks)
+    {
+        File.WriteAllText(Path.Combine(root, ".claude", "settings.json"),
+            JsonSerializer.Serialize(new Dictionary<string, object?>
+            {
+                ["env"] = new Dictionary<string, object?> { ["ACTIVE_STACKS"] = activeStacks },
+            }) + "\n", new UTF8Encoding(false));
+    }
+
+    // 通用消息条读取（StacksMsgBar / StackMarketDetailMsgBar / StackDetailMsgBar 都可用）
+    private static string? BarMsgText(string barId)
+    {
+        var bar = FindId(barId);
+        if (bar == null) return null;
+        try
+        {
+            var msg = bar.FindFirstDescendant(_cf.ByAutomationId("Message"));
+            return msg == null ? null : SafeName(msg);
+        }
+        catch { return null; }
+    }
+
+    private static void CloseBarIfOpen(string barId)
+    {
+        var bar = FindId(barId);
+        if (bar == null) return;
+        try
+        {
+            var btn = bar.FindFirstDescendant(_cf.ByAutomationId("CloseButton"));
+            if (btn != null) TryInvoke(btn);
+        }
+        catch { /* 关不掉不影响等待超时 */ }
+        WaitGone(() => FindId(barId), 4000);
+    }
+
+    private static string? WaitBarMsg(string barId, int ms = 10000)
+    {
+        var sw = Stopwatch.StartNew();
+        while (sw.Elapsed.TotalMilliseconds < ms)
+        {
+            var t = BarMsgText(barId);
+            if (!string.IsNullOrEmpty(t)) return t;
+            Thread.Sleep(80);
+        }
+        return null;
+    }
+
+    private static string? BarMsgAfter(string barId, Action act, int ms = 12000)
+    {
+        CloseBarIfOpen(barId);
+        try { act(); } catch { /* 动作本身的问题由调用方其它断言报告 */ }
+        return WaitBarMsg(barId, ms);
+    }
+
+    private static string? DetailMsgAfter(Action act, int ms = 12000)
+    {
+        CloseMsgIfOpen();
+        try { act(); } catch { }
+        var sw = Stopwatch.StartNew();
+        while (sw.Elapsed.TotalMilliseconds < ms)
+        {
+            var t = MsgText();
+            if (!string.IsNullOrEmpty(t)) return t;
+            Thread.Sleep(80);
+        }
+        return null;
+    }
+
+    // 广场工区就绪：网格上屏 或 态区文本已落（非加载中）
+    private static bool WaitMarketSettled(int ms = 15000) =>
+        WaitUntil(() => FindId("StacksMarketGrid") != null ||
+            (Name("StacksMarketStateText") is string t && t.Length > 0 && t != L("Common.Loading")), ms);
+
+    private static bool SmSelectMarketTab() => ClickIdU("StacksTabMarket") && WaitMarketSettled();
+
+    private static AutomationElement? MarketCard(string name) =>
+        FindAllById("StacksMarketCard").FirstOrDefault(c => SafeName(c) == name);
+
+    private static AutomationElement? MarketCardActionBtn(string cardName)
+    {
+        var card = MarketCard(cardName);
+        if (card == null) return null;
+        try { return card.FindFirstDescendant(_cf.ByAutomationId("StacksMarketCardActionBtn")); }
+        catch { return null; }
+    }
+
+    private static List<string> MarketCardNames() => FindAllById("StacksMarketCard").Select(SafeName).ToList();
+
+    // 通用树项点击（FileViewPane IdPrefix 前缀 + TreeItem Id + 文件名）
+    private static bool ClickTreeItemByPrefix(string panePrefix, string fileName)
+    {
+        foreach (var inner in new[] { 0, 100 })
+        {
+            ScrollInner(panePrefix + "Tree", inner);
+            Thread.Sleep(300);
+            var box = FindId(panePrefix + "Tree");
+            if (box == null) continue;
+            try
+            {
+                var el = box.FindAllDescendants(_cf.ByAutomationId(panePrefix + "TreeItem")).FirstOrDefault(e => SafeName(e) == fileName);
+                if (el != null && InvokeOnly(el)) return true;
+            }
+            catch { /* 下一趟再试 */ }
+        }
+        return false;
+    }
+
+    // ComboBox 选择一项（展开下拉 → 按名找列表项 → SelectionItem.Select）
+    private static bool SelectComboItem(string comboId, string itemName)
+    {
+        var combo = FindId(comboId);
+        if (combo == null) return false;
+        try { combo.Patterns.ExpandCollapse.Pattern.Expand(); } catch { }
+        Thread.Sleep(400);
+        AutomationElement? item = null;
+        var sw = Stopwatch.StartNew();
+        while (item == null && sw.Elapsed.TotalMilliseconds < 3000)
+        {
+            item = FindTyped(ControlType.ListItem, itemName);
+            if (item == null)
+            {
+                try
+                {
+                    using var auto = new UIA3Automation();
+                    var cf2 = auto.ConditionFactory;
+                    foreach (var w in OurWindows(auto))
+                    {
+                        try
+                        {
+                            item = w.FindFirstDescendant(cf2.ByName(itemName));
+                            if (item != null) break;
+                        }
+                        catch { /* 下一窗口 */ }
+                    }
+                }
+                catch { /* 下一轮 */ }
+            }
+            if (item == null) Thread.Sleep(150);
+        }
+        var ok = item != null && Select(item);
+        Thread.Sleep(300);
+        return ok;
+    }
+
+    private static JsonElement MarketApiStacks(bool refresh = false)
+    {
+        var resp = Api("GET", refresh ? "api/stack-market?refresh=1" : "api/stack-market");
+        return JGet(resp.Root, "stacks");
+    }
+
+    private static JsonElement MarketEntry(string name, bool refresh = false)
+    {
+        foreach (var e in MarketApiStacks(refresh).EnumerateArray())
+            if (JStr(e, "name") == name) return e.Clone();
+        return default;
+    }
+
+    private static JsonElement InstalledMeta(string name)
+    {
+        var f = Path.Combine(_stacksDir, "installed.json");
+        if (!File.Exists(f)) return default;
+        try
+        {
+            using var doc = JsonDocument.Parse(File.ReadAllText(f));
+            if (doc.RootElement.TryGetProperty("stacks", out var stacks) && stacks.TryGetProperty(name, out var e)) return e.Clone();
+        }
+        catch { /* 坏文件按缺失 */ }
+        return default;
+    }
+
+    // 广场卡芯片期望（D-SM-12.3）：来源（官方/社区）+ 层 + 版本 vX + 作者（空不加）
+    private static List<string> SmMarketChips(JsonElement e)
+    {
+        var chips = new List<string> { JStr(e, "tier") == "official" ? L("PageStacks.SourceOfficial") : L("PageStacks.SourceCommunity") };
+        chips.AddRange(JStrArr(e, "layers"));
+        var v = JStr(e, "version");
+        if (v.Length > 0) chips.Add(L("PageStacks.VersionChip", v));
+        var a = JStr(e, "author");
+        if (a.Length > 0) chips.Add(L("PageStacks.AuthorChip", a));
+        return chips;
+    }
+
+    // 读确认对话框四要素（双域：主窗口子树 + 本进程全部顶层窗口）
+    private static (AutomationElement? TitleEl, string? Title, string? Msg, string? Ok, string? Cancel, AutomationElement? OkEl, AutomationElement? CancelEl) SmReadDialog(int ms = 8000)
+    {
+        var titleEl = WaitFor(() => FindIdAnyWindow("ConfirmTitle"), ms);
+        if (titleEl == null) return (null, null, null, null, null, null, null);
+        var msgEl = FindIdAnyWindow("ConfirmMessage");
+        var okEl = FindIdAnyWindow("ConfirmOkBtn");
+        var cancelEl = FindIdAnyWindow("ConfirmCancelBtn");
+        return (titleEl, SafeName(titleEl),
+            msgEl == null ? null : SafeName(msgEl),
+            okEl == null ? null : SafeName(okEl),
+            cancelEl == null ? null : SafeName(cancelEl),
+            okEl, cancelEl);
+    }
+
+    // ---- SM-01…SM-02：两分段按钮与已安装卡 / 广场列表 ----
+
+    private static void SegSmList()
+    {
+        var stacksResp = Api("GET", "api/stacks");
+        var stacks = JArr(stacksResp.Root, "stacks");
+        var version = JStr(JGet(stacksResp.Root, "engine"), "version");
+        if (!GoStacksPage()) { SmAbort("SM-01", "切到技术栈页签后 StacksTitle 未上屏"); return; }
+
+        // SM-01：两分段按钮、默认已安装、已安装卡作者-版本-来源芯片 = 回读
+        {
+            var tabIn = Name("StacksTabInstalled");
+            var tabMk = Name("StacksTabMarket");
+            var gridIn = FindId("StacksGrid") != null;
+            var marketHidden = FindId("StacksMarketGrid") == null;
+            WaitUntil(() => FindAllById("StacksCard").Count == stacks.Count, 10000);
+            var cards = FindAllById("StacksCard").Select(SafeName).ToList();
+            var first = stacks.FirstOrDefault(s => JStr(s, "name") == "react-vite-web");
+            var card = FindAllById("StacksCard").FirstOrDefault(c => SafeName(c) == "react-vite-web");
+            var expectChips = P5ExpectedCardChips(first);
+            WaitUntil(() =>
+            {
+                var t = TextsUnder(FindAllById("StacksCard").FirstOrDefault(c => SafeName(c) == "react-vite-web"));
+                return expectChips.Count > 0 && expectChips.All(x => t.Contains(x));
+            }, 10000);
+            var texts = TextsUnder(FindAllById("StacksCard").FirstOrDefault(c => SafeName(c) == "react-vite-web") ?? card);
+            var gotChips = texts.Where(t => expectChips.Contains(t)).ToList();
+            var r = new Row("SM-01", "两分段按钮（StacksTabInstalled = PageStacks.TabInstalled、StacksTabMarket = PageStacks.TabMarket）；默认已安装段（StacksGrid 在档、StacksMarketGrid 不在档）；已安装卡作者/版本/来源芯片按固定序列 = 回读");
+            r.Eq("StacksTabInstalled", tabIn, L("PageStacks.TabInstalled"));
+            r.Eq("StacksTabMarket", tabMk, L("PageStacks.TabMarket"));
+            r.Is("默认已安装段", gridIn && marketHidden, $"gridIn={gridIn} marketHidden={marketHidden}");
+            r.Is("已安装卡集 = 回读", cards.SequenceEqual(stacks.Select(s => JStr(s, "name"))), $"界面=[{string.Join("｜", cards)}] 回读=[{string.Join("｜", stacks.Select(s => JStr(s, "name")))}]");
+            r.Is("react-vite-web 卡芯片按序 = 回读（含作者/版本/来源）", first.ValueKind == JsonValueKind.Object && card != null && gotChips.SequenceEqual(expectChips),
+                $"实际=[{string.Join("｜", gotChips)}] 期望=[{string.Join("｜", expectChips)}]");
+            r.Done();
+        }
+
+        // SM-02：广场列表（stub 4 条）+ 搜索 / 层筛选 / 空结果 / 刷新钮
+        {
+            // 切广场段（首次切到才发 GET /api/stack-market）；预热刷新保证缓存是 stub Normal 的 4 条
+            Api("GET", "api/stack-market?refresh=1");
+            var switched = SmSelectMarketTab();
+            var apiStacks = MarketApiStacks();
+            var apiNames = apiStacks.EnumerateArray().Select(s => JStr(s, "name")).ToList();
+            // 网格 Visible 后 ItemsRepeater 子项在 UIA 树里异步实体化——等到卡数对齐再读
+            WaitUntil(() => MarketCardNames().Count == apiNames.Count, 10000);
+            var cardNames = MarketCardNames();
+            var four = apiNames.Count == 4 && apiNames.Contains("react-vite-web") && apiNames.Contains(SmOldName) && apiNames.Contains(SmNewName) && apiNames.Contains(SmIncompatName);
+            var r = new Row("SM-02", "广场列表（stub 4 条：已装最新 react-vite-web / 已装旧版 sm-old / 未装 sm-new / minEngine 过高 sm-incompat）：卡名集 = 回读；每卡标题/描述/芯片（来源+层+v版本+作者）= 回读；操作钮状态（已安装禁用 / 更新可点 / 安装可点 / 不兼容禁用）；搜索过滤、层筛选、无结果显示 MarketNoResults、刷新钮触发新请求");
+            r.Is("切到广场段并加载完成", switched && FindId("StacksMarketGrid") != null, $"switched={switched} grid={FindId("StacksMarketGrid") != null}");
+            r.Is("stub 4 条齐备", four, $"回读=[{string.Join("｜", apiNames)}]");
+            r.Is("卡名集 = 回读", cardNames.OrderBy(x => x).SequenceEqual(apiNames.OrderBy(x => x)), $"界面=[{string.Join("｜", cardNames)}] 回读=[{string.Join("｜", apiNames)}]");
+            foreach (var nm in new[] { "react-vite-web", SmOldName, SmNewName, SmIncompatName })
+            {
+                var e = MarketEntry(nm);
+                var c = MarketCard(nm);
+                var texts = TextsUnder(c);
+                var chips = SmMarketChips(e);
+                var gotChips = texts.Where(t => chips.Contains(t)).ToList();
+                var sub = JStr(e, "title");
+                var desc = JStr(e, "description");
+                r.Is($"{nm} 卡：标题/描述/芯片", c != null && texts.Contains(sub) && texts.Contains(desc) && gotChips.SequenceEqual(chips),
+                    $"texts=[{string.Join("｜", texts.Take(10))}] 期望芯片=[{string.Join("｜", chips)}]");
+                var btn = MarketCardActionBtn(nm);
+                var wantText = nm == "react-vite-web" ? L("PageStacks.InstalledChip")
+                    : nm == SmOldName ? L("PageStacks.UpdateBtn")
+                    : L("PageStacks.InstallBtn");
+                var wantEnabled = nm == "react-vite-web" ? false
+                    : nm == SmIncompatName ? false : true;
+                r.Is($"{nm} 操作钮「{wantText}」可点={wantEnabled}", btn != null && SafeName(btn) == wantText && IsEnabled(btn) == wantEnabled,
+                    $"实际=「{SmName(btn)}」enabled={IsEnabled(btn)}");
+            }
+            // 搜索：子串本地过滤（不逐键请求服务端）
+            var stubBeforeSearch = StackMarketStub.Count;
+            SetText("StacksMarketSearchBox", SmOldName);
+            var onlyOld = WaitUntil(() => MarketCardNames().SequenceEqual(new[] { SmOldName }), 6000);
+            SetText("StacksMarketSearchBox", "zzzz-no-hit");
+            var noHitText = "";
+            var noHit = WaitUntil(() =>
+            {
+                var t = Name("StacksMarketStateText");
+                if (t == null) return false;
+                noHitText = t;
+                return t == L("PageStacks.MarketNoResults") && FindId("StacksMarketGrid") == null;
+            }, 6000);
+            SetText("StacksMarketSearchBox", "");
+            var allBack = WaitUntil(() => MarketCardNames().Count == 4, 6000);
+            r.Is("搜索过滤（sm-old）", onlyOld, ListDesc("实际", MarketCardNames()));
+            r.Is("无结果显示 MarketNoResults", noHit, $"实际=「{Vis(noHitText)}」");
+            r.Is("清空搜索回 4 条", allBack, ListDesc("实际", MarketCardNames()));
+            r.Is("搜索不请求服务端", StackMarketStub.Count == stubBeforeSearch, $"before={stubBeforeSearch} after={StackMarketStub.Count}");
+            // 层筛选：frontend（react-vite-web + sm-incompat）/ 全部层回 4 条
+            var layerAll = L("PageStacks.MarketLayerAll");
+            var pickedFe = SelectComboItem("StacksMarketLayerFilter", "frontend");
+            var feNames = new List<string>();
+            var filtered = WaitUntil(() =>
+            {
+                feNames = MarketCardNames();
+                return pickedFe && feNames.Count > 0 && feNames.All(n => JStrArr(MarketEntry(n), "layers").Contains("frontend")) && feNames.Count == 2;
+            }, 6000);
+            var pickedAll = SelectComboItem("StacksMarketLayerFilter", layerAll);
+            var backAll = WaitUntil(() => MarketCardNames().Count == 4, 6000);
+            r.Is("层筛选 frontend → 2 张前端栈卡", filtered, $"picked={pickedFe} names=[{string.Join("｜", feNames)}]");
+            r.Is("层筛选回「全部层」→ 4 张", pickedAll && backAll, $"picked={pickedAll} names=[{string.Join("｜", MarketCardNames())}]");
+            // 刷新钮：GET /api/stack-market?refresh=1 触发新 index 请求
+            var stubBeforeRefresh = StackMarketStub.Count;
+            var refreshClicked = ClickIdU("StacksMarketRefreshBtn");
+            var refreshed = WaitUntil(() => StackMarketStub.Count > stubBeforeRefresh && FindId("StacksMarketGrid") != null, 10000);
+            r.Is("刷新钮触发新请求", refreshClicked && refreshed, $"clicked={refreshClicked} before={stubBeforeRefresh} after={StackMarketStub.Count}");
+            r.Done();
+        }
+    }
+
+    // ---- SM-03…SM-05：广场安装 / 更新 / 失败态 ----
+
+    private static void SegSmInstallUpdateFail()
+    {
+        if (!GoStacksPage() || !SmSelectMarketTab()) { SmAbort("SM-03", "切到广场段失败"); return; }
+
+        // SM-03：广场安装 sm-new
+        {
+            StackMarketStub.SetMode(SmStubMode.Normal);
+            StackMarketStub.Reset();
+            // 刷新一次记录 index 请求（服务端 60s 进程内索引缓存：安装/更新本身只发文件请求，成功后的重拉也命中缓存；
+            // D-SM-8.2 / D-SM-12.3）；刷新完成后重新取操作钮（网格已重建）
+            ClickIdU("StacksMarketRefreshBtn");
+            WaitUntil(() => StackMarketStub.Count > 0 && FindId("StacksMarketGrid") != null
+                && MarketCardActionBtn(SmNewName) is { } b0 && SafeName(b0) == L("PageStacks.InstallBtn"), 12000);
+            var btn = MarketCardActionBtn(SmNewName);
+            var btnBefore = btn != null && SafeName(btn) == L("PageStacks.InstallBtn") && IsEnabled(btn) == true;
+            CloseBarIfOpen("StacksMsgBar");
+            var clicked = btn != null && TryInvoke(btn);
+            var toast = WaitBarMsg("StacksMsgBar", 20000);
+            var wantToast = L("PageStacks.InstalledToast", SmNewName, "1.0.0");
+            // 卡片刷新后操作钮变「已安装」禁用
+            var btnAfter = WaitUntil(() =>
+            {
+                var b = MarketCardActionBtn(SmNewName);
+                return b != null && SafeName(b) == L("PageStacks.InstalledChip") && IsEnabled(b) == false;
+            }, 15000);
+            // stub 请求：index + 三个文件；UA 含 engine-cli；无 Authorization
+            var reqs = StackMarketStub.Snapshot();
+            var paths = reqs.Select(q => q.Path).ToList();
+            var wantPaths = new[]
+            {
+                "/index.json",
+                $"/stacks/{SmNewName}/profile.yaml",
+                $"/stacks/{SmNewName}/rules/backend-rules.md",
+                $"/stacks/{SmNewName}/skills/backend-specs/SKILL.md",
+            };
+            var reqOk = wantPaths.All(p => paths.Contains(p));
+            var uaOk = reqs.Count > 0 && reqs.All(q => q.UserAgent.Contains("engine-cli", StringComparison.OrdinalIgnoreCase));
+            var noAuth = reqs.All(q => !q.HasAuthorization);
+            // 磁盘：文件内容逐字节 = stub 夹具（sha256）；installed.json 条目 source official / repo / version / files
+            var fixture = FixtureSmNewFiles();
+            var dir = Path.Combine(_stacksDir, SmNewName);
+            var diskOk = fixture.All(kv =>
+            {
+                var p = Path.Combine(dir, kv.Key.Replace('/', Path.DirectorySeparatorChar));
+                return File.Exists(p) && Sha256Hex(File.ReadAllBytes(p)) == Sha256Hex(Encoding.UTF8.GetBytes(kv.Value));
+            });
+            var meta = InstalledMeta(SmNewName);
+            var metaOk = JStr(meta, "source") == "official" && JStr(meta, "repo") == "xyztony999/ai-project-engine-stacks"
+                && JStr(meta, "version") == "1.0.0" && JArr(meta, "files").Count == fixture.Count;
+            var r = new Row("SM-03", "广场安装 sm-new：卡上「安装」按钮 → 成功消息条 = InstalledToast 代栈名与版本；按钮变「已安装」禁用；stub 收到 index + 三个文件请求且 UA 含 engine-cli、无 Authorization；本地库目录逐文件 sha256 = stub 内容；installed.json 条目 source=official/repo/version/files 齐备");
+            r.Is("安装前按钮可点", btnBefore, $"name=「{SmName(btn)}」enabled={IsEnabled(btn)}");
+            r.Is("点了安装钮", clicked, "操作钮不在或点不动");
+            r.Eq("成功消息条", toast, wantToast);
+            r.Is("按钮变已安装禁用", btnAfter, $"name=「{SmName(MarketCardActionBtn(SmNewName))}」enabled={IsEnabled(MarketCardActionBtn(SmNewName))}");
+            r.Is("stub 请求齐备", reqOk, ListDesc("paths", paths));
+            r.Is("UA 含 engine-cli 且无 Authorization", uaOk && noAuth, $"uaOk={uaOk} noAuth={noAuth} ua=「{Vis(reqs.FirstOrDefault()?.UserAgent ?? "")}」");
+            r.Is("本地库文件 sha256 一致", diskOk, dir);
+            r.Is("installed.json 条目", metaOk, $"source=「{JStr(meta, "source")}」version=「{JStr(meta, "version")}」files={JArr(meta, "files").Count}");
+            r.Done();
+            if (!clicked || !btnAfter) { SmAbort("SM-04", "广场安装未完成，后续状态不可信"); return; }
+        }
+
+        // SM-04：更新 sm-old（0.9.0 → 1.0.0）
+        {
+            var btn = WaitFor(() => MarketCardActionBtn(SmOldName), 10000);
+            var btnBefore = btn != null && SafeName(btn) == L("PageStacks.UpdateBtn") && IsEnabled(btn) == true;
+            CloseBarIfOpen("StacksMsgBar");
+            var clicked = btn != null && TryInvoke(btn);
+            var toast = WaitBarMsg("StacksMsgBar", 20000);
+            var wantToast = L("PageStacks.UpdateToast", SmOldName, "1.0.0");
+            var btnAfter = WaitUntil(() =>
+            {
+                var b = MarketCardActionBtn(SmOldName);
+                return b != null && SafeName(b) == L("PageStacks.InstalledChip") && IsEnabled(b) == false;
+            }, 15000);
+            var oldOnly = Path.Combine(_stacksDir, SmOldName, "rules", "old-only.md");
+            var newRule = Path.Combine(_stacksDir, SmOldName, "rules", "backend-rules.md");
+            var profile = Path.Combine(_stacksDir, SmOldName, "profile.yaml");
+            var diskOk = !File.Exists(oldOnly) && File.Exists(newRule) && File.Exists(profile)
+                && File.ReadAllText(profile).Contains("version: 1.0.0", StringComparison.Ordinal);
+            var meta = InstalledMeta(SmOldName);
+            var metaOk = JStr(meta, "version") == "1.0.0";
+            var r = new Row("SM-04", "广场更新 sm-old（0.9.0 → 1.0.0）：卡上「更新」按钮 → 成功消息条 = UpdateToast 代栈名与版本；按钮变「已安装」禁用；磁盘换新（旧版 rules/old-only.md 不残留、profile.yaml version 1.0.0）；installed.json version=1.0.0");
+            r.Is("更新前按钮是「更新」可点", btnBefore, $"name=「{SmName(btn)}」enabled={IsEnabled(btn)}");
+            r.Is("点了更新钮", clicked, "操作钮不在或点不动");
+            r.Eq("成功消息条", toast, wantToast);
+            r.Is("按钮变已安装禁用", btnAfter, $"name=「{SmName(MarketCardActionBtn(SmOldName))}」");
+            r.Is("磁盘替换且旧文件不残留", diskOk, $"oldOnly={File.Exists(oldOnly)} newRule={File.Exists(newRule)} profile={File.Exists(profile)}");
+            r.Is("installed.json version=1.0.0", metaOk, $"version=「{JStr(meta, "version")}」");
+            r.Done();
+        }
+
+        // SM-05：广场失败态（stub 500）→ MarketFailed + 重试恢复；已安装段仍可用
+        {
+            StackMarketStub.SetMode(SmStubMode.Fail500);
+            var direct = Api("GET", "api/stack-market?refresh=1");
+            var directErr = Err(direct.Root);
+            CloseBarIfOpen("StacksMsgBar");
+            var clicked = ClickIdU("StacksMarketRefreshBtn");
+            var failed = WaitUntil(() => Name("StacksMarketStateText") == L("PageStacks.MarketFailed"), 15000);
+            var failedText = Name("StacksMarketStateText");
+            var failedSub = Name("StacksMarketStateSubText");
+            var retryEl = FindId("StacksMarketRetryBtn");
+            var retryOk = retryEl != null && SafeName(retryEl) == L("Shell.BtnRetry");
+            var gridGone = FindId("StacksMarketGrid") == null;
+            // 失败不影响已安装段
+            var installedTab = ClickIdU("StacksTabInstalled");
+            var installedOk = installedTab && WaitFor(() => FindId("StacksGrid"), 10000) != null
+                && WaitUntil(() => FindAllById("StacksCard").Count > 0, 8000);
+            // 重试恢复
+            StackMarketStub.SetMode(SmStubMode.Normal);
+            var backMarket = ClickIdU("StacksTabMarket") && WaitMarketSettled();
+            var retryRecovered = false;
+            if (backMarket)
+            {
+                if (FindId("StacksMarketStateText") != null && Name("StacksMarketStateText") == L("PageStacks.MarketFailed"))
+                {
+                    ClickIdU("StacksMarketRetryBtn");
+                }
+                retryRecovered = WaitUntil(() => FindId("StacksMarketGrid") != null && MarketCardNames().Count == 4, 15000);
+            }
+            var r = new Row("SM-05", "广场失败态（stub 500）：刷新 → StacksMarketStateText = PageStacks.MarketFailed、副文本 = 服务端短句、重试钮 = Shell.BtnRetry、网格不在档；已安装段仍可用（StacksGrid + 卡片在）；stub 恢复后切回/重试 → 广场网格恢复");
+            r.Is("直接请求 502", direct.Status == 502 && directErr.Length > 0, $"HTTP {direct.Status} err=「{Vis(directErr)}」");
+            r.Is("点了刷新", clicked, "StacksMarketRefreshBtn 不在或点不动");
+            r.Eq("失败态主文本", failedText, L("PageStacks.MarketFailed"));
+            r.Eq("失败态副文本 = 服务端短句", failedSub, directErr);
+            r.Is("重试钮 = Shell.BtnRetry", retryOk, $"实际=「{SmName(retryEl)}」");
+            r.Is("网格不在档", gridGone, "StacksMarketGrid 仍在树上");
+            r.Is("已安装段仍可用", installedOk, "切回已安装段后 StacksGrid 或卡片缺失");
+            r.Is("重试恢复", retryRecovered, ListDesc("实际卡片", MarketCardNames()));
+            r.Done();
+            if (!failed || !retryRecovered) { SmAbort("SM-06", "广场失败/恢复未成立，后续详情用例不可信"); return; }
+        }
+    }
+
+    // ---- SM-06…SM-07：广场详情页 ----
+
+    private static void SegSmMarketDetail()
+    {
+        if (!GoStacksPage() || !SmSelectMarketTab()) { SmAbort("SM-06", "切到广场段失败"); return; }
+
+        // SM-06：广场详情（sm-old）
+        {
+            var card = WaitFor(() => MarketCard(SmOldName), 10000);
+            var entered = card != null && TryInvoke(card) && WaitFor(() => FindId("StackMarketDetailTitle"), 12000) != null;
+            if (!entered) { Check("SM-06", "进广场详情", false, "点击 sm-old 广场卡后 StackMarketDetailTitle 未出现"); SmAbort("SM-07", "进不了广场详情"); return; }
+            var dsResp = Api("GET", $"api/stack-market/{SmOldName}");
+            var ds = JGet(dsResp.Root, "stack");
+            var wantTitle = L("StackMarket.WindowTitle", SmOldName, L("Shell.WindowTitle"));
+            WaitUntil(() => SafeName(_window!) == wantTitle, 8000);
+            var windowTitleNow = SafeName(_window!); // 先读：下面点返回链接后窗口标题会变回 StacksPage
+            var titleShown = WaitName("StackMarketDetailTitle", JStr(ds, "name"), 8000);
+            var author = WaitName("StackMarketDetailAuthor", JStr(ds, "author"), 8000);
+            var maintainers = WaitName("StackMarketDetailMaintainers", string.Join(", ", JStrArr(ds, "maintainers")), 8000);
+            var version = WaitName("StackMarketDetailVersion", JStr(ds, "version"), 8000);
+            var minEngine = WaitName("StackMarketDetailMinEngine", JStr(ds, "minEngine"), 8000);
+            var desc = WaitName("StackMarketDetailDesc", JStr(ds, "description"), 8000);
+            var sourceLink = Name("StackMarketDetailSourceLink") == JStr(ds, "repoUrl") && JStr(ds, "repoUrl").Length > 0;
+            var backName = Name("StackMarketDetailBackLink");
+            var installedNote = WaitName("StackMarketDetailInstalledNote", L("StackMarket.InstalledNote", JStr(ds, "installedVersion")), 8000);
+            var filesTitle = Name("StackMarketFilesTitle");
+            var treeReady = WaitFor(() => FindId("StackMarketFileTree"), 15000) != null;
+            var clicked = treeReady && ClickTreeItemByPrefix("StackMarketFile", "backend-rules.md");
+            var rendered = clicked && WaitUntil(() => TextsUnder("StackMarketFileContent").Any(t => t.Contains("Sm Old", StringComparison.Ordinal)), 15000);
+            var noEdit = FindId("StackMarketFileEditBtn") == null && FindId("StackMarketFileEditor") == null;
+            // 读完后点返回 → 落回广场段（StacksNavState(Market:true)）
+            var back = ClickIdU("StackMarketDetailBackLink");
+            var backMarket = back && WaitFor(() => FindId("StacksTitle"), 10000) != null && WaitMarketSettled()
+                && WaitFor(() => FindId("StacksMarketGrid"), 10000) != null;
+            var backCard = backMarket && MarketCardNames().Count == 4;
+            var r = new Row("SM-06", "广场详情（sm-old）：点广场卡进入；窗口标题 = StackMarket.WindowTitle 代栈名与应用名；元信息（标题/作者/维护者/版本/最低引擎/说明/栈仓库链接）与回读逐字；已安装状态文本 = StackMarket.InstalledNote；文件预览分区标题 = StackMarket.FilesTitle，点 backend-rules.md 渲染只读正文且无编辑钮；点返回链接落回广场段");
+            r.Is("进入详情", entered, "StackMarketDetailTitle 未出现");
+            r.Eq("窗口标题", windowTitleNow, wantTitle);
+            r.Is("标题 / 作者 / 维护者 / 版本 / 最低引擎 / 说明", titleShown && author && maintainers && version && minEngine && desc,
+                $"title={titleShown} author={author} maint={maintainers} ver={version} min={minEngine} desc={desc}");
+            r.Is("栈仓库链接 = 回读 repoUrl", sourceLink, $"实际=「{Vis(Name("StackMarketDetailSourceLink"))}」期望=「{Vis(JStr(ds, "repoUrl"))}」");
+            r.Eq("BackLink", backName, L("StackMarket.Back"));
+            r.Is("已安装状态文本", installedNote, $"实际=「{Vis(Name("StackMarketDetailInstalledNote"))}」");
+            r.Eq("文件分区标题", filesTitle, L("StackMarket.FilesTitle"));
+            r.Is("文件树在档且点开 backend-rules.md 渲染正文", treeReady && clicked && rendered, $"tree={treeReady} click={clicked} rendered={rendered}");
+            r.Is("只读预览（无编辑钮/编辑框）", noEdit, "出现 StackMarketFileEditBtn 或 Editor");
+            r.Is("返回落回广场段", backCard, $"back={back} market={backMarket} cards=[{string.Join("｜", MarketCardNames())}]");
+            r.Done();
+        }
+
+        // SM-07：广场详情安装（sm-detail，NormalDetail 模式新增第 5 条）与 minEngine 禁用提示（sm-incompat）
+        {
+            if (!GoStacksPage() || !SmSelectMarketTab()) { SmAbort("SM-07", "切到广场段失败"); return; }
+            var engineVer = JStr(Settings(), "engineVersion");
+            var incompCard = WaitFor(() => MarketCard(SmIncompatName), 10000);
+            var enteredIncomp = incompCard != null && TryInvoke(incompCard) && WaitFor(() => FindId("StackMarketDetailTitle"), 12000) != null;
+            var incompWant = L("StackMarket.Incompatible", "9.9.9", engineVer);
+            var incompOk = enteredIncomp && WaitName("StackMarketDetailIncompatible", incompWant, 10000);
+            var incompBtnText = Name("StackMarketDetailActionBtn");
+            var incompBtnEnabled = IsEnabled(FindId("StackMarketDetailActionBtn"));
+            var incompNoNote = FindId("StackMarketDetailInstalledNote") == null;
+            // 返回广场；切 stub NormalDetail（多一条 sm-detail）并刷新服务端索引缓存
+            ClickIdU("StackMarketDetailBackLink");
+            WaitFor(() => FindId("StacksTitle"), 10000);
+            WaitMarketSettled();
+            StackMarketStub.SetMode(SmStubMode.NormalDetail);
+            var refresh = Api("GET", "api/stack-market?refresh=1");
+            // 重新进广场段（切走再切回，新实例重拉命中新缓存）
+            GoStacksPage();
+            SmSelectMarketTab();
+            var detailCard = WaitUntil(() => MarketCard(SmDetailName) != null, 10000);
+            var cardEl = MarketCard(SmDetailName);
+            var entered = cardEl != null && TryInvoke(cardEl) && WaitFor(() => FindId("StackMarketDetailTitle"), 12000) != null;
+            var btnBefore = WaitUntil(() =>
+            {
+                var t = Name("StackMarketDetailActionBtn");
+                return t == L("PageStacks.InstallBtn") && IsEnabled(FindId("StackMarketDetailActionBtn")) == true;
+            }, 10000);
+            var toast = BarMsgAfter("StackMarketDetailMsgBar", () => ClickIdU("StackMarketDetailActionBtn"), 20000);
+            var wantToast = L("PageStacks.InstalledToast", SmDetailName, "1.0.0");
+            var noteOk = WaitName("StackMarketDetailInstalledNote", L("StackMarket.InstalledNote", "1.0.0"), 15000);
+            var btnAfter = WaitUntil(() =>
+            {
+                var t = Name("StackMarketDetailActionBtn");
+                return t == L("PageStacks.InstalledChip") && IsEnabled(FindId("StackMarketDetailActionBtn")) == false;
+            }, 15000);
+            var diskOk = File.Exists(Path.Combine(_stacksDir, SmDetailName, "profile.yaml")) && JStr(InstalledMeta(SmDetailName), "version") == "1.0.0";
+            var r = new Row("SM-07", "广场详情：sm-incompat 详情显示 StackMarketDetailIncompatible = StackMarket.Incompatible 代最低引擎版本与当前版本，操作钮禁用；sm-detail 详情点「安装」→ 成功消息条 = InstalledToast；已安装状态文本上屏、操作钮变「已安装」禁用；磁盘与 installed.json 落位");
+            r.Is("sm-incompat 进入详情", enteredIncomp, "未进入 sm-incompat 详情");
+            r.Is("不兼容提示逐字", incompOk, $"实际=「{Vis(Name("StackMarketDetailIncompatible"))}」期望=「{Vis(incompWant)}」");
+            r.Is("sm-incompat 操作钮禁用且 = 安装", incompBtnText == L("PageStacks.InstallBtn") && incompBtnEnabled == false, $"text=「{Vis(incompBtnText)}」 enabled={incompBtnEnabled}");
+            r.Is("sm-incompat 不显示已安装状态", incompNoNote, "StackMarketDetailInstalledNote 在树上");
+            r.Is("NormalDetail 刷新 + sm-detail 卡在档", refresh.Status == 200 && detailCard, $"refresh={refresh.Status} card={detailCard}");
+            r.Is("进入 sm-detail 详情且操作钮 = 安装可点", entered && btnBefore, $"entered={entered} btn=「{Vis(Name("StackMarketDetailActionBtn"))}」");
+            r.Eq("成功消息条", toast, wantToast);
+            r.Is("已安装状态文本 = InstalledNote", noteOk, $"实际=「{Vis(Name("StackMarketDetailInstalledNote"))}」");
+            r.Is("操作钮变已安装禁用", btnAfter, $"实际=「{Vis(Name("StackMarketDetailActionBtn"))}」enabled={IsEnabled(FindId("StackMarketDetailActionBtn"))}");
+            r.Is("磁盘与 installed.json 落位", diskOk, SmDetailName);
+            r.Done();
+            // 恢复 stub Normal（4 条）并刷新缓存
+            StackMarketStub.SetMode(SmStubMode.Normal);
+            Api("GET", "api/stack-market?refresh=1");
+        }
+    }
+
+    // ---- SM-08…SM-11：已安装详情、删除与关联拒绝 ----
+
+    private static void SegSmInstalledAndRemove()
+    {
+        // SM-08：已安装详情（local 可编辑保存 / profile.yaml 原文只读 / official 只读提示 + 无编辑钮）
+        {
+            var created = Api("POST", "api/stacks", new { name = SmLocalName, title = "", layers = new[] { "backend" }, requiresEnv = Array.Empty<string>() });
+            if (created.Status != 200) { Check("SM-08", "建本地自建栈夹具 sm-local", false, $"HTTP {created.Status} {Err(created.Root)}"); SmAbort("SM-09", "sm-local 夹具未建成"); return; }
+            if (!GoStacksPage() || !EnterStack(SmLocalName)) { SmAbort("SM-09", "进 sm-local 详情失败"); return; }
+            var localResp = Api("GET", $"api/stacks/{SmLocalName}");
+            var ls = JGet(localResp.Root, "stack");
+            var ruleRel = $"profiles/{SmLocalName}/rules/backend-rules.md";
+            var original = StackFileRaw(SmLocalName, ruleRel);
+            var ruleDisk = P5LibraryPath(ruleRel);
+            var heading = P5FirstHeading(ruleDisk);
+            // StackDetailTitle 在加载态就上屏，芯片要等详情到达才渲染——等到芯片行有内容再读
+            WaitUntil(() => TextsUnder("StackDetailChips").Count > 0, 10000);
+            var chips = TextsUnder("StackDetailChips");
+            var sourceLocal = chips.Contains(L("PageStacks.SourceLocal"));
+            var versionChip = chips.Contains(L("PageStacks.VersionChip", "0.1.0"));
+            var author = JStr(ls, "author");
+            var authorChip = author.Length == 0 || chips.Contains(L("PageStacks.AuthorChip", author));
+            var noReadOnlyHint = WaitUntil(() => FindId("StackDetailReadOnlyHint") == null, 4000);
+            var treeReady = WaitFor(() => FindId("StackDetailFileTree"), 12000) != null;
+            // 本地 .md 可编辑：打开 backend-rules.md → 编辑 → 追加 → 保存
+            var clicked = treeReady && ClickStackTreeItem("backend-rules.md");
+            var rendered = clicked && WaitUntil(() => heading.Length > 0 && P5MdTexts().Any(t => t == heading), 15000);
+            var editIn = rendered && ClickIdU("StackDetailFileEditBtn") && WaitFor(() => FindId("StackDetailFileEditor"), 8000) != null;
+            var cur = ValueOf("StackDetailFileEditor") ?? "";
+            var set = false;
+            try
+            {
+                FindId("StackDetailFileEditor")?.Patterns.Value.Pattern.SetValue(cur.TrimEnd('\r', '\n') + "\n\nSM-08 追加行");
+                set = true;
+            }
+            catch { /* set=false 由断言报告 */ }
+            var saved = set && ClickIdU("StackDetailFileSaveBtn") && WaitIdGone("StackDetailFileEditor", 12000);
+            var appendedShown = false;
+            for (var t = 0; t < 20 && !appendedShown && saved; t++)
+            {
+                ScrollInner("StackDetailFileContent", 100);
+                Thread.Sleep(300);
+                appendedShown = P5MdTextsAll().Any(x => x == "SM-08 追加行");
+                if (!appendedShown) { ScrollInner("StackDetailFileContent", 0); Thread.Sleep(250); appendedShown = P5MdTextsAll().Any(x => x == "SM-08 追加行"); }
+            }
+            ScrollInner("StackDetailFileContent", 0);
+            var serverRaw = StackFileRaw(SmLocalName, ruleRel);
+            var serverHasLine = Norm(serverRaw).Contains("SM-08 追加行", StringComparison.Ordinal);
+            // 还原原文（避免污染后续）
+            if (original.Length > 0) StackFileSave(SmLocalName, ruleRel, original);
+            // profile.yaml 原文只读显示（无编辑钮）
+            var yamlClicked = ClickStackTreeItem("profile.yaml");
+            var yamlShown = yamlClicked && WaitUntil(() =>
+                TextsUnder("StackDetailFileContent").Any(t => Norm(t).Contains("apiVersion: 1", StringComparison.Ordinal)), 12000);
+            var noEditYaml = WaitUntil(() => FindId("StackDetailFileEditBtn") == null, 4000);
+            var noEditorYaml = FindId("StackDetailFileEditor") == null;
+            var noStateYaml = FindId("StackDetailFileStateText") == null;
+            // official 只读：react-vite-web 详情有 ReadOnlyHint、无编辑钮、有删除钮
+            GoStacksPage();
+            var enteredOfficial = EnterStack("react-vite-web");
+            var officialHint = enteredOfficial && WaitName("StackDetailReadOnlyHint", L("StackDetail.ReadOnlyHint"), 10000);
+            var officialRemoveBtn = enteredOfficial && WaitFor(() => FindId("StackDetailRemoveBtn"), 8000) != null;
+            var officialTree = enteredOfficial && WaitFor(() => FindId("StackDetailFileTree"), 12000) != null;
+            var officialClicked = officialTree && ClickStackTreeItem("frontend-rules.md");
+            var officialRendered = officialClicked && WaitUntil(() => FindId("StackDetailFileMarkdown") != null && FindId("StackDetailFileStateText") == null, 12000);
+            var officialNoEdit = WaitUntil(() => FindId("StackDetailFileEditBtn") == null, 4000);
+            var r = new Row("SM-08", "已安装详情：sm-local（source=local）芯片含本地自建 / v0.1.0 / 作者（有则含），无只读提示；backend-rules.md 可编辑、保存后正文与服务端回读含追加行；profile.yaml 原文只读显示且无编辑钮；react-vite-web（official）显示 StackDetail.ReadOnlyHint、无编辑钮、删除钮在档");
+            r.Is("sm-local 芯片（来源/版本/作者）", sourceLocal && versionChip && authorChip, ListDesc("实际", chips));
+            r.Is("local 无只读提示", noReadOnlyHint, "StackDetailReadOnlyHint 在树上");
+            r.Is("打开 backend-rules.md 并渲染标题", treeReady && clicked && rendered, $"tree={treeReady} click={clicked} rendered={rendered}");
+            r.Is("编辑保存：编辑框消失", editIn && set && saved, $"edit={editIn} set={set} saved={saved}");
+            r.Is("保存后正文含追加行", appendedShown, "正文文本未出现追加行");
+            r.Is("服务端回读含追加行", serverHasLine, "回读缺追加行");
+            r.Is("profile.yaml 原文只读显示", yamlClicked && yamlShown, $"click={yamlClicked} shown={yamlShown}");
+            r.Is("profile.yaml 无编辑钮/编辑框/无错误态", noEditYaml && noEditorYaml && noStateYaml, $"noEdit={noEditYaml} noEditor={noEditorYaml} noState={noStateYaml}");
+            r.Is("official 只读提示", officialHint, $"实际=「{Vis(Name("StackDetailReadOnlyHint"))}」");
+            r.Is("official 删除钮在档", officialRemoveBtn, "StackDetailRemoveBtn 不在树上");
+            r.Is("official 文件渲染且无编辑钮", officialRendered && officialNoEdit, $"rendered={officialRendered} noEdit={officialNoEdit}");
+            r.Done();
+            if (!rendered || !officialHint) { SmAbort("SM-09", "SM-08 关键前置未成立"); return; }
+        }
+
+        // SM-09：删除本地自建栈（确认框文案 / 取消不删 / 确认后回列表 toast、目录与 installed.json 消失）
+        {
+            if (!GoStacksPage() || !EnterStack(SmLocalName)) { SmAbort("SM-09", "回 sm-local 详情失败"); return; }
+            var dir = Path.Combine(_stacksDir, SmLocalName);
+            // StackDetailTitle 在加载态就上屏——删除钮要等详情到达才出现（先等它就绪再点）
+            var removeReady = WaitFor(() => FindId("StackDetailRemoveBtn"), 12000) != null;
+            // 取消路径
+            var removeClicked = removeReady && ClickIdU("StackDetailRemoveBtn");
+            var dlg = SmReadDialog();
+            var localMsgWant = L("StackDetail.RemoveConfirmLocal", SmLocalName);
+            var dlgOk = dlg.Title == L("StackDetail.RemoveTitle") && dlg.Msg == localMsgWant
+                && dlg.Ok == L("StackDetail.RemoveBtn") && dlg.Cancel == L("Common.Cancel");
+            var cancelled = dlg.CancelEl != null && InvokeOnly(dlg.CancelEl);
+            var dlgGone = cancelled && P5DialogGone();
+            var stillThere = Directory.Exists(dir) && JStr(InstalledMeta(SmLocalName), "source") == "local";
+            var stillDetail = FindId("StackDetailTitle") != null;
+            // 确认路径（取消返回后按钮需重新可用）
+            var againReady = WaitUntil(() => IsEnabled(FindId("StackDetailRemoveBtn")) == true, 8000);
+            var removeAgain = againReady && ClickIdU("StackDetailRemoveBtn");
+            var dlg2 = SmReadDialog();
+            var confirmed = dlg2.OkEl != null && InvokeOnly(dlg2.OkEl);
+            var backList = confirmed && WaitFor(() => FindId("StacksTitle"), 15000) != null;
+            var toast = backList ? WaitBarMsg("StacksMsgBar", 8000) : null;
+            WaitUntil(() => FindId("StacksGrid") != null || (Name("StacksStateText") is string st && st.Length > 0 && st != L("Common.Loading")), 12000);
+            var cardGone = WaitUntil(() => !FindAllById("StacksCard").Any(c => SafeName(c) == SmLocalName), 10000);
+            var dirGone = !Directory.Exists(dir);
+            var metaGone = InstalledMeta(SmLocalName).ValueKind != JsonValueKind.Object;
+            var r = new Row("SM-09", "删除本地自建栈 sm-local：确认框标题 = StackDetail.RemoveTitle、正文 = StackDetail.RemoveConfirmLocal 代栈名、确认 = StackDetail.RemoveBtn、取消 = Common.Cancel；取消 → 对话框消失、目录与 installed.json 仍在；确认 → 回技术栈列表 + 消息条 = StackDetail.RemoveToast、卡片消失、目录与 installed.json 条目消失");
+            r.Is("删除钮可点 + 确认框四要素", removeClicked && dlgOk && dlg.TitleEl != null, $"clicked={removeClicked} title=「{Vis(dlg.Title)}」msg=「{Vis(dlg.Msg)}」ok=「{Vis(dlg.Ok)}」cancel=「{Vis(dlg.Cancel)}」");
+            r.Is("取消 → 对话框消失且不删", dlgGone && stillThere && stillDetail, $"gone={dlgGone} dir={Directory.Exists(dir)} meta={JStr(InstalledMeta(SmLocalName), "source")} detail={stillDetail}");
+            r.Is("再次点删除 + 确认", removeAgain && dlg2.OkEl != null && confirmed, $"click={removeAgain} confirmed={confirmed} msg=「{Vis(dlg2.Msg)}」");
+            r.Is("回列表 + 消息条 = RemoveToast", backList && toast == L("StackDetail.RemoveToast", SmLocalName), $"toast=「{Vis(toast)}」期望=「{Vis(L("StackDetail.RemoveToast", SmLocalName))}」");
+            r.Is("卡片消失", cardGone, "sm-local 卡仍在");
+            r.Is("目录与 installed.json 条目消失", dirGone && metaGone, $"dirGone={dirGone} metaGone={metaGone}");
+            r.Done();
+            if (!dirGone || !metaGone) { SmAbort("SM-10", "删本地栈失败（目录或元数据残留）"); return; }
+        }
+
+        // SM-10：删除官方栈 sm-old + 广场重装
+        {
+            if (!GoStacksPage() || !EnterStack(SmOldName)) { SmAbort("SM-10", "进 sm-old 详情失败"); return; }
+            var dir = Path.Combine(_stacksDir, SmOldName);
+            var hint = WaitName("StackDetailReadOnlyHint", L("StackDetail.ReadOnlyHint"), 8000);
+            WaitFor(() => FindId("StackDetailRemoveBtn"), 12000);
+            var removeClicked = ClickIdU("StackDetailRemoveBtn");
+            var dlg = SmReadDialog();
+            var officialMsgWant = L("StackDetail.RemoveConfirmOfficial", SmOldName, "1.0.0");
+            var dlgOk = dlg.Title == L("StackDetail.RemoveTitle") && dlg.Msg == officialMsgWant
+                && dlg.Ok == L("StackDetail.RemoveBtn") && dlg.Cancel == L("Common.Cancel");
+            var confirmed = dlg.OkEl != null && InvokeOnly(dlg.OkEl);
+            var backList = confirmed && WaitFor(() => FindId("StacksTitle"), 15000) != null;
+            var toast = backList ? WaitBarMsg("StacksMsgBar", 8000) : null;
+            WaitUntil(() => FindId("StacksGrid") != null || (Name("StacksStateText") is string st && st.Length > 0 && st != L("Common.Loading")), 12000);
+            var dirGone = !Directory.Exists(dir);
+            var metaGone = InstalledMeta(SmOldName).ValueKind != JsonValueKind.Object;
+            var cardGone = WaitUntil(() => !FindAllById("StacksCard").Any(c => SafeName(c) == SmOldName), 10000);
+            // 广场段：该卡恢复「安装」→ 点安装重装
+            Api("GET", "api/stack-market?refresh=1");
+            var switched = SmSelectMarketTab();
+            var btnBefore = WaitUntil(() =>
+            {
+                var b = MarketCardActionBtn(SmOldName);
+                return b != null && SafeName(b) == L("PageStacks.InstallBtn") && IsEnabled(b) == true;
+            }, 12000);
+            CloseBarIfOpen("StacksMsgBar");
+            var btn = MarketCardActionBtn(SmOldName);
+            var reinstalledClick = btn != null && TryInvoke(btn);
+            var reinstallToast = WaitBarMsg("StacksMsgBar", 20000);
+            var btnAfter = WaitUntil(() =>
+            {
+                var b = MarketCardActionBtn(SmOldName);
+                return b != null && SafeName(b) == L("PageStacks.InstalledChip") && IsEnabled(b) == false;
+            }, 15000);
+            var diskBack = File.Exists(Path.Combine(dir, "profile.yaml")) && File.ReadAllText(Path.Combine(dir, "profile.yaml")).Contains("version: 1.0.0", StringComparison.Ordinal);
+            var metaBack = JStr(InstalledMeta(SmOldName), "source") == "official" && JStr(InstalledMeta(SmOldName), "version") == "1.0.0";
+            var r = new Row("SM-10", "删除官方栈 sm-old 再重装：详情显示只读提示；确认框正文 = StackDetail.RemoveConfirmOfficial 代栈名与版本；确认 → 回列表 + RemoveToast、卡片消失、目录与 installed.json 条目消失；广场该卡恢复「安装」→ 点安装 → InstalledToast、按钮变已安装、磁盘与 installed.json 恢复");
+            r.Is("只读提示 + 删除钮 + 确认框四要素", hint && removeClicked && dlgOk, $"hint={hint} clicked={removeClicked} msg=「{Vis(dlg.Msg)}」期望=「{Vis(officialMsgWant)}」");
+            r.Is("确认删除 → 回列表 + RemoveToast", backList && toast == L("StackDetail.RemoveToast", SmOldName), $"toast=「{Vis(toast)}」");
+            r.Is("目录与 installed.json 条目消失 + 卡片消失", dirGone && metaGone && cardGone, $"dirGone={dirGone} metaGone={metaGone} cardGone={cardGone}");
+            r.Is("广场该卡恢复「安装」", switched && btnBefore, $"switched={switched} btn=「{Vis(SmName(MarketCardActionBtn(SmOldName)))}」");
+            r.Is("重装成功（toast/按钮/磁盘/元数据）", reinstalledClick && reinstallToast == L("PageStacks.InstalledToast", SmOldName, "1.0.0") && btnAfter && diskBack && metaBack,
+                $"toast=「{Vis(reinstallToast)}」btnAfter={btnAfter} disk={diskBack} meta={metaBack}");
+            r.Done();
+            if (!btnAfter || !metaBack) { SmAbort("SM-11", "官方栈重装未完成"); return; }
+        }
+
+        // SM-11：删除被引用拒绝（sm-new 被项目 sm-ref-proj 的 ACTIVE_STACKS 引用 → 拒绝；解除后删成功）
+        {
+            (_smRefProjId, _smRefRoot) = SmRegisterProject("sm-ref-proj", SmNewName);
+            if (_smRefProjId.Length == 0) { Check("SM-11", "建缺栈引用项目夹具 sm-ref-proj", false, "注册失败"); SmAbort("SM-12", "sm-ref-proj 夹具未建成"); return; }
+            if (!GoStacksPage() || !EnterStack(SmNewName)) { SmAbort("SM-11", "进 sm-new 详情失败"); return; }
+            var dir = Path.Combine(_stacksDir, SmNewName);
+            WaitFor(() => FindId("StackDetailRemoveBtn"), 12000);
+            var removeClicked = ClickIdU("StackDetailRemoveBtn");
+            var dlg = SmReadDialog();
+            var confirmed = dlg.OkEl != null && InvokeOnly(dlg.OkEl);
+            var msg = confirmed ? WaitBarMsg("StackDetailMsgBar", 12000) : null;
+            var wantMsg = L("StackDetail.RemoveBlockedMsg", SmNewName, 1);
+            var panelIn = WaitFor(() => FindId("StackDetailRemoveBlockedPanel"), 8000) != null;
+            var panelText = Name("StackDetailRemoveBlockedText");
+            var links = FindAllById("StackDetailRemoveBlockedLink").Select(SafeName).ToList();
+            var linkOk = links.Contains("sm-ref-proj");
+            var stillDir = Directory.Exists(dir) && File.Exists(Path.Combine(dir, "profile.yaml"));
+            var stillDetail = Name("StackDetailTitle") == SmNewName;
+            // 拒绝结构（直接请求）：HTTP 200 + status=refused + code E-STK-13 + projects[] why=active
+            var direct = Api("POST", $"api/stacks/{SmNewName}/remove", new { yes = true });
+            var dr = JGet(direct.Root, "result");
+            var dProjects = JArr(dr, "projects");
+            var directOk = direct.Status == 200 && JStr(dr, "status") == "refused" && JStr(dr, "code") == "E-STK-13"
+                && dProjects.Any(p => JStr(p, "id") == _smRefProjId && JStr(p, "why") == "active");
+            // 点阻止项目链接 → 项目详情
+            var linkClicked = linkOk && ClickIdU("StackDetailRemoveBlockedLink");
+            var projDetail = linkClicked && WaitFor(() => FindId("DetailTitle"), 12000) != null && WaitName("DetailTitle", "sm-ref-proj", 8000);
+            // 解除关联（隔离项目 settings.json ACTIVE_STACKS 清空）→ 回栈详情删除成功
+            SmSetActiveStacks(_smRefRoot, "");
+            GoStacksPage();
+            var reenter = EnterStack(SmNewName) && WaitFor(() => FindId("StackDetailRemoveBtn"), 12000) != null;
+            var removeAgain = reenter && ClickIdU("StackDetailRemoveBtn");
+            var dlg2 = SmReadDialog();
+            var confirmed2 = dlg2.OkEl != null && InvokeOnly(dlg2.OkEl);
+            var backList = confirmed2 && WaitFor(() => FindId("StacksTitle"), 15000) != null;
+            var toast = backList ? WaitBarMsg("StacksMsgBar", 8000) : null;
+            WaitUntil(() => FindId("StacksGrid") != null || (Name("StacksStateText") is string st && st.Length > 0 && st != L("Common.Loading")), 12000);
+            var dirGone = !Directory.Exists(dir);
+            var metaGone = InstalledMeta(SmNewName).ValueKind != JsonValueKind.Object;
+            var r = new Row("SM-11", "删除被引用拒绝（sm-new 被 sm-ref-proj 引用）：确认 → Warning InfoBar = StackDetail.RemoveBlockedMsg 代栈名与项目数；头下 StackDetailRemoveBlockedPanel 上屏（文本 = RemoveBlockedHint、链接名 = 项目备注）、不跳走、目录仍在；直接请求拒绝结构 status=refused/code=E-STK-13/projects[why=active]；点链接跳项目详情；解除 ACTIVE_STACKS 后再删 → RemoveToast + 目录与 installed.json 消失");
+            r.Is("删除钮 + 确认框 + 确认", removeClicked && dlg.OkEl != null && confirmed, $"clicked={removeClicked} confirmed={confirmed}");
+            r.Is("Warning InfoBar = RemoveBlockedMsg", msg == wantMsg, $"实际=「{Vis(msg)}」期望=「{Vis(wantMsg)}」");
+            r.Is("阻止面板上屏（文本 + 链接）", panelIn && panelText == L("StackDetail.RemoveBlockedHint") && linkOk, $"in={panelIn} text=「{Vis(panelText)}」links=[{string.Join("｜", links)}]");
+            r.Is("不跳走、目录仍在", stillDetail && stillDir, $"detail={stillDetail} dir={stillDir}");
+            r.Is("直接请求拒绝结构", directOk, $"HTTP {direct.Status} status=「{JStr(dr, "status")}」code=「{JStr(dr, "code")}」projects={dProjects.Count}");
+            r.Is("点链接 → 项目详情", projDetail, $"linkClicked={linkClicked} title=「{Vis(Name("DetailTitle"))}」");
+            r.Is("解除后删除成功", reenter && removeAgain && confirmed2 && backList && toast == L("StackDetail.RemoveToast", SmNewName) && dirGone && metaGone,
+                $"reenter={reenter} toast=「{Vis(toast)}」dirGone={dirGone} metaGone={metaGone}");
+            r.Done();
+            if (!dirGone || !metaGone) { SmAbort("SM-12", "sm-new 未删除，SM-12 缺栈夹具不成立"); return; }
+        }
+    }
+
+    // ---- SM-12…SM-14：缺栈提示与一键安装 ----
+
+    private static void SegSmMissing()
+    {
+        // SM-12：缺栈提示四处入口 + 一键安装（sm-new 已被 SM-11 删除；新项目 ACTIVE_STACKS 引用它）
+        {
+            (_smMissingProjId, _smMissingRoot) = SmRegisterProject("sm-missing-proj", SmNewName);
+            if (_smMissingProjId.Length == 0) { Check("SM-12", "建缺栈项目夹具 sm-missing-proj", false, "注册失败"); SmAbort("SM-13", "缺栈夹具未建成"); return; }
+            // API 回读：overview 行 missingStacks / profiles.missingStacks / stacks.missing 聚合
+            var row = OverviewRow(_smMissingProjId);
+            var ovMissing = JStrArr(row, "missingStacks");
+            var profResp = Api("GET", $"api/projects/{_smMissingProjId}/profiles");
+            var profMissing = JArr(JGet(profResp.Root, "result"), "missingStacks").Select(m => JStr(m, "name")).ToList();
+            var stacksResp = Api("GET", "api/stacks");
+            var aggMissing = JArr(stacksResp.Root, "missing").FirstOrDefault(m => JStr(m, "name") == SmNewName);
+            var aggOk = aggMissing.ValueKind == JsonValueKind.Object && JArr(aggMissing, "projects").Any(p => JStr(p, "id") == _smMissingProjId);
+            // 列表卡警示行
+            if (!GoProjectsList()) { SmAbort("SM-12", "回项目列表失败"); return; }
+            ClickIdU("ListRefreshBtn");
+            var card = WaitFor(() => FindId(CardId(_smMissingProjId)), 12000);
+            var cardChipWant = L("PageList.MissingStacksChip", 1);
+            // 卡壳先上屏、模板子项（芯片/警示 TextBlock）异步实体化——等警示文本与带 Id 元素都就绪再断言
+            // 按名匹配 UIA 元素（不再要求 HasRect：项目卡多、卡在视口外时子元素矩形可能被裁剪成 0，但 AutomationId 与
+            // 文案仍在树上——整包第四轮 SM-12 抓获）
+            var cardChipOk = card != null && WaitUntil(() =>
+                TextsUnder(FindId(CardId(_smMissingProjId))).Contains(cardChipWant)
+                && FindAllById("ProjectCardMissingStacks").Any(e => SafeName(e) == cardChipWant), 10000);
+            var cardTexts = TextsUnder(card);
+            // 项目详情：缺栈面板 + 激活区缺栈行
+            var entered = card != null && TryInvoke(card) && WaitFor(() => FindId("DetailTitle"), 12000) != null;
+            var panelIn = entered && WaitFor(() => FindId("DetailMissingStacksPanel"), 12000) != null;
+            var panelWant = L("PageDetail.MissingStacks", SmNewName);
+            var installBtnWant = L("PageDetail.MissingInstallBtn");
+            var marketLinkWant = L("PageDetail.MissingMarketLink");
+            // 面板先上屏、按钮/链接/文本的内容与 UIA Name 后到（整包首轮 SM-12 曾单拍读到 <Name 属性不支持>）——
+            // 与同段 cardChip 一样等到三处文本/名称都读出期望值再断言（Gate 2 W-3）
+            var detailPanelOk = panelIn && WaitUntil(() =>
+                NameIs("DetailMissingStacksText", panelWant)
+                && NameIs("DetailMissingInstallBtn", installBtnWant)
+                && NameIs("DetailMissingMarketLink", marketLinkWant), 10000);
+            var panelText = Name("DetailMissingStacksText");
+            var installBtn = FindId("DetailMissingInstallBtn");
+            var marketLink = FindId("DetailMissingMarketLink");
+            var actRowIn = entered && WaitFor(() => FindId("ActivateMissingRow"), 15000) != null;
+            var actWant = L("Activate.MissingStacks", SmNewName);
+            var actBtnWant = L("Activate.MissingInstallBtn");
+            var actRowOk = actRowIn && WaitUntil(() =>
+                NameIs("ActivateMissingText", actWant)
+                && NameIs("ActivateMissingInstallBtn", actBtnWant), 10000);
+            var actText = Name("ActivateMissingText");
+            var actBtn = FindId("ActivateMissingInstallBtn");
+            // 技术栈页缺栈面板
+            var goStacks = GoStacksPage();
+            var stacksPanel = goStacks && WaitFor(() => FindId("StacksMissingPanel"), 12000) != null;
+            var stacksTitleWant = L("PageStacks.MissingTitle");
+            var stacksRowWant = L("PageStacks.MissingRow", SmNewName, 1);
+            var stacksBtnWant = L("PageStacks.MissingInstallBtn");
+            var stacksPanelOk = stacksPanel && WaitUntil(() =>
+                NameIs("StacksMissingTitle", stacksTitleWant)
+                && FindAllById("StacksMissingRowText").Any(e => SafeName(e) == stacksRowWant)
+                && FindAllById("StacksMissingInstallBtn").FirstOrDefault() is { } sb && SafeName(sb) == stacksBtnWant, 10000);
+            var stacksPanelTitle = Name("StacksMissingTitle");
+            var stacksRowTexts = FindAllById("StacksMissingRowText").Select(SafeName).ToList();
+            var stacksBtn = FindAllById("StacksMissingInstallBtn").FirstOrDefault();
+            var r = new Row("SM-12", "缺栈提示四处入口：overview 行 / profiles / stacks.missing 聚合回读均含 sm-new；项目列表卡 ProjectCardMissingStacks = PageList.MissingStacksChip 代个数；项目详情 DetailMissingStacksPanel 上屏（文本 = PageDetail.MissingStacks、按钮 = PageDetail.MissingInstallBtn、链接 = PageDetail.MissingMarketLink）；激活区 ActivateMissingRow = Activate.MissingStacks + 按钮 = Activate.MissingInstallBtn；技术栈页 StacksMissingPanel = PageStacks.MissingTitle + PageStacks.MissingRow + 按钮 = PageStacks.MissingInstallBtn；点详情「一键安装」→ 面板消失、profiles 含 sm-new、列表卡警示消失");
+            r.Is("API 回读三处缺栈", ovMissing.Contains(SmNewName) && profMissing.Contains(SmNewName) && aggOk,
+                $"overview=[{string.Join("｜", ovMissing)}] profiles=[{string.Join("｜", profMissing)}] agg={aggOk}");
+            r.Is("项目列表卡警示行", cardChipOk, $"card={card != null} texts=[{string.Join("｜", cardTexts)}]");
+            r.Is("详情缺栈面板", detailPanelOk,
+                $"in={panelIn} text=「{Vis(panelText)}」btn=「{Vis(SmName(installBtn))}」link=「{Vis(SmName(marketLink))}」");
+            r.Is("激活区缺栈行", actRowOk,
+                $"in={actRowIn} text=「{Vis(actText)}」btn=「{Vis(SmName(actBtn))}」");
+            r.Is("技术栈页缺栈面板", stacksPanelOk,
+                $"panel={stacksPanel} title=「{Vis(stacksPanelTitle)}」rows=[{string.Join("｜", stacksRowTexts)}] btn=「{Vis(SmName(stacksBtn))}」");
+            // 一键安装（项目详情页头按钮）
+            var backList = GoProjectsList() && FindId(CardId(_smMissingProjId)) != null;
+            if (!backList) { ClickIdU("ListRefreshBtn"); WaitFor(() => FindId(CardId(_smMissingProjId)), 10000); }
+            var entered2 = EnterDetail(CardId(_smMissingProjId));
+            WaitFor(() => FindId("DetailMissingStacksPanel"), 10000);
+            var toast = entered2 ? DetailMsgAfter(() => ClickIdU("DetailMissingInstallBtn"), 25000) : null;
+            var toastWant = L("PageStacks.InstalledToast", SmNewName, "1.0.0");
+            var panelGone = WaitIdGone("DetailMissingStacksPanel", 15000);
+            var stackCheck = WaitUntil(() => FindTyped(ControlType.CheckBox, SmNewName) != null, 15000);
+            var profBack = Api("GET", $"api/projects/{_smMissingProjId}/profiles");
+            var profBackData = JGet(profBack.Root, "result");
+            var profHasNew = JArr(profBackData, "profiles").Any(p => JStr(p, "name") == SmNewName && JStr(p, "origin") == "library");
+            var missBack = JArr(profBackData, "missingStacks").Count;
+            var diskBack = File.Exists(Path.Combine(_stacksDir, SmNewName, "profile.yaml"));
+            // 回列表：卡上警示消失
+            GoProjectsList();
+            ClickIdU("ListRefreshBtn");
+            var card2 = WaitFor(() => FindId(CardId(_smMissingProjId)), 10000);
+            var card2Ok = WaitUntil(() => card2 != null && !TextsUnder(FindId(CardId(_smMissingProjId))).Contains(cardChipWant), 8000);
+            // 栈页缺栈面板消失、sm-new 卡回屏
+            var stacksAfter = GoStacksPage() && WaitUntil(() => FindId("StacksMissingPanel") == null && FindAllById("StacksCard").Any(c => SafeName(c) == SmNewName), 10000);
+            r.Is("详情一键安装 → 消息条 = InstalledToast", toast == toastWant, $"实际=「{Vis(toast)}」期望=「{Vis(toastWant)}」");
+            r.Is("详情缺栈面板消失 + 激活区复选清单含 sm-new", panelGone && stackCheck, $"panelGone={panelGone} check={stackCheck}");
+            r.Is("profiles 回读含 sm-new 且缺栈清零", profHasNew && missBack == 0 && diskBack, $"hasNew={profHasNew} missing={missBack} disk={diskBack}");
+            r.Is("列表卡警示消失", card2Ok, "ProjectCardMissingStacks 仍在卡内");
+            r.Is("栈页缺栈面板消失且 sm-new 已安装卡回屏", stacksAfter, "StacksMissingPanel 仍在或 sm-new 卡缺");
+            r.Done();
+            if (!panelGone || !profHasNew) { SmAbort("SM-13", "一键安装未成立，SM-13 失败态夹具不成立"); return; }
+        }
+
+        // SM-13：一键安装失败（stub 404 广场无此栈 / 502 文件下载失败 → InfoBar 短句、按钮恢复、无半装目录）
+        {
+            // 夹具：sm-absent 不在 stub 索引（404 路径）；sm-detail 在索引但先删除（文件下载 500 → 502 路径）
+            var delDetail = Api("POST", $"api/stacks/{SmDetailName}/remove", new { yes = true });
+            Info($"[SM-13 夹具] 先删除 {SmDetailName}（供 502 走文件下载失败）：HTTP {delDetail.Status} {Err(delDetail.Root)}");
+            (_smFailProjId, _smFailRoot) = SmRegisterProject("sm-missing-fail", SmAbsentName);
+            var (fileFailId, _) = SmRegisterProject("sm-missing-filefail", SmDetailName);
+            if (_smFailProjId.Length == 0 || fileFailId.Length == 0) { Check("SM-13", "建缺栈失败夹具", false, "注册失败"); SmAbort("SM-14", "失败夹具未建成"); return; }
+            StackMarketStub.SetMode(SmStubMode.Normal);
+            Api("GET", "api/stack-market?refresh=1");
+            if (!GoProjectsList()) { SmAbort("SM-13", "回项目列表失败"); return; }
+            ClickIdU("ListRefreshBtn");
+            var card = WaitFor(() => FindId(CardId(_smFailProjId)), 12000);
+            var entered = card != null && TryInvoke(card) && WaitFor(() => FindId("DetailTitle"), 12000) != null;
+            var panelIn = entered && WaitFor(() => FindId("DetailMissingStacksPanel"), 12000) != null;
+            var panelText = Name("DetailMissingStacksText");
+            // 404 路径（sm-absent 不在 stub 索引）
+            var direct404 = Api("POST", "api/stack-market/install", new { name = SmAbsentName });
+            var err404 = Err(direct404.Root);
+            var msg404 = panelIn ? DetailMsgAfter(() => ClickIdU("DetailMissingInstallBtn"), 15000) : null;
+            var btnOk404 = WaitUntil(() => IsEnabled(FindId("DetailMissingInstallBtn")) == true, 6000);
+            var noDir404 = !Directory.Exists(Path.Combine(_stacksDir, SmAbsentName));
+            var tmpClean404 = !Directory.Exists(Path.Combine(_stacksDir, ".tmp")) || Directory.GetDirectories(Path.Combine(_stacksDir, ".tmp")).Length == 0;
+            // 502 路径：stub FileFail500（index 正常 5 条、文件下载 500）→ 刷新服务端缓存（成功）→ 在缺 sm-detail 的项目点一键安装
+            StackMarketStub.SetMode(SmStubMode.FileFail500);
+            var refreshOk = Api("GET", "api/stack-market?refresh=1");
+            var direct502 = Api("POST", "api/stack-market/install", new { name = SmDetailName });
+            var err502 = Err(direct502.Root);
+            GoProjectsList();
+            ClickIdU("ListRefreshBtn");
+            var card2 = WaitFor(() => FindId(CardId(fileFailId)), 12000);
+            var entered2 = card2 != null && TryInvoke(card2) && WaitFor(() => FindId("DetailTitle"), 12000) != null;
+            var panel2 = entered2 && WaitFor(() => FindId("DetailMissingStacksPanel"), 12000) != null;
+            var msg502 = panel2 ? DetailMsgAfter(() => ClickIdU("DetailMissingInstallBtn"), 20000) : null;
+            var btnOk502 = WaitUntil(() => IsEnabled(FindId("DetailMissingInstallBtn")) == true, 6000);
+            var noDir502 = !Directory.Exists(Path.Combine(_stacksDir, SmDetailName));
+            var tmpClean502 = !Directory.Exists(Path.Combine(_stacksDir, ".tmp")) || Directory.GetDirectories(Path.Combine(_stacksDir, ".tmp")).Length == 0;
+            StackMarketStub.SetMode(SmStubMode.Normal);
+            Api("GET", "api/stack-market?refresh=1");
+            var r = new Row("SM-13", "一键安装失败：stub 无此栈（404）→ 详情 InfoBar = 服务端短句（与直接请求 error 逐字一致）、按钮恢复可点、不残留半装目录与 .tmp；stub 文件下载 500（502）→ 详情 InfoBar = 服务端短句、按钮恢复、无半装目录与 .tmp");
+            r.Is("缺栈面板前置（sm-absent）", panelIn && panelText == L("PageDetail.MissingStacks", SmAbsentName), $"in={panelIn} text=「{Vis(panelText)}」");
+            r.Is("404 直接请求与服务端短句", direct404.Status == 404 && err404.Length > 0, $"HTTP {direct404.Status} err=「{Vis(err404)}」");
+            r.Is("404 InfoBar 短句 + 按钮恢复 + 无残留", msg404 == err404 && btnOk404 && noDir404 && tmpClean404,
+                $"msg=「{Vis(msg404)}」btn={btnOk404} noDir={noDir404} tmpClean={tmpClean404}");
+            r.Is("502 直接请求为 502 且短句非空", refreshOk.Status == 200 && direct502.Status == 502 && err502.Length > 0, $"refresh={refreshOk.Status} HTTP {direct502.Status} err=「{Vis(err502)}」");
+            r.Is("502 缺栈面板前置 + InfoBar 短句 + 按钮恢复 + 无残留", panel2 && msg502 == err502 && btnOk502 && noDir502 && tmpClean502,
+                $"panel={panel2} msg=「{Vis(msg502)}」btn={btnOk502} noDir={noDir502} tmpClean={tmpClean502}");
+            r.Done();
+        }
+
+        // SM-14：已安装段离线不受广场失败影响
+        {
+            StackMarketStub.SetMode(SmStubMode.Fail500);
+            var go = GoStacksPage();
+            var installedBefore = go && WaitFor(() => FindId("StacksGrid"), 12000) != null;
+            var cardsBefore = FindAllById("StacksCard").Count;
+            var apiStacks = Api("GET", "api/stacks");
+            var switched = installedBefore && SmSelectMarketTab();
+            // 服务端 60s 索引缓存命中时不发网络——点刷新钮（?refresh=1）强制打 stub 500 → 失败态
+            var refreshClicked = switched && ClickIdU("StacksMarketRefreshBtn");
+            var failed = refreshClicked && WaitUntil(() => Name("StacksMarketStateText") == L("PageStacks.MarketFailed"), 15000);
+            var backInstalled = failed && ClickIdU("StacksTabInstalled");
+            var gridBack = backInstalled && WaitFor(() => FindId("StacksGrid"), 10000) != null;
+            var cardsBack = FindAllById("StacksCard").Count;
+            // 已安装详情在广场离线时照常可开
+            var enterOk = gridBack && EnterStack("react-vite-web") && WaitFor(() => FindId("StackDetailTitle"), 12000) != null;
+            ClickIdU("StackDetailBackLink");
+            WaitFor(() => FindId("StacksTitle"), 10000);
+            WaitUntil(() => FindId("StacksGrid") != null || (Name("StacksStateText") is string st2 && st2.Length > 0 && st2 != L("Common.Loading")), 10000);
+            // 恢复 stub：广场段重新加载恢复网格
+            StackMarketStub.SetMode(SmStubMode.Normal);
+            Api("GET", "api/stack-market?refresh=1");
+            var marketTab = SmSelectMarketTab();
+            var recovered = marketTab && WaitUntil(() => FindId("StacksMarketGrid") != null, 15000);
+            var r = new Row("SM-14", "已安装段离线不受广场失败影响：stub 500 下已安装段 StacksGrid 与卡片照常（GET /api/stacks 200）；切广场段点刷新 → 失败态；切回已安装段仍可进栈详情；stub 恢复后广场段重新加载恢复网格");
+            r.Is("已安装段照常", installedBefore && cardsBefore > 0 && apiStacks.Status == 200, $"grid={installedBefore} cards={cardsBefore} api={apiStacks.Status}");
+            r.Is("广场失败态", failed, $"实际=「{Vis(Name("StacksMarketStateText"))}」");
+            r.Is("切回已安装段仍完整且可进详情", gridBack && cardsBack == cardsBefore && enterOk, $"gridBack={gridBack} cards={cardsBack} enter={enterOk}");
+            r.Is("stub 恢复后广场网格恢复", recovered, $"marketTab={marketTab} grid={FindId("StacksMarketGrid") != null}");
+            r.Done();
+        }
+    }
+
+    // ---- SM-15：en 通道 ----
+
+    private static void SegSmEn(UIA3Automation automation)
+    {
+        if (!GoProjectsList()) { SmAbort("SM-15", "回项目列表失败"); return; }
+        // 切 en：设置页点 SettingsLangEnBtn（整应用重建）
+        ClickNavTab(_window!, _cf, _resw["Shell.NavSettings"]);
+        WaitFor(() => FindId("SettingsEngineBox"), 10000);
+        var clickedEn = ClickId("SettingsLangEnBtn");
+        var langEn = WaitUntil(() => DetectLang() == 1, 12000);
+        var langEnNow = DetectLang();
+        _lang = 1;
+        var engineVer = JStr(Settings(), "engineVersion");
+        // 登记一个缺栈项目（sm-missing-en，ACTIVE_STACKS 含 sm-absent）供 en 缺栈提示断言
+        var (enProjId, _) = SmRegisterProject("sm-missing-en", SmAbsentName);
+
+        // 技术栈页 en：两分段 + 已安装卡芯片
+        var goStacks = GoStacksPage();
+        var titleEn = Name("StacksTitle");
+        var newBtnEn = Name("StacksNewBtn");
+        var tabInEn = Name("StacksTabInstalled");
+        var tabMkEn = Name("StacksTabMarket");
+        var engVerEn = Name("StacksEngineVersion");
+        var installedVersion = JStr(JGet(Api("GET", "api/stacks").Root, "engine"), "version");
+        var cardReact = FindAllById("StacksCard").FirstOrDefault(c => SafeName(c) == "react-vite-web");
+        var reactTexts = TextsUnder(cardReact);
+        var reactChipsEn = reactTexts.Contains(En("PageStacks.SourceOfficial")) && reactTexts.Contains(En("PageStacks.AuthorChip", "xyztony999"))
+            && reactTexts.Contains(En("PageStacks.VersionChip", "1.0.0"));
+        // 广场段 en：卡与操作钮（网格 Visible 后子项异步实体化——等到两张卡的操作钮文本就绪再读）
+        var marketEn = SmSelectMarketTab();
+        var cardsReadyEn = marketEn && WaitUntil(() =>
+        {
+            var b1 = MarketCardActionBtn(SmIncompatName);
+            var b2 = MarketCardActionBtn(SmOldName);
+            return b1 != null && b2 != null && SafeName(b1) == En("PageStacks.InstallBtn") && SafeName(b2) == En("PageStacks.InstalledChip");
+        }, 12000);
+        var incompBtn = MarketCardActionBtn(SmIncompatName);
+        var incompTexts = TextsUnder(MarketCard(SmIncompatName));
+        var incompChipsEn = incompTexts.Contains(En("PageStacks.SourceCommunity")) && incompTexts.Contains(En("PageStacks.AuthorChip", "community-dev"))
+            && incompTexts.Contains(En("PageStacks.VersionChip", "2.0.0"));
+        var incompActionEn = cardsReadyEn && incompBtn != null && SafeName(incompBtn) == En("PageStacks.InstallBtn") && IsEnabled(incompBtn) == false;
+        var oldBtn = MarketCardActionBtn(SmOldName);
+        var oldActionEn = cardsReadyEn && oldBtn != null && SafeName(oldBtn) == En("PageStacks.InstalledChip");
+        var leak0 = _leakHits.Count;
+        var out0 = _outHits.Count;
+        ScanLeaksPage(automation, "sm-market-en");
+        ScanOutOfBoundsPage(automation, "sm-market-en");
+        var leakEn1 = _leakHits.Skip(leak0).ToList();
+        var outEn1 = _outHits.Skip(out0).ToList();
+
+        // 广场详情 en（sm-incompat）
+        var incompCard = WaitFor(() => MarketCard(SmIncompatName), 8000);
+        var enteredIncomp = incompCard != null && TryInvoke(incompCard) && WaitFor(() => FindId("StackMarketDetailTitle"), 12000) != null;
+        var wantWinTitle = En("StackMarket.WindowTitle", SmIncompatName, En("Shell.WindowTitle"));
+        WaitUntil(() => SafeName(_window!) == wantWinTitle, 8000);
+        var enDetailWinTitle = SafeName(_window!); // 先读：后面返回/切回中文会改窗口标题
+        var backEn = Name("StackMarketDetailBackLink");
+        var incompDetailEn = enteredIncomp && WaitName("StackMarketDetailIncompatible", En("StackMarket.Incompatible", "9.9.9", engineVer), 10000);
+        var detailBtnEn = Name("StackMarketDetailActionBtn");
+        var detailBtnEnabled = IsEnabled(FindId("StackMarketDetailActionBtn"));
+        var leak1 = _leakHits.Count;
+        var out1 = _outHits.Count;
+        ScanLeaksPage(automation, "sm-detail-en");
+        ScanOutOfBoundsPage(automation, "sm-detail-en");
+        var leakEn2 = _leakHits.Skip(leak1).ToList();
+        var outEn2 = _outHits.Skip(out1).ToList();
+        // 返回广场段 → 切已安装 → 本地栈详情的删除确认 en（取消不删）
+        ClickIdU("StackMarketDetailBackLink");
+        WaitFor(() => FindId("StacksTitle"), 10000);
+        WaitMarketSettled();
+        var toInstalled = ClickIdU("StacksTabInstalled") && WaitFor(() => FindId("StacksGrid"), 10000) != null;
+        var enteredLocal = toInstalled && EnterStack("vue3-engine");
+        var localNoHint = enteredLocal && WaitUntil(() => FindId("StackDetailReadOnlyHint") == null, 4000);
+        var localRemoveReady = localNoHint && WaitFor(() => FindId("StackDetailRemoveBtn"), 12000) != null;
+        var removeClicked = localRemoveReady && ClickIdU("StackDetailRemoveBtn");
+        var dlg = SmReadDialog();
+        var dlgEn = dlg.Title == En("StackDetail.RemoveTitle") && dlg.Msg == En("StackDetail.RemoveConfirmLocal", "vue3-engine")
+            && dlg.Ok == En("StackDetail.RemoveBtn") && dlg.Cancel == En("Common.Cancel");
+        var cancelled = dlg.CancelEl != null && InvokeOnly(dlg.CancelEl);
+        var dlgGone = cancelled && P5DialogGone();
+        // 缺栈提示 en：列表卡 / 项目详情 / 激活区 / 栈页
+        GoProjectsList();
+        ClickIdU("ListRefreshBtn");
+        var cardEn = WaitFor(() => FindId(CardId(enProjId)), 12000);
+        var cardChipEn = cardEn != null && WaitUntil(() => TextsUnder(FindId(CardId(enProjId))).Contains(En("PageList.MissingStacksChip", 1)), 10000);
+        var cardTextsEn = TextsUnder(cardEn);
+        var enteredEnProj = cardEn != null && TryInvoke(cardEn) && WaitFor(() => FindId("DetailTitle"), 12000) != null;
+        var panelInEn = enteredEnProj && WaitFor(() => FindId("DetailMissingStacksPanel"), 12000) != null;
+        // 同 SM-12：面板上屏后按钮/链接/文本的 UIA Name 可能单拍读不到（SafeName 返回占位串）——等到 en 文案读出期望值再取
+        if (panelInEn) WaitUntil(() =>
+            NameIs("DetailMissingStacksText", En("PageDetail.MissingStacks", SmAbsentName))
+            && NameIs("DetailMissingInstallBtn", En("PageDetail.MissingInstallBtn"))
+            && NameIs("DetailMissingMarketLink", En("PageDetail.MissingMarketLink")), 10000);
+        var panelTextEn = Name("DetailMissingStacksText");
+        var installBtnEn = FindId("DetailMissingInstallBtn");
+        var installBtnNameEn = installBtnEn == null ? null : SafeName(installBtnEn);
+        var marketLinkEn = FindId("DetailMissingMarketLink");
+        var marketLinkNameEn = marketLinkEn == null ? null : SafeName(marketLinkEn);
+        var actInEn = enteredEnProj && WaitFor(() => FindId("ActivateMissingRow"), 15000) != null;
+        if (actInEn) WaitUntil(() =>
+            NameIs("ActivateMissingText", En("Activate.MissingStacks", SmAbsentName))
+            && NameIs("ActivateMissingInstallBtn", En("Activate.MissingInstallBtn")), 10000);
+        var actTextEn = Name("ActivateMissingText");
+        var actBtnEn = FindId("ActivateMissingInstallBtn");
+        var actBtnNameEn = actBtnEn == null ? null : SafeName(actBtnEn);
+        var leak2 = _leakHits.Count;
+        var out2 = _outHits.Count;
+        ScanLeaksPage(automation, "sm-missing-en");
+        ScanOutOfBoundsPage(automation, "sm-missing-en");
+        var leakEn3 = _leakHits.Skip(leak2).ToList();
+        var outEn3 = _outHits.Skip(out2).ToList();
+        var goStacksEn = GoStacksPage();
+        var stacksPanelEn = goStacksEn && WaitFor(() => FindId("StacksMissingPanel"), 12000) != null;
+        var stacksTitleEn = Name("StacksMissingTitle");
+        var stacksRowsEn = FindAllById("StacksMissingRowText").Select(SafeName).ToList();
+        // 缺栈行重排后按钮实例可能被重建——按文案等待「Install」按钮就绪并就地读名（不把元素留到最后再读）
+        var stacksBtnReadyEn = goStacksEn && WaitUntil(() => FindAllById("StacksMissingInstallBtn").Any(b => SafeName(b) == En("PageStacks.MissingInstallBtn")), 8000);
+        var stacksBtnNameEn = FindAllById("StacksMissingInstallBtn").Select(SafeName).FirstOrDefault(t => t == En("PageStacks.MissingInstallBtn"));
+        // 栈页缺栈聚合行 = 缺 sm-absent 的注册项目数（SM-13 的 sm-missing-fail 与 SM-15 的 sm-missing-en 都在）——按回读自算
+        var missAggEn = JArr(Api("GET", "api/stacks").Root, "missing").FirstOrDefault(m => JStr(m, "name") == SmAbsentName);
+        var missAggCount = missAggEn.ValueKind == JsonValueKind.Object ? JArr(missAggEn, "projects").Count : 1;
+        var wantRowEn = En("PageStacks.MissingRow", SmAbsentName, missAggCount);
+        var leak3 = _leakHits.Count;
+        var out3 = _outHits.Count;
+        ScanLeaksPage(automation, "sm-stacks-missing-en");
+        ScanOutOfBoundsPage(automation, "sm-stacks-missing-en");
+        var leakEn4 = _leakHits.Skip(leak3).ToList();
+        var outEn4 = _outHits.Skip(out3).ToList();
+        // 切回中文
+        ClickNavTab(_window!, _cf, _resw["Shell.NavSettings"]);
+        WaitFor(() => FindId("SettingsEngineBox"), 10000);
+        var clickedZh = ClickId("SettingsLangZhBtn");
+        var langZh = WaitUntil(() => DetectLang() == 0, 12000);
+        _lang = DetectLang();
+        var goStacksZh = GoStacksPage();
+        var tabInZh = Name("StacksTabInstalled");
+        var r = new Row("SM-15", "en 通道：切 en 后技术栈页标题/新建钮/两分段/引擎版本逐字 = en 串表；已安装卡芯片（Official / by xyztony999 / v1.0.0）逐字；广场卡（社区芯片 + 作者 + v2.0.0、不兼容 disabled、sm-old 已安装禁用）逐字；广场详情窗口标题 = StackMarket.WindowTitle、返回链接 = StackMarket.Back、不兼容提示 = StackMarket.Incompatible、操作钮 = Install；本地栈删除确认框四要素 = en；缺栈提示（列表卡 / 详情 / 激活区 / 栈页）逐字 = en；泄漏扫描与越界扫描命中 0；切回中文后两分段 = zh");
+        r.Is("切 en", clickedEn && langEn && langEnNow == 1, $"clicked={clickedEn} langEn={langEn} langNow={langEnNow}");
+        r.Is("技术栈页 en 文案", goStacks && titleEn == En("PageStacks.Title") && newBtnEn == En("PageStacks.NewBtn")
+            && tabInEn == En("PageStacks.TabInstalled") && tabMkEn == En("PageStacks.TabMarket")
+            && engVerEn == En("PageStacks.EngineVersion", installedVersion),
+            $"title=「{Vis(titleEn)}」new=「{Vis(newBtnEn)}」tabs=「{Vis(tabInEn)}/「{Vis(tabMkEn)}」ver=「{Vis(engVerEn)}」");
+        r.Is("已安装卡 en 芯片", cardReact != null && reactChipsEn, ListDesc("实际", reactTexts.Take(12).ToList()));
+        r.Is("en 广场卡与操作钮", marketEn && incompChipsEn && incompActionEn && oldActionEn,
+            $"incompChips={incompChipsEn} incompAction=「{Vis(SmName(incompBtn))}」 oldAction=「{Vis(SmName(oldBtn))}」");
+        r.Is("en 广场详情", enteredIncomp && enDetailWinTitle == wantWinTitle && backEn == En("StackMarket.Back") && incompDetailEn
+            && detailBtnEn == En("PageStacks.InstallBtn") && detailBtnEnabled == false,
+            $"win=「{Vis(enDetailWinTitle)}」期望=「{Vis(wantWinTitle)}」back=「{Vis(backEn)}」incomp={incompDetailEn} btn=「{Vis(detailBtnEn)}」enabled={detailBtnEnabled}");
+        r.Is("en 本地栈删除确认框", enteredLocal && localNoHint && removeClicked && dlgEn && dlgGone,
+            $"dlg title=「{Vis(dlg.Title)}」msg=「{Vis(dlg.Msg)}」ok=「{Vis(dlg.Ok)}」cancel=「{Vis(dlg.Cancel)}」");
+        r.Is("en 缺栈提示（列表卡 / 详情 / 激活区）", cardChipEn && panelInEn && panelTextEn == En("PageDetail.MissingStacks", SmAbsentName)
+            && installBtnNameEn == En("PageDetail.MissingInstallBtn")
+            && marketLinkNameEn == En("PageDetail.MissingMarketLink")
+            && actInEn && actTextEn == En("Activate.MissingStacks", SmAbsentName)
+            && actBtnNameEn == En("Activate.MissingInstallBtn"),
+            $"card={cardChipEn} panel=「{Vis(panelTextEn)}」act=「{Vis(actTextEn)}」install=「{Vis(installBtnNameEn)}」link=「{Vis(marketLinkNameEn)}」actBtn=「{Vis(actBtnNameEn)}」");
+        r.Is("en 缺栈提示（技术栈页面板）", stacksPanelEn && stacksTitleEn == En("PageStacks.MissingTitle") && stacksRowsEn.Contains(wantRowEn)
+            && stacksBtnReadyEn && stacksBtnNameEn == En("PageStacks.MissingInstallBtn"),
+            $"panel={stacksPanelEn} title=「{Vis(stacksTitleEn)}」rows=[{string.Join("｜", stacksRowsEn)}] btn=「{Vis(stacksBtnNameEn)}」");
+        r.Is("en 泄漏扫描命中 0", leakEn1.Count + leakEn2.Count + leakEn3.Count + leakEn4.Count == 0,
+            ListDesc("命中", leakEn1.Concat(leakEn2).Concat(leakEn3).Concat(leakEn4).ToList()));
+        r.Is("en 越界扫描命中 0", outEn1.Count + outEn2.Count + outEn3.Count + outEn4.Count == 0,
+            ListDesc("命中", outEn1.Concat(outEn2).Concat(outEn3).Concat(outEn4).ToList()));
+        r.Is("切回中文", clickedZh && langZh && _lang == 0 && goStacksZh && tabInZh == L("PageStacks.TabInstalled"), $"clicked={clickedZh} langZh={langZh} tab=「{Vis(tabInZh)}」");
+        r.Done();
+    }
+
+    // ---- SM-16：收尾 ----
+
+    private static void SegSmFinish()
+    {
+        var r = new Row("SM-16", "收尾：停掉技术栈广场 stub（IsRunning=false）；按 PID 确认壳退出（KillShell 后进程不在）；隔离 settings.json 的 lang=zh-CN 且 settings.ok=true；D:\\Project 下无 p5-smoke-* 与本期 sm-* 夹具目录泄漏");
+        var pid = _shellPid;
+        var hadShell = pid > 0;
+        StopShell();
+        StackMarketStub.Stop();
+        var stubStopped = WaitUntil(() => !StackMarketStub.IsRunning, 3000);
+        var shellGone = hadShell && !UcPidAlive(pid);
+        var isoSettings = Path.Combine(_home!, ".ai-project-engine", "settings.json");
+        var fileLang = "";
+        var settingsOk = File.Exists(isoSettings);
+        if (settingsOk)
+        {
+            try
+            {
+                using var doc = JsonDocument.Parse(File.ReadAllText(isoSettings));
+                if (doc.RootElement.TryGetProperty("lang", out var l) && l.ValueKind == JsonValueKind.String) fileLang = l.GetString() ?? "";
+            }
+            catch { settingsOk = false; }
+        }
+        var dproj = "D:\\Project";
+        var leaked = new List<string>();
+        if (Directory.Exists(dproj))
+        {
+            leaked.AddRange(Directory.GetDirectories(dproj, "p5-smoke-*").Select(Path.GetFileName).OfType<string>());
+            foreach (var nm in new[] { "sm-old", "sm-new", "sm-local", "sm-detail", "sm-absent", "sm-missing-proj", "sm-ref-proj", "sm-missing-fail", "sm-missing-en" })
+                if (Directory.Exists(Path.Combine(dproj, nm))) leaked.Add(nm);
+        }
+        r.Is("stub 已停", stubStopped && !StackMarketStub.IsRunning, $"IsRunning={StackMarketStub.IsRunning}");
+        r.Is("壳已按 PID 退出", shellGone, $"pid={pid} hadShell={hadShell}");
+        r.Is("隔离设置恢复中文", settingsOk && fileLang == "zh-CN", $"lang=「{Vis(fileLang)}」");
+        r.Is("D:\\Project 无夹具泄漏", leaked.Count == 0, ListDesc("泄漏", leaked));
+        r.Done();
+    }
+
+    // =====================================================================================================================
+    // engine-stack-market（00-decisions D-SM-17.4）：隔离 home 本地栈库三夹具 + 本地技术栈广场 stub
+    //   · SeedHomeStacks：Main 在第一次 StartShell 之前向隔离 home 的 .ai-project-engine/stacks/ 播种三枚最小夹具栈
+    //     （node-nestjs-mongo / vue3-engine / react-vite-web），只服务旧段与复用段（W-2）；重启同 home 的段持久复用。
+    //   · StackMarketStub：System.Net.HttpListener（同 UpdateStub 模式），StartShell 默认写入 APE_STACKS_BASE_URL；
+    //     默认模式 = 空 index（其余各段不访问真实栈仓）；SM 段按需切 Normal / Fail500 / Slow / BadPayload / BadIndexPath；
+    //     记录请求次数与头（断言 UA 含 engine-cli、无 Authorization）。
+    // =====================================================================================================================
+
+    private const string SeedTs = "2026-12-26T00:00:00.000Z";
+
+    private static Dictionary<string, string> FixtureReactViteWebFiles() => new(StringComparer.Ordinal)
+    {
+        ["profile.yaml"] =
+            "apiVersion: 1\n" +
+            "profile:\n" +
+            "  name: react-vite-web\n" +
+            "  type: techstack\n" +
+            "  title: React Web 栈（官方夹具）\n" +
+            "  depends: []\n" +
+            "  description: React 19 + Vite 前端栈（官方夹具）\n" +
+            "  author: xyztony999\n" +
+            "  maintainers: [xyztony999]\n" +
+            "  version: 1.0.0\n" +
+            "  tier: official\n" +
+            "\n" +
+            "stack:\n" +
+            "  layers: [frontend]\n" +
+            "  requires_env: []\n" +
+            "\n" +
+            "assets:\n" +
+            "  rules:\n" +
+            "    - rules/frontend-rules.md\n" +
+            "  skills:\n" +
+            "    - skills/frontend-specs\n",
+        ["rules/frontend-rules.md"] = "# React Web 栈 — 前端规则（frontend-rules）\n\n- R1 官方夹具最小规则\n",
+        ["skills/frontend-specs/SKILL.md"] = "---\nname: frontend-specs\n---\n\n# React Web 栈 — 前端规约（frontend-specs）\n\n官方夹具最小技能。\n",
+    };
+
+    private static Dictionary<string, string> FixtureNodeNestjsMongoFiles() => new(StringComparer.Ordinal)
+    {
+        ["profile.yaml"] =
+            "apiVersion: 1\n" +
+            "profile:\n" +
+            "  name: node-nestjs-mongo\n" +
+            "  type: techstack\n" +
+            "  title: Node/TS/NestJS 单服务栈（旧段夹具）\n" +
+            "  depends: []\n" +
+            "  description: Node.js NestJS 后端夹具栈\n" +
+            "  author: xyztony999\n" +
+            "  maintainers: [xyztony999]\n" +
+            "  version: 1.0.0\n" +
+            "  tier: official\n" +
+            "\n" +
+            "stack:\n" +
+            "  layers: [backend]\n" +
+            "  requires_env: [BACKEND_ROOT]\n" +
+            "\n" +
+            "assets:\n" +
+            "  rules:\n" +
+            "    - rules/backend-rules.md\n" +
+            "  skills:\n" +
+            "    - skills/stack-specs\n",
+        ["rules/backend-rules.md"] = "# Node/NestJS 后端规则（backend-rules）\n\n- 旧段夹具最小规则\n",
+        ["skills/stack-specs/SKILL.md"] = "---\nname: stack-specs\n---\n\n# Node/NestJS 规约（stack-specs）\n\n旧段夹具最小技能。\n",
+    };
+
+    private static Dictionary<string, string> FixtureVue3EngineFiles() => new(StringComparer.Ordinal)
+    {
+        ["profile.yaml"] =
+            "apiVersion: 1\n" +
+            "profile:\n" +
+            "  name: vue3-engine\n" +
+            "  type: techstack\n" +
+            "  title: Vue3 引擎栈（旧段夹具）\n" +
+            "  depends: []\n" +
+            "  description: Vue 3 前端夹具栈\n" +
+            "  author: xyztony999\n" +
+            "  maintainers: [xyztony999]\n" +
+            "  version: 1.0.0\n" +
+            "  tier: official\n" +
+            "\n" +
+            "stack:\n" +
+            "  layers: [frontend]\n" +
+            "  requires_env: []\n" +
+            "\n" +
+            "assets:\n" +
+            "  rules:\n" +
+            "    - rules/frontend-rules.md\n" +
+            "  skills:\n" +
+            "    - skills/stack-specs\n",
+        ["rules/frontend-rules.md"] = "# Vue3 前端规则（frontend-rules）\n\n- 旧段夹具最小规则\n",
+        ["skills/stack-specs/SKILL.md"] = "---\nname: stack-specs\n---\n\n# Vue3 规约（stack-specs）\n\n旧段夹具最小技能。\n",
+    };
+
+    // SM 段夹具：sm-old（已装 0.9.0 → 广场 1.0.0 可更新；旧版多一个 rules/old-only.md 验证更新后不残留）
+    private static Dictionary<string, string> FixtureSmOldV09Files() => new(StringComparer.Ordinal)
+    {
+        ["profile.yaml"] =
+            "apiVersion: 1\n" +
+            "profile:\n" +
+            "  name: sm-old\n" +
+            "  type: techstack\n" +
+            "  title: Sm Old 栈（广场更新夹具）\n" +
+            "  depends: []\n" +
+            "  description: 技术栈广场更新夹具栈\n" +
+            "  author: xyztony999\n" +
+            "  maintainers: [xyztony999]\n" +
+            "  version: 0.9.0\n" +
+            "  tier: official\n" +
+            "\n" +
+            "stack:\n" +
+            "  layers: [backend]\n" +
+            "  requires_env: []\n" +
+            "\n" +
+            "assets:\n" +
+            "  rules:\n" +
+            "    - rules/old-only.md\n",
+        ["rules/old-only.md"] = "# Sm Old 旧版遗留规则（old-only）\n\n- 更新后不应残留\n",
+    };
+
+    private static Dictionary<string, string> FixtureSmOldV1Files() => new(StringComparer.Ordinal)
+    {
+        ["profile.yaml"] =
+            "apiVersion: 1\n" +
+            "profile:\n" +
+            "  name: sm-old\n" +
+            "  type: techstack\n" +
+            "  title: Sm Old 栈（广场更新夹具）\n" +
+            "  depends: []\n" +
+            "  description: 技术栈广场更新夹具栈\n" +
+            "  author: xyztony999\n" +
+            "  maintainers: [xyztony999]\n" +
+            "  version: 1.0.0\n" +
+            "  tier: official\n" +
+            "\n" +
+            "stack:\n" +
+            "  layers: [backend]\n" +
+            "  requires_env: []\n" +
+            "\n" +
+            "assets:\n" +
+            "  rules:\n" +
+            "    - rules/backend-rules.md\n" +
+            "  skills:\n" +
+            "    - skills/backend-specs\n",
+        ["rules/backend-rules.md"] = "# Sm Old 后端规则（backend-rules）\n\n- 1.0.0 新规则\n",
+        ["skills/backend-specs/SKILL.md"] = "---\nname: backend-specs\n---\n\n# Sm Old 后端规约（backend-specs）\n\n1.0.0 新技能。\n",
+    };
+
+    private static Dictionary<string, string> FixtureSmNewFiles() => new(StringComparer.Ordinal)
+    {
+        ["profile.yaml"] =
+            "apiVersion: 1\n" +
+            "profile:\n" +
+            "  name: sm-new\n" +
+            "  type: techstack\n" +
+            "  title: Sm New 栈（广场安装夹具）\n" +
+            "  depends: []\n" +
+            "  description: 技术栈广场按需安装夹具栈\n" +
+            "  author: xyztony999\n" +
+            "  maintainers: [xyztony999]\n" +
+            "  version: 1.0.0\n" +
+            "  tier: official\n" +
+            "\n" +
+            "stack:\n" +
+            "  layers: [backend]\n" +
+            "  requires_env: []\n" +
+            "\n" +
+            "assets:\n" +
+            "  rules:\n" +
+            "    - rules/backend-rules.md\n" +
+            "  skills:\n" +
+            "    - skills/backend-specs\n",
+        ["rules/backend-rules.md"] = "# Sm New 后端规则（backend-rules）\n\n- 广场安装夹具规则\n",
+        ["skills/backend-specs/SKILL.md"] = "---\nname: backend-specs\n---\n\n# Sm New 后端规约（backend-specs）\n\n广场安装夹具技能。\n",
+    };
+
+    private static Dictionary<string, string> FixtureSmIncompatFiles() => new(StringComparer.Ordinal)
+    {
+        ["profile.yaml"] =
+            "apiVersion: 1\n" +
+            "profile:\n" +
+            "  name: sm-incompat\n" +
+            "  type: techstack\n" +
+            "  title: Sm Incompat 栈（最低引擎夹具）\n" +
+            "  depends: []\n" +
+            "  description: 最低引擎版本过高的社区夹具栈\n" +
+            "  author: community-dev\n" +
+            "  maintainers: [community-dev]\n" +
+            "  version: 2.0.0\n" +
+            "  tier: community\n" +
+            "\n" +
+            "stack:\n" +
+            "  layers: [frontend]\n" +
+            "  min_engine: 9.9.9\n" +
+            "  requires_env: []\n" +
+            "\n" +
+            "assets:\n" +
+            "  rules:\n" +
+            "    - rules/frontend-rules.md\n",
+        ["rules/frontend-rules.md"] = "# Sm Incompat 前端规则（frontend-rules）\n\n- 社区夹具规则\n",
+    };
+
+    private static string Sha256Hex(byte[] bytes) =>
+        Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes)).ToLowerInvariant();
+
+    private static List<Dictionary<string, object?>> ComputeFilesList(Dictionary<string, string> files)
+    {
+        var list = new List<Dictionary<string, object?>>();
+        foreach (var kv in files.OrderBy(k => k.Key, StringComparer.Ordinal))
+        {
+            var bytes = Encoding.UTF8.GetBytes(kv.Value);
+            list.Add(new Dictionary<string, object?>
+            {
+                ["path"] = kv.Key,
+                ["size"] = bytes.Length,
+                ["sha256"] = Sha256Hex(bytes),
+            });
+        }
+        return list;
+    }
+
+    private static Dictionary<string, object?> MakeInstalledEntry(Dictionary<string, string> files, string source, string? repo, string version, string ts) =>
+        new()
+        {
+            ["source"] = source,
+            ["repo"] = repo,
+            ["version"] = version,
+            ["installedAt"] = ts,
+            ["updatedAt"] = ts,
+            ["files"] = ComputeFilesList(files),
+        };
+
+    private static void WriteStackFiles(string dir, Dictionary<string, string> files)
+    {
+        foreach (var kv in files)
+        {
+            var abs = Path.Combine(dir, kv.Key.Replace('/', Path.DirectorySeparatorChar));
+            var parent = Path.GetDirectoryName(abs);
+            if (!string.IsNullOrEmpty(parent)) Directory.CreateDirectory(parent);
+            File.WriteAllText(abs, kv.Value, new UTF8Encoding(false));
+        }
+    }
+
+    // D-SM-17.4 / W-2：Main 在第一次 StartShell 之前向隔离 home 的本地栈库播种三枚最小夹具栈
+    //（node-nestjs-mongo 带 requires_env [BACKEND_ROOT] 供 K-2/K-3 复现 C-08 WARN/E-07；vue3-engine 供 S/P6；
+    //  react-vite-web 为 official 供 P5-D/E/G2 只读断言）。
+    private static void SeedHomeStacks(string home)
+    {
+        var lib = Path.Combine(home, ".ai-project-engine", "stacks");
+        if (File.Exists(Path.Combine(lib, "installed.json"))) return; // 已有库（重启/复用 home）不覆盖
+        Directory.CreateDirectory(lib);
+        var installed = new Dictionary<string, object?>(StringComparer.Ordinal);
+        void SeedOne(string name, Dictionary<string, string> files, string source, string? repo)
+        {
+            WriteStackFiles(Path.Combine(lib, name), files);
+            installed[name] = MakeInstalledEntry(files, source, repo, "1.0.0", SeedTs);
+        }
+        SeedOne("node-nestjs-mongo", FixtureNodeNestjsMongoFiles(), "local", null);
+        SeedOne("vue3-engine", FixtureVue3EngineFiles(), "local", null);
+        SeedOne("react-vite-web", FixtureReactViteWebFiles(), "official", "xyztony999/ai-project-engine-stacks");
+        var meta = new Dictionary<string, object?> { ["schemaVersion"] = 1, ["stacks"] = installed };
+        File.WriteAllText(Path.Combine(lib, "installed.json"),
+            JsonSerializer.Serialize(meta, new JsonSerializerOptions { WriteIndented = true }) + "\n", new UTF8Encoding(false));
+    }
+
+    // SM 段夹具：向隔离 home 本地栈库写入已安装旧版官方栈 sm-old（0.9.0，installed.json 条目 official）；
+    // 直接写盘（同进程可写隔离 home，D-SM-7.6）——后端读操作无锁、原子写避免半读。
+    private static void SeedSmOldInstalled(string home)
+    {
+        var lib = Path.Combine(home, ".ai-project-engine", "stacks");
+        Directory.CreateDirectory(lib);
+        var files = FixtureSmOldV09Files();
+        WriteStackFiles(Path.Combine(lib, "sm-old"), files);
+        var installedFile = Path.Combine(lib, "installed.json");
+        JsonObject root;
+        try
+        {
+            root = File.Exists(installedFile)
+                ? JsonNode.Parse(File.ReadAllText(installedFile)) as JsonObject ?? new JsonObject()
+                : new JsonObject();
+        }
+        catch { root = new JsonObject(); }
+        root["schemaVersion"] = 1;
+        if (root["stacks"] is not JsonObject stacks)
+        {
+            stacks = new JsonObject();
+            root["stacks"] = stacks;
+        }
+        stacks["sm-old"] = JsonSerializer.SerializeToNode(
+            MakeInstalledEntry(files, "official", "xyztony999/ai-project-engine-stacks", "0.9.0", SeedTs));
+        var tmp = installedFile + ".tmp-seed";
+        File.WriteAllText(tmp, root.ToJsonString(new JsonSerializerOptions { WriteIndented = true }) + "\n", new UTF8Encoding(false));
+        File.Move(tmp, installedFile, overwrite: true);
+    }
+
+    private static Dictionary<string, string> FixtureSmDetailFiles() => new(StringComparer.Ordinal)
+    {
+        ["profile.yaml"] =
+            "apiVersion: 1\n" +
+            "profile:\n" +
+            "  name: sm-detail\n" +
+            "  type: techstack\n" +
+            "  title: Sm Detail 栈（详情页安装夹具）\n" +
+            "  depends: []\n" +
+            "  description: 技术栈广场详情页安装夹具栈\n" +
+            "  author: xyztony999\n" +
+            "  maintainers: [xyztony999]\n" +
+            "  version: 1.0.0\n" +
+            "  tier: official\n" +
+            "\n" +
+            "stack:\n" +
+            "  layers: [backend]\n" +
+            "  requires_env: []\n" +
+            "\n" +
+            "assets:\n" +
+            "  rules:\n" +
+            "    - rules/backend-rules.md\n",
+        ["rules/backend-rules.md"] = "# Sm Detail 后端规则（backend-rules）\n\n- 详情页安装夹具规则\n",
+    };
+
+    // Empty=默认空 index（其余各段不访问真实栈仓）；Normal=4 条角色夹具（SM-02 断言用）；
+    // NormalDetail=Normal + sm-detail（SM-07 广场详情安装用，避免把 SM-02 的 4 条口径弄花）；
+    // Fail500=上游 500；FileFail500=index 正常（NormalDetail 5 条）但文件下载 500（SM-13 一键安装 502 失败用）；
+    // Slow=延迟 1500ms；BadPayload=文件字节篡改（校验和错）；BadIndexPath=索引路径穿越条目。
+    private enum SmStubMode { Empty, Normal, NormalDetail, Fail500, FileFail500, Slow, BadPayload, BadIndexPath }
+
+    private sealed record SmStubRequest(string Method, string Path, string Query, string UserAgent, bool HasAuthorization, string Accept);
+
+    private static class StackMarketStub
+    {
+        private static readonly object Gate = new();
+        private static readonly List<SmStubRequest> Requests = new();
+        private static System.Net.HttpListener? _listener;
+        private static Thread? _thread;
+        private static volatile bool _running;
+        private static SmStubMode _mode = SmStubMode.Empty;
+        private static Dictionary<string, Dictionary<string, string>> _catalog = new(StringComparer.Ordinal);
+        private static string _normalIndex = "";
+        private static string _normalDetailIndex = "";
+
+        public static string BaseUrl { get; private set; } = "";
+        public static bool IsRunning => _running;
+
+        public static int Count
+        {
+            get { lock (Gate) return Requests.Count; }
+        }
+
+        public static List<SmStubRequest> Snapshot()
+        {
+            lock (Gate) return Requests.ToList();
+        }
+
+        public static void Reset()
+        {
+            lock (Gate) Requests.Clear();
+        }
+
+        public static void SetMode(SmStubMode mode)
+        {
+            lock (Gate) _mode = mode;
+        }
+
+        public static void Start()
+        {
+            if (_running) return;
+            BuildNormalCatalog();
+            var tcp = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+            tcp.Start();
+            var port = ((System.Net.IPEndPoint)tcp.LocalEndpoint).Port;
+            tcp.Stop();
+            _listener = new System.Net.HttpListener();
+            _listener.Prefixes.Add($"http://127.0.0.1:{port}/");
+            _listener.Start();
+            BaseUrl = $"http://127.0.0.1:{port}";
+            _running = true;
+            _thread = new Thread(Loop) { IsBackground = true, Name = "StackMarketStub" };
+            _thread.Start();
+        }
+
+        public static void Stop()
+        {
+            _running = false;
+            try { _listener?.Stop(); } catch { /* 已停 */ }
+            try { _listener?.Close(); } catch { /* 已关 */ }
+            _listener = null;
+            try { _thread?.Join(2000); } catch { /* 后台线程随进程退出 */ }
+            _thread = null;
+        }
+
+        private static void BuildNormalCatalog()
+        {
+            _catalog = new Dictionary<string, Dictionary<string, string>>(StringComparer.Ordinal)
+            {
+                ["react-vite-web"] = FixtureReactViteWebFiles(),
+                ["sm-old"] = FixtureSmOldV1Files(),
+                ["sm-new"] = FixtureSmNewFiles(),
+                ["sm-incompat"] = FixtureSmIncompatFiles(),
+                ["sm-detail"] = FixtureSmDetailFiles(),
+            };
+            object Entry(string name, string title, string description, string author, string[] maintainers, string version, string tier, string? minEngine, string[] layers, string[] requiresEnv) =>
+                new Dictionary<string, object?>
+                {
+                    ["name"] = name,
+                    ["title"] = title,
+                    ["description"] = description,
+                    ["author"] = author,
+                    ["maintainers"] = maintainers,
+                    ["version"] = version,
+                    ["tier"] = tier,
+                    ["apiVersion"] = 1,
+                    ["minEngine"] = minEngine,
+                    ["layers"] = layers,
+                    ["requiresEnv"] = requiresEnv,
+                    ["path"] = "stacks/" + name,
+                    ["files"] = ComputeFilesList(_catalog[name]),
+                };
+            var stacks = new object[]
+            {
+                Entry("react-vite-web", "React Web 栈（官方夹具）", "React 19 + Vite 前端栈（官方夹具）", "xyztony999", new[] { "xyztony999" }, "1.0.0", "official", "1.0.0", new[] { "frontend" }, Array.Empty<string>()),
+                Entry("sm-old", "Sm Old 栈（广场更新夹具）", "技术栈广场更新夹具栈", "xyztony999", new[] { "xyztony999" }, "1.0.0", "official", "1.0.0", new[] { "backend" }, Array.Empty<string>()),
+                Entry("sm-new", "Sm New 栈（广场安装夹具）", "技术栈广场按需安装夹具栈", "xyztony999", new[] { "xyztony999" }, "1.0.0", "official", "1.0.0", new[] { "backend" }, Array.Empty<string>()),
+                Entry("sm-incompat", "Sm Incompat 栈（最低引擎夹具）", "最低引擎版本过高的社区夹具栈", "community-dev", new[] { "community-dev" }, "2.0.0", "community", "9.9.9", new[] { "frontend" }, Array.Empty<string>()),
+            };
+            var detailEntry = Entry("sm-detail", "Sm Detail 栈（详情页安装夹具）", "技术栈广场详情页安装夹具栈", "xyztony999", new[] { "xyztony999" }, "1.0.0", "official", "1.0.0", new[] { "backend" }, Array.Empty<string>());
+            var index = new Dictionary<string, object?>
+            {
+                ["schemaVersion"] = 1,
+                ["repo"] = "xyztony999/ai-project-engine-stacks",
+                ["stacks"] = stacks,
+            };
+            _normalIndex = JsonSerializer.Serialize(index, new JsonSerializerOptions { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
+            var indexDetail = new Dictionary<string, object?>
+            {
+                ["schemaVersion"] = 1,
+                ["repo"] = "xyztony999/ai-project-engine-stacks",
+                ["stacks"] = stacks.Append(detailEntry).ToArray(),
+            };
+            _normalDetailIndex = JsonSerializer.Serialize(indexDetail, new JsonSerializerOptions { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
+        }
+
+        private static void Loop()
+        {
+            while (_running)
+            {
+                System.Net.HttpListenerContext ctx;
+                try { ctx = _listener!.GetContext(); }
+                catch { break; }
+                ThreadPool.QueueUserWorkItem(_ => Handle(ctx));
+            }
+        }
+
+        private static string? Header(System.Net.HttpListenerRequest req, string name)
+        {
+            try { return req.Headers[name]; } catch { return null; }
+        }
+
+        private static void Handle(System.Net.HttpListenerContext ctx)
+        {
+            try
+            {
+                var path = ctx.Request.Url?.AbsolutePath ?? "";
+                var query = ctx.Request.Url?.Query ?? "";
+                var info = new SmStubRequest(
+                    ctx.Request.HttpMethod ?? "",
+                    path,
+                    query,
+                    Header(ctx.Request, "User-Agent") ?? "",
+                    Header(ctx.Request, "Authorization") != null,
+                    Header(ctx.Request, "Accept") ?? "");
+                SmStubMode mode;
+                lock (Gate)
+                {
+                    Requests.Add(info);
+                    mode = _mode;
+                }
+                if (mode == SmStubMode.Fail500)
+                {
+                    Respond(ctx, 500, "{\"message\":\"Internal Server Error\"}");
+                    return;
+                }
+                if (mode == SmStubMode.FileFail500 && path != "/index.json")
+                {
+                    Respond(ctx, 500, "{\"message\":\"Internal Server Error\"}");
+                    return;
+                }
+                if (mode == SmStubMode.Slow) Thread.Sleep(1500);
+                if (path == "/index.json")
+                {
+                    if (mode == SmStubMode.Empty)
+                    {
+                        Respond(ctx, 200, "{\"schemaVersion\":1,\"repo\":\"xyztony999/ai-project-engine-stacks\",\"stacks\":[]}");
+                        return;
+                    }
+                    if (mode == SmStubMode.BadIndexPath)
+                    {
+                        var bad = "{\"schemaVersion\":1,\"repo\":\"xyztony999/ai-project-engine-stacks\",\"stacks\":[{\"name\":\"sm-evil\",\"title\":\"Sm Evil\",\"description\":\"bad path entry\",\"author\":\"x\",\"version\":\"1.0.0\",\"tier\":\"official\",\"layers\":[\"backend\"],\"path\":\"stacks/sm-evil\",\"files\":[{\"path\":\"../evil.md\",\"size\":1,\"sha256\":\"" + new string('0', 64) + "\"}]}]}";
+                        Respond(ctx, 200, bad);
+                        return;
+                    }
+                    Respond(ctx, 200, mode is SmStubMode.NormalDetail or SmStubMode.FileFail500 ? _normalDetailIndex : _normalIndex);
+                    return;
+                }
+                if (path.StartsWith("/stacks/", StringComparison.Ordinal))
+                {
+                    var rest = path["/stacks/".Length..];
+                    var slash = rest.IndexOf('/');
+                    if (slash <= 0) { Respond(ctx, 404, "{\"message\":\"Not Found\"}"); return; }
+                    var name = rest[..slash];
+                    var rel = Uri.UnescapeDataString(rest[(slash + 1)..]);
+                    Dictionary<string, string>? files;
+                    _catalog.TryGetValue(name, out files);
+                    if (files == null || !files.TryGetValue(rel, out var content))
+                    {
+                        Respond(ctx, 404, "{\"message\":\"Not Found\"}");
+                        return;
+                    }
+                    if (mode == SmStubMode.BadPayload) content += "tampered";
+                    Respond(ctx, 200, content, "text/plain; charset=utf-8");
+                    return;
+                }
+                Respond(ctx, 404, "{\"message\":\"Not Found\"}");
+            }
+            catch
+            {
+                try { ctx.Response.Abort(); } catch { /* 响应已断 */ }
+            }
+        }
+
+        private static void Respond(System.Net.HttpListenerContext ctx, int status, string body, string contentType = "application/json; charset=utf-8")
+        {
+            try
+            {
+                ctx.Response.StatusCode = status;
+                ctx.Response.ContentType = contentType;
+                var bytes = Encoding.UTF8.GetBytes(body);
+                ctx.Response.ContentLength64 = bytes.Length;
+                ctx.Response.OutputStream.Write(bytes, 0, bytes.Length);
+            }
+            finally
+            {
+                try { ctx.Response.Close(); } catch { /* 连接已断 */ }
+            }
         }
     }
 }
