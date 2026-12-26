@@ -28,6 +28,7 @@ public sealed partial class StacksPage : PageBase
     private string? _marketFilterLayer;      // null = 全部层
     private bool _syncingMarketFilter;       // 重建筛选控件期间不理会 SelectionChanged
     private bool _installingMissing;
+    private bool _installingAll;
 
     public StacksPage()
     {
@@ -47,6 +48,8 @@ public sealed partial class StacksPage : PageBase
         StacksTitle.Text = S("PageStacks.Title");
         StacksNewBtn.Content = S("PageStacks.NewBtn");
         ToolTipService.SetToolTip(StacksNewBtn, S("PageStacks.NewBtn"));
+        StacksInstallAllBtn.Content = S("PageStacks.InstallAllBtn");
+        ToolTipService.SetToolTip(StacksInstallAllBtn, S("PageStacks.InstallAllBtn"));
         StacksSettingsLink.Content = S("PageStacks.CheckEngineSettings");
         StacksTabInstalled.Content = S("PageStacks.TabInstalled");
         StacksTabMarket.Content = S("PageStacks.TabMarket");
@@ -152,6 +155,58 @@ public sealed partial class StacksPage : PageBase
             _installingMissing = false;
         }
         if (ok) await ReloadInstalledAsync();
+    }
+
+    // 「安装全部官方栈」：一次把广场里尚未安装的官方栈按序装进本地栈库（旧版内置/残留不再需要逐个点安装；
+    // 本地已有同名自建栈的会按服务端 E-STK-6 跳过并计入失败，不影响其余栈）。
+    private async void OnInstallAllOfficialClick(object sender, RoutedEventArgs e)
+    {
+        if (_installingAll) return;
+        _installingAll = true;
+        StacksInstallAllBtn.IsEnabled = false;
+        StacksInstallAllBtn.Content = S("PageStacks.InstallAllRunning");
+        try
+        {
+            var market = await Api.GetStackMarketAsync();
+            var targets = (market.Stacks ?? new List<StackMarketItem>())
+                .Where(s => s.Tier == "official" && !s.Installed && !string.IsNullOrEmpty(s.Name))
+                .ToList();
+            if (targets.Count == 0)
+            {
+                ShowMsg(MsgBar, InfoBarSeverity.Informational, S("PageStacks.InstallAllNone"), autoClose: true);
+                return;
+            }
+            var okCount = 0;
+            var failures = new List<string>();
+            foreach (var t in targets)
+            {
+                try
+                {
+                    await Api.InstallStackAsync(t.Name!);
+                    okCount++;
+                }
+                catch (Exception ex)
+                {
+                    failures.Add($"{t.Name}: {ActionFailureText(ex, "安装全部官方栈")}"); // i18n-ignore: 诊断日志（不上屏）
+                }
+            }
+            if (failures.Count == 0)
+                ShowMsg(MsgBar, InfoBarSeverity.Success, S("PageStacks.InstallAllDone", okCount), autoClose: true);
+            else
+                ShowMsg(MsgBar, InfoBarSeverity.Error, S("PageStacks.InstallAllPartial", okCount, failures.Count, failures[0]), autoClose: false);
+        }
+        catch (Exception ex)
+        {
+            ShowMsg(MsgBar, InfoBarSeverity.Error, ActionFailureText(ex, "安装全部官方栈")); // i18n-ignore: 诊断日志（不上屏）
+        }
+        finally
+        {
+            _installingAll = false;
+            StacksInstallAllBtn.IsEnabled = true;
+            StacksInstallAllBtn.Content = S("PageStacks.InstallAllBtn");
+            await ReloadInstalledAsync();
+            if (_marketLoaded) await LoadMarketAsync(refresh: false);
+        }
     }
 
     // ---- 分段切换（D-SM-12.1） ----

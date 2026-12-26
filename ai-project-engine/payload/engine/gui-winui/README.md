@@ -6,7 +6,7 @@ Windows 客户端：全原生 XAML 应用（WebView2 承载页已随第一期骨
 功能模块区设计 `engine/design/engine-gui-project-modules/00-decisions.md`（D-PM-1~13，WinUI 实施记录同目录 12 号）。
 版本检查与启动失败分因设计 `engine/design/engine-gui-update-check/00-decisions.md`（D-UC-1~15，WinUI 实施记录同目录 12 号）。
 **P2–P6 交付总览与逐期真机验收清单：同目录 `29-summary-p2-p6.md`**（Gate 2 四轮终态 PASS）。
-发布主产物已于 v1.1.0 切换到本客户端，并走独立版本线：版本真源 = 本目录 `EngineGuiWinUI.csproj` 的 `<Version>`（当前 1.2612.3.1），
+发布主产物已于 v1.1.0 切换到本客户端，并走独立版本线：版本真源 = 本目录 `EngineGuiWinUI.csproj` 的 `<Version>`（当前 1.2612.3.2），
 `client-v*` tag（`client-vA.YYMM.C.D`）生成正式 Release，`main` 推送与手动触发只构建并上传 Actions 构建产物（不建 Release，见 `RELEASING.md`）；
 Tauri 壳（`engine/gui/src-tauri/`）已于 2026-12-21 移除，Vue 浏览器工作台已于 2026-12-25 退役（`engine/gui/src`、构建配置与仅前端测试一并删除）；`engine/gui/` 只保留本机服务 `server.js` + `lib/**`。
 
@@ -370,8 +370,9 @@ CommunityToolkit.Mvvm 8.4.0 的 Roslyn 分析器变体不对，见 15-design-p6.
   `ZH_NATIVE_ONLY`（zh 原生独有的键 en 自由）。R5/R6 原先读 Vue 字典，Vue 浏览器客户端 2026-12-25 退役后改读
   `tools/vue-lang-baseline/{zh-CN,en}.mjs` 冻结快照（15-design-p6.md §4.7 的 R-13 兑现），14 条规则不变。
 - engine-stack-market 本批（D-SM-15）：69 行（62 新增 + 7 改值）、删 7 旧键，键数 530 → **585 键成对**；`ZH_NATIVE_ONLY`
-  再追加 **67 条**（`PageStacks.MarketRefresh` 走 R6 快照不列白名单）；`KEY_PREFIX` 追加 `StackMarket`；`check-res-keys.mjs`
-  实跑输出 `双语串表校验通过（v2）：585 键成对 · 14 条规则通过`。
+  再追加 **67 条**（`PageStacks.MarketRefresh` 走 R6 快照不列白名单）；`KEY_PREFIX` 追加 `StackMarket`。
+  2026-12-26 /fix 增「安装全部官方栈」5 条原生键（`PageStacks.InstallAll*`，追加 `ZH_NATIVE_ONLY` 5 条），
+  当前 **590 键成对**；`check-res-keys.mjs` 实跑输出 `双语串表校验通过（v2）：590 键成对 · 14 条规则通过`。
 
 ## 实施期根因修复（元素级冒烟抓获，02-impl-pages.md §6）
 

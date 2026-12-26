@@ -564,10 +564,10 @@ function atomicWriteJson(file, payload) {
   }
 }
 
-// 生成器契约版本：v3 = 括号标层解析 + layer/related passthrough（v2 时代 layer 恒「业务域」单层）。
+// 生成器契约版本：v4 = 跳过 ~~退役/移除~~ 的域与对象 + 括号标层解析 + layer/related passthrough（v2 时代 layer 恒「业务域」单层；v3 时代未过滤退役域）。
 // 落盘文件 _generated.version < GENERATOR_VERSION → 视为旧产物自动重合成升级（手编文件无 _generated 不受影响）。
 // 生成器逻辑变更时 bump 此常量一处即可（升级路径全部收敛在 moduleDocsFor）。
-const GENERATOR_VERSION = 3;
+const GENERATOR_VERSION = 4;
 
 function moduleDocsFor(projectRoot, profileName) {
   const file = profileDocCenterPath(projectRoot, profileName);

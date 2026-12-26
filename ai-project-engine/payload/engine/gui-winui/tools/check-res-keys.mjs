@@ -215,6 +215,12 @@ const ZH_NATIVE_ONLY = {
   'AddWiz.CatalogFailed': 'engine-stack-market 00-decisions D-SM-15（原生独有；Vue 客户端已退役）',
   'AddWiz.LegacyStack': 'engine-stack-market 00-decisions D-SM-15（原生独有；Vue 客户端已退役）',
   'PageStacks.TabInstalled': 'engine-stack-market 00-decisions D-SM-15（原生独有；Vue 客户端已退役）',
+  // 2026-12-26 /fix：安装全部官方栈（一键迁移旧版内置/批量安装官方栈；原生独有）
+  'PageStacks.InstallAllBtn': '2026-12-26 /fix 批量安装官方栈（原生独有；Vue 客户端已退役）',
+  'PageStacks.InstallAllRunning': '2026-12-26 /fix 批量安装官方栈（原生独有；Vue 客户端已退役）',
+  'PageStacks.InstallAllDone': '2026-12-26 /fix 批量安装官方栈（原生独有；Vue 客户端已退役）',
+  'PageStacks.InstallAllNone': '2026-12-26 /fix 批量安装官方栈（原生独有；Vue 客户端已退役）',
+  'PageStacks.InstallAllPartial': '2026-12-26 /fix 批量安装官方栈（原生独有；Vue 客户端已退役）',
   'PageStacks.TabMarket': 'engine-stack-market 00-decisions D-SM-15（原生独有；Vue 客户端已退役）',
   'PageStacks.MarketSearchPlaceholder': 'engine-stack-market 00-decisions D-SM-15（原生独有；Vue 客户端已退役）',
   'PageStacks.MarketLayerAll': 'engine-stack-market 00-decisions D-SM-15（原生独有；Vue 客户端已退役）',

@@ -182,3 +182,38 @@ test('领域快照 e2e：rich（domain-model+data-model）/fallback/none 三态'
     await new Promise((resolve) => server.close(resolve));
   }
 });
+
+test('领域快照：domain-model 里 ~~划除~~ / 退役 / 移除 的域与对象不进快照（领域视图不出旧域卡）', () => {
+  const core = require('../../cli/lib/core');
+  const domains = require('../lib/domains');
+  domains.bindCore(core);
+  const dir = mkRepo();
+  write(path.join(dir, 'profiles/demo/workspace/02-detailed/prd/domain-model.md'), `# Demo 领域模型（DDD）
+
+## 1. 业务域清单与分层
+
+| 上下文 | 领域分层 | 聚合根 | 核心职责 | 关联上下文 |
+|---|---|---|---|---|
+| 账号域 | 通用域（平台） | 账号 Account | 注册登录 | 全部域 |
+| ~~渠道偏好域~~（退役 v1.3） | 基础数据域 | ~~渠道偏好 ChannelPreference~~ | ~~渠道偏好~~ | — |
+| ~~AI 网关域~~（退役 v1.3） | 通用域（平台） | ~~生成任务 GenerationTask~~ | ~~网关~~ | — |
+
+## 2. 账号域领域对象清单
+
+| 对象 | 分类 | 所属域 | 核心业务字段 | 备注 |
+|---|---|---|---|---|
+| 账号 Account | 聚合根 | 账号域 | 登录名 | — |
+| ~~渠道偏好 ChannelPreference~~（移除 v1.3） | 聚合根（薄） | 渠道偏好域 | 默认渠道 | 表删除 |
+| 生成任务 GenerationTask（网关视角）（退役 v1.3） | 聚合根 | AI 网关域 | 状态 | 网关移除 |
+| 用量记录 UsageRecord（历史只读 v1.3） | 实体 | AI 网关域 | token 用量 | 历史只读 |
+| **个人 API token ApiToken（新增 v1.3）** | 聚合根 | 账号域 | token 哈希 | 新增 |
+`);
+  const snap = domains.snapshot(dir);
+  assert.ok(Array.isArray(snap.domains));
+  assert.deepStrictEqual(snap.domains.map((d) => d.context), ['账号域']);
+  assert.ok(!snap.domains.some((d) => /~~|退役|移除/.test(d.context)));
+  assert.ok(snap.aggregates.some((a) => a.name === '账号 Account'));
+  assert.ok(!snap.aggregates.some((a) => /~~|退役|移除/.test(a.name) || /渠道偏好|AI 网关/.test(a.domain)));
+  assert.ok(!snap.objects.some((o) => /~~|退役|移除/.test(o.name) || /渠道偏好|AI 网关/.test(o.domain)));
+  assert.ok(!snap.regions.some((r) => /~~|退役|移除/.test(r.context)));
+});

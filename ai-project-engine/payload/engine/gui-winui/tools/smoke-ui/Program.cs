@@ -99,7 +99,7 @@
 //      「（子实体）」括注与「下属」行标签同灰阶（缺陷 5）；切浅色后非当前域切域钮文字区 minLum<150、
 //      切回主题复原（缺陷 4）。--p4only（反向验证专用）：预写隔离 settings.json
 //      onboarded=true 跳过 A–N 与 P3 段直接跑 S，夹具全部自行孵化。
-//   ---- engine-stack-market（SM-01…SM-16；00-decisions v1.5 D-SM-17.4；「上屏」= 元素在树上且文本正确，
+//   ---- engine-stack-market（SM-01…SM-17；00-decisions v1.5 D-SM-17.4；「上屏」= 元素在树上且文本正确，
 //   「消失」= 已从树上消失，「回读」= 服务端状态核对；接在 UC 之后全量跑在最后；--smonly 反向验证专用）----
 //   SM. 技术栈广场与本地栈库（夹具：隔离 home 本地栈库三夹具栈由 Main 的 SeedHomeStacks 播种；sm-old 0.9.0 由
 //      SM 段自播；本地 StackMarketStub（HttpListener，StartShell 注入 APE_STACKS_BASE_URL，默认空 index；SM 段按需
@@ -310,7 +310,7 @@ internal static class Program
     private static bool _osOnly; // --osonly：反向验证专用，跳过前面七期直接跑 OS（预写 onboarded=true + defaultParentDir=<home>\os-projects + lang=zh-CN）
     private static bool _ucOnly; // --uconly：反向验证专用，跳过前面八期直接跑 UC（预写 onboarded=true + defaultParentDir=<home>\uc-projects + lang=zh-CN）
     private static bool _pfOnly; // --pfonly：反向验证专用，跳过前面各期直接跑 PF（自绘顶栏：品牌标题+顶栏主题钮；窗格脚部收起态引擎信息行隐藏；预写 onboarded=true + defaultParentDir=<home>\pf-projects + lang=zh-CN）
-    private static bool _smOnly; // --smonly：反向验证专用，跳过既有各段直接跑 SM 段（技术栈广场 SM-01…SM-16；engine-stack-market D-SM-17.4；预写 onboarded=true + defaultParentDir=<home>\sm-projects + lang=zh-CN）
+    private static bool _smOnly; // --smonly：反向验证专用，跳过既有各段直接跑 SM 段（技术栈广场 SM-01…SM-17；engine-stack-market D-SM-17.4；预写 onboarded=true + defaultParentDir=<home>\sm-projects + lang=zh-CN）
     private static int _p5Cycle; // --p5cycle N：布局环压力段（隐含 --p5only）——栈详情「打开→编辑→追加→保存→重开」跑 N 轮，每步核对壳进程存活
     private static string? _dbgOut; // --dbgout <文件>：以调试器身份拉起壳，把壳进程的原生调试输出（WinUI 布局环追踪等）落文件，ShellDebugger.cs
     private static int _port;
@@ -472,7 +472,7 @@ internal static class Program
         }
         if (_envNotCovered > 0)
             Console.WriteLine($"说明：{_envNotCovered} 处真实鼠标断言因当前桌面锁屏未执行——按不覆盖登记（不计 ok/fail；见上方 [info] 行，解屏后仍走原断言）。");
-        Console.WriteLine("smoke-ui 通过：窗口标题/左侧导航窗格（无菜单栏·自绘顶栏的品牌标题与主题切换钮·脚部引擎信息行）/「项目」页头新建入口（强调色分体按钮·下拉直达手动表单·窗格收起后仍在）/首启向导三步/列表空态文案/设置主题选项卡文字/关于关键行/入口进添加页/非空列表卡片/列表铺满宽度 + 项目详情（进详情与返回·页头·锚点胶囊·落后尾注与升级横幅·流水线三态与复制·历史首行与展开更多·check/doctor/sync/off 报告与 E-07 修复·确认框消失·激活区与链内·门禁拒绝·备注·改绑·重新激活·不可读/项目不存在/引擎不可用） + 文档中心（胶囊与分区上屏·文档树与回读·阅读与不可编辑·渲染样例逐块·链接四路·搜索命中无命中静默·反链两列与条目打开·编辑保存逐字回读·放弃确认两路·树点击确认·超限错误条·空文档态·不可读不发请求·引擎不可用分区级） + 领域视图（L1 全景与依赖图·钻取与 L1 消失·对象清单与鱼骨肋卡·聚合根实体卡展开收起·切域大仓域·返回全景·极简域空面板·空态三路·不可读行·胶囊「领域」·页面导航与胶囊滚回·引擎失效刷新内容不动·验收缺陷像素回归：域卡/层框配色与相邻异色·主干卡蓝渐变·两图顶部带无幻影线·括注灰字·浅色切域条可见） + 技术栈与向导（页签与列表卡=回读·栈详情四态与文件树逐行·真渲染与编辑保存逐字·放弃确认·正文链接三路·添加页双模式与孵化全链路三连·使用方联动·新建栈向导两步与创建回读·未注册注册·空态与引擎不可用；想法导入 H 段按设计条款不覆盖——发布形态下导入文件选择器不弹，产品缺陷已登记上报） + en 通道（首启向导 en 重启后逐字·切 en 原元素消失与设置/列表/关于/添加页 en 精确·语言三钮与服务端 lang 回读·NavBadge 半角括注·详情页四枚胶囊·栈页与栈详情页头·泄漏扫描 0·越界扫描 0·版本落后卡尾注与升级横幅 en·升级被拒括注·持久化重启仍 en·对称回切 zh/auto） + 版本检查与启动失败分因（UC-01…UC-15 纯函数·404 静默与 30 分钟缓存·手动检查·新客户端过滤与壳层提示关闭·引擎落后·两线都新·分页 Link·检查中防重入·限流/坏 JSON·下载 URL 回退·启动自动检查·en 逐字与泄漏/越界 0·缺 engine-root 与缺 Node 两类启动失败文案） + 技术栈广场（SM-01…SM-16 两分段与已安装卡芯片·广场列表与搜索层筛·安装/更新与失败态·广场详情与只读预览·已安装详情只读与编辑边界·删除本地自建/官方/被引用拒绝·缺栈提示四处与一键安装·en 通道逐字与泄漏越界 0·收尾）全部成立。");
+        Console.WriteLine("smoke-ui 通过：窗口标题/左侧导航窗格（无菜单栏·自绘顶栏的品牌标题与主题切换钮·脚部引擎信息行）/「项目」页头新建入口（强调色分体按钮·下拉直达手动表单·窗格收起后仍在）/首启向导三步/列表空态文案/设置主题选项卡文字/关于关键行/入口进添加页/非空列表卡片/列表铺满宽度 + 项目详情（进详情与返回·页头·锚点胶囊·落后尾注与升级横幅·流水线三态与复制·历史首行与展开更多·check/doctor/sync/off 报告与 E-07 修复·确认框消失·激活区与链内·门禁拒绝·备注·改绑·重新激活·不可读/项目不存在/引擎不可用） + 文档中心（胶囊与分区上屏·文档树与回读·阅读与不可编辑·渲染样例逐块·链接四路·搜索命中无命中静默·反链两列与条目打开·编辑保存逐字回读·放弃确认两路·树点击确认·超限错误条·空文档态·不可读不发请求·引擎不可用分区级） + 领域视图（L1 全景与依赖图·钻取与 L1 消失·对象清单与鱼骨肋卡·聚合根实体卡展开收起·切域大仓域·返回全景·极简域空面板·空态三路·不可读行·胶囊「领域」·页面导航与胶囊滚回·引擎失效刷新内容不动·验收缺陷像素回归：域卡/层框配色与相邻异色·主干卡蓝渐变·两图顶部带无幻影线·括注灰字·浅色切域条可见） + 技术栈与向导（页签与列表卡=回读·栈详情四态与文件树逐行·真渲染与编辑保存逐字·放弃确认·正文链接三路·添加页双模式与孵化全链路三连·使用方联动·新建栈向导两步与创建回读·未注册注册·空态与引擎不可用；想法导入 H 段按设计条款不覆盖——发布形态下导入文件选择器不弹，产品缺陷已登记上报） + en 通道（首启向导 en 重启后逐字·切 en 原元素消失与设置/列表/关于/添加页 en 精确·语言三钮与服务端 lang 回读·NavBadge 半角括注·详情页四枚胶囊·栈页与栈详情页头·泄漏扫描 0·越界扫描 0·版本落后卡尾注与升级横幅 en·升级被拒括注·持久化重启仍 en·对称回切 zh/auto） + 版本检查与启动失败分因（UC-01…UC-15 纯函数·404 静默与 30 分钟缓存·手动检查·新客户端过滤与壳层提示关闭·引擎落后·两线都新·分页 Link·检查中防重入·限流/坏 JSON·下载 URL 回退·启动自动检查·en 逐字与泄漏/越界 0·缺 engine-root 与缺 Node 两类启动失败文案） + 技术栈广场（SM-01…SM-17 两分段与已安装卡芯片·广场列表与搜索层筛·安装/更新与失败态·广场详情与只读预览·已安装详情只读与编辑边界·删除本地自建/官方/被引用拒绝·缺栈提示四处与一键安装·en 通道逐字与泄漏越界 0·收尾）全部成立。");
         return 0;
     }
 
@@ -13787,13 +13787,14 @@ internal static class Program
     //   SM-13 一键安装失败（stub 404/500 → InfoBar 短句、按钮恢复、无半装目录）
     //   SM-14 已安装段离线不受广场失败影响
     //   SM-15 en 通道（两分段 / 广场卡 / 详情 / 删除确认 / 缺栈提示 en 逐字、泄漏/越界扫描 0、切回中文）
+    //   SM-17 一键安装全部官方栈（新官方栈 sm-bulk 未装 → 点 StacksInstallAllBtn → InstallAllDone、落库、卡出现）
     //   SM-16 收尾（停 stub、按 PID 清理、恢复设置、验证 D:\Project 无 p5-smoke-* 等泄漏）
     // =====================================================================================================================
 
     private static readonly string[] SMRows =
     {
         "SM-01", "SM-02", "SM-03", "SM-04", "SM-05", "SM-06", "SM-07", "SM-08",
-        "SM-09", "SM-10", "SM-11", "SM-12", "SM-13", "SM-14", "SM-15", "SM-16",
+        "SM-09", "SM-10", "SM-11", "SM-12", "SM-13", "SM-14", "SM-15", "SM-17", "SM-16",
     };
 
     private const string SmNewName = "sm-new";
@@ -13841,7 +13842,7 @@ internal static class Program
         var sw = Stopwatch.StartNew();
         var ok0 = _newOk;
         var fail0 = _newFail;
-        Info("SM 段开始（技术栈广场 SM-01…SM-16，engine-stack-market D-SM-17.4）…");
+        Info("SM 段开始（技术栈广场 SM-01…SM-17，engine-stack-market D-SM-17.4）…");
         if (_aborted)
         {
             foreach (var id in SMRows)
@@ -13860,6 +13861,7 @@ internal static class Program
         Guard("SM-08…SM-11 已安装详情与删除", SegSmInstalledAndRemove);
         Guard("SM-12…SM-14 缺栈提示与一键安装", SegSmMissing);
         Guard("SM-15 en 通道", () => SegSmEn(automation));
+        Guard("SM-17 一键安装全部官方栈", SegSmInstallAll);
         Guard("SM-16 收尾", SegSmFinish);
         Info($"SM 段结束：过 {_newOk - ok0}，败 {_newFail - fail0}，用时 {sw.Elapsed.TotalSeconds:F0}s");
     }
@@ -15022,6 +15024,47 @@ internal static class Program
         r.Done();
     }
 
+    // ---- SM-17：一键安装全部官方栈 ----
+
+    private static void SegSmInstallAll()
+    {
+        if (!GoStacksPage() || !ClickIdU("StacksTabInstalled")) { SmAbort("SM-17", "回技术栈页已安装段失败"); return; }
+        WaitFor(() => FindId("StacksGrid"), 10000);
+        StackMarketStub.SetMode(SmStubMode.NormalExtra);
+        StackMarketStub.Reset();
+        var warm = Api("GET", "api/stack-market?refresh=1");
+        var targets = JArr(warm.Root, "stacks")
+            .Where(e => JStr(e, "tier") == "official" && !JBool(e, "installed") && JStr(e, "name").Length > 0)
+            .Select(e => JStr(e, "name")).ToList();
+        var btn = WaitFor(() => FindId("StacksInstallAllBtn"), 8000);
+        var btnBefore = btn != null && SafeName(btn) == L("PageStacks.InstallAllBtn") && IsEnabled(btn) == true;
+        CloseBarIfOpen("StacksMsgBar");
+        var clicked = btn != null && TryInvoke(btn);
+        var wantToast = L("PageStacks.InstallAllDone", targets.Count);
+        var toast = WaitBarMsg("StacksMsgBar", 30000);
+        var bulkInstalled = WaitUntil(() =>
+            File.Exists(Path.Combine(_stacksDir, "sm-bulk", "profile.yaml"))
+            && JStr(InstalledMeta("sm-bulk"), "source") == "official", 15000);
+        var cardAfter = WaitUntil(() => FindAllById("StacksCard").Any(c => SafeName(c) == "sm-bulk"), 15000);
+        var btnAfter = WaitUntil(() =>
+        {
+            var b = FindId("StacksInstallAllBtn");
+            return b != null && SafeName(b) == L("PageStacks.InstallAllBtn") && IsEnabled(b) == true;
+        }, 8000);
+        var reqs = StackMarketStub.Snapshot();
+        var reqOk = reqs.Any(q => q.Path == "/stacks/sm-bulk/profile.yaml") && reqs.All(q => !q.HasAuthorization);
+        var r = new Row("SM-17", "一键安装全部官方栈（stub NormalExtra：新官方栈 sm-bulk 未装、其余已装/社区栈跳过）：点 StacksInstallAllBtn → 成功消息条 = PageStacks.InstallAllDone 代安装数；sm-bulk 落本地栈库且 installed.json source=official；已安装段出现 sm-bulk 卡；按钮恢复 = PageStacks.InstallAllBtn 可点；stub 收到 sm-bulk 文件请求且无 Authorization");
+        r.Is("一键安装按钮文案且可点", btnBefore, $"name=「{SmName(btn)}」enabled={IsEnabled(btn)}");
+        r.Is("目标含 sm-bulk", targets.Contains("sm-bulk"), ListDesc("targets", targets));
+        r.Is("点了安装全部", clicked, "StacksInstallAllBtn 不在或点不动");
+        r.Eq("成功消息条", toast, wantToast);
+        r.Is("sm-bulk 落库且 source=official", bulkInstalled, $"exists={File.Exists(Path.Combine(_stacksDir, "sm-bulk", "profile.yaml"))} source=「{JStr(InstalledMeta("sm-bulk"), "source")}」");
+        r.Is("已安装段出现 sm-bulk 卡", cardAfter, ListDesc("卡", FindAllById("StacksCard").Select(SafeName).ToList()));
+        r.Is("按钮恢复且可点", btnAfter, $"name=「{SmName(FindId("StacksInstallAllBtn"))}」enabled={IsEnabled(FindId("StacksInstallAllBtn"))}");
+        r.Is("stub 收到 sm-bulk 文件请求且无 Authorization", reqOk, ListDesc("paths", reqs.Select(q => q.Path).ToList()));
+        r.Done();
+    }
+
     // ---- SM-16：收尾 ----
 
     private static void SegSmFinish()
@@ -15237,6 +15280,34 @@ internal static class Program
         ["skills/backend-specs/SKILL.md"] = "---\nname: backend-specs\n---\n\n# Sm New 后端规约（backend-specs）\n\n广场安装夹具技能。\n",
     };
 
+    private static Dictionary<string, string> FixtureSmBulkFiles() => new(StringComparer.Ordinal)
+    {
+        ["profile.yaml"] =
+            "apiVersion: 1\n" +
+            "profile:\n" +
+            "  name: sm-bulk\n" +
+            "  type: techstack\n" +
+            "  title: Sm Bulk 栈（批量安装夹具）\n" +
+            "  depends: []\n" +
+            "  description: 技术栈广场批量安装官方栈夹具\n" +
+            "  author: xyztony999\n" +
+            "  maintainers: [xyztony999]\n" +
+            "  version: 1.0.0\n" +
+            "  tier: official\n" +
+            "\n" +
+            "stack:\n" +
+            "  layers: [backend]\n" +
+            "  requires_env: []\n" +
+            "\n" +
+            "assets:\n" +
+            "  rules:\n" +
+            "    - rules/backend-rules.md\n" +
+            "  skills:\n" +
+            "    - skills/backend-specs\n",
+        ["rules/backend-rules.md"] = "# Sm Bulk 后端规则（backend-rules）\n\n- 批量安装夹具规则\n",
+        ["skills/backend-specs/SKILL.md"] = "---\nname: backend-specs\n---\n\n# Sm Bulk 后端规约（backend-specs）\n\n批量安装夹具技能。\n",
+    };
+
     private static Dictionary<string, string> FixtureSmIncompatFiles() => new(StringComparer.Ordinal)
     {
         ["profile.yaml"] =
@@ -15385,7 +15456,7 @@ internal static class Program
     // NormalDetail=Normal + sm-detail（SM-07 广场详情安装用，避免把 SM-02 的 4 条口径弄花）；
     // Fail500=上游 500；FileFail500=index 正常（NormalDetail 5 条）但文件下载 500（SM-13 一键安装 502 失败用）；
     // Slow=延迟 1500ms；BadPayload=文件字节篡改（校验和错）；BadIndexPath=索引路径穿越条目。
-    private enum SmStubMode { Empty, Normal, NormalDetail, Fail500, FileFail500, Slow, BadPayload, BadIndexPath }
+    private enum SmStubMode { Empty, Normal, NormalDetail, NormalExtra, Fail500, FileFail500, Slow, BadPayload, BadIndexPath }
 
     private sealed record SmStubRequest(string Method, string Path, string Query, string UserAgent, bool HasAuthorization, string Accept);
 
@@ -15400,6 +15471,7 @@ internal static class Program
         private static Dictionary<string, Dictionary<string, string>> _catalog = new(StringComparer.Ordinal);
         private static string _normalIndex = "";
         private static string _normalDetailIndex = "";
+        private static string _normalExtraIndex = "";
 
         public static string BaseUrl { get; private set; } = "";
         public static bool IsRunning => _running;
@@ -15460,6 +15532,7 @@ internal static class Program
                 ["sm-new"] = FixtureSmNewFiles(),
                 ["sm-incompat"] = FixtureSmIncompatFiles(),
                 ["sm-detail"] = FixtureSmDetailFiles(),
+                ["sm-bulk"] = FixtureSmBulkFiles(),
             };
             object Entry(string name, string title, string description, string author, string[] maintainers, string version, string tier, string? minEngine, string[] layers, string[] requiresEnv) =>
                 new Dictionary<string, object?>
@@ -15500,6 +15573,14 @@ internal static class Program
                 ["stacks"] = stacks.Append(detailEntry).ToArray(),
             };
             _normalDetailIndex = JsonSerializer.Serialize(indexDetail, new JsonSerializerOptions { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
+            var bulkEntry = Entry("sm-bulk", "Sm Bulk 栈（批量安装夹具）", "技术栈广场批量安装官方栈夹具", "xyztony999", new[] { "xyztony999" }, "1.0.0", "official", "1.0.0", new[] { "backend" }, Array.Empty<string>());
+            var indexExtra = new Dictionary<string, object?>
+            {
+                ["schemaVersion"] = 1,
+                ["repo"] = "xyztony999/ai-project-engine-stacks",
+                ["stacks"] = stacks.Append(bulkEntry).ToArray(),
+            };
+            _normalExtraIndex = JsonSerializer.Serialize(indexExtra, new JsonSerializerOptions { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
         }
 
         private static void Loop()
@@ -15561,7 +15642,13 @@ internal static class Program
                         Respond(ctx, 200, bad);
                         return;
                     }
-                    Respond(ctx, 200, mode is SmStubMode.NormalDetail or SmStubMode.FileFail500 ? _normalDetailIndex : _normalIndex);
+                    var indexBody = mode switch
+                    {
+                        SmStubMode.NormalDetail or SmStubMode.FileFail500 => _normalDetailIndex,
+                        SmStubMode.NormalExtra => _normalExtraIndex,
+                        _ => _normalIndex,
+                    };
+                    Respond(ctx, 200, indexBody);
                     return;
                 }
                 if (path.StartsWith("/stacks/", StringComparison.Ordinal))

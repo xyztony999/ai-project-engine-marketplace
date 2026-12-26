@@ -67,6 +67,10 @@ const colOf = (header, kw) => header.findIndex((h) => h.includes(kw));
 const cell = (row, i) => (i >= 0 && i < row.length ? row[i] : '');
 const clip = (s, n) => (String(s || '').length > n ? `${String(s || '').slice(0, n)}…` : String(s || ''));
 
+// 退役/移除的域与对象：设计文档用 ~~划除~~ + 「（退役/移除 vX）」保留历史注记；领域视图只呈现现行模型，解析时跳过。
+const retiredMarkup = (s) => /~~|退役|移除/.test(String(s || ''));
+const domainKey = (s) => String(s || '').replace(/~~/g, '').replace(/[（(][^）)]*[）)]/g, '').trim();
+
 // 对象去重：精确同名 + **词元重叠**（中英混名——「素材 Asset」与映射对合成短名「Asset」是同一对象）。
 // 合并策略：fields/note 取更长者、tables 并集、name 取更完整（更长）者
 function tokensOf(name) {
@@ -133,6 +137,17 @@ function parseDomainModel(text) {
   }
   if (cur) tables.push(cur);
 
+  // 先收集被划除/标记退役的域（上下文单元格含 ~~ 或「退役/移除」），对象行按域一并跳过
+  const retiredDomains = new Set();
+  for (const t of tables) {
+    const h = t.header || [];
+    if (colOf(h, '上下文') < 0 || colOf(h, '聚合根') < 0) continue;
+    const c = colOf(h, '上下文');
+    for (const r of t.rows) {
+      if (retiredMarkup(cell(r, c))) retiredDomains.add(domainKey(cell(r, c)));
+    }
+  }
+
   for (const t of tables) {
     const header = t.header || [];
     const rows = t.rows.filter((r) => !r.every((c) => /^:?-{3,}:?$/.test(c)));
@@ -144,8 +159,10 @@ function parseDomainModel(text) {
       const duty = colOf(header, '职责');
       const rel = colOf(header, '关联');
       for (const r of rows) {
+        const context = cell(r, ctx);
+        if (retiredMarkup(context)) continue;
         out.domains.push({
-          context: cell(r, ctx), layer: cell(r, layer), aggregates: cell(r, aggCol),
+          context, layer: cell(r, layer), aggregates: cell(r, aggCol),
           responsibility: cell(r, duty), related: cell(r, rel),
         });
       }
@@ -164,8 +181,10 @@ function parseDomainModel(text) {
       for (const r of rows) {
         // 归属列缺失（该节无表格、靠节标题定域）时用节标题去尾缀
         const dom = cell(r, domain) || t.section.replace(/领域对象清单$/, '').trim();
+        const objName = cell(r, obj);
+        if (retiredMarkup(objName) || retiredMarkup(dom) || retiredDomains.has(domainKey(dom))) continue;
         const entry = {
-          name: cell(r, obj), kind: cell(r, verdict), domain: dom,
+          name: objName, kind: cell(r, verdict), domain: dom,
           relation: cell(r, relation), fields: cell(r, fields), enums: cell(r, enums),
           note: clip(cell(r, note), 400),
         };
@@ -192,6 +211,7 @@ function parseDataModel(text) {
       const domain = colOf(t.header, '归属');
       for (const r of t.rows) {
         if (!cell(r, verdict).includes('聚合根')) continue;
+        if (retiredMarkup(cell(r, obj)) || retiredMarkup(cell(r, domain))) continue;
         out.aggregates.push({ name: cell(r, obj), domain: cell(r, domain), verdict: cell(r, verdict), fields: '', note: '' });
       }
     }

@@ -32,7 +32,7 @@ scripts/gen-icon.mjs  品牌图标生成（产出 engine/brand/* 与 WinUI 客�
 pnpm install --frozen-lockfile               # 安装依赖（首次 / 锁文件变更后）
 pnpm start                                   # 起本机 API 服务（默认 http://127.0.0.1:47730）
 node engine/gui/server.js [--port 47730]     # 同上，可指定端口
-pnpm test                                    # node --test（92 例）
+pnpm test                                    # node --test（93 例）
 ```
 
 - 桌面客户端（WinUI）会自己拉起本机服务并做端口探活/复用；手动启动只用于开发调试与测试。
@@ -78,7 +78,7 @@ pnpm test                                    # node --test（92 例）
 2026-12-25 老客户端退役后，本目录只保留本机服务；WinUI 客户端（`engine/gui-winui/`）是唯一发布客户端。
 
 ```
-cd engine/gui && pnpm test    # node --test，92 例（API 契约层；与旧前端实现解耦）
+cd engine/gui && pnpm test    # node --test，93 例（API 契约层；与旧前端实现解耦）
 cd engine/cli && node --test  # 167 例（core 契约：doctor/check/组合激活/门禁 + stack/stack-store/stack-market/pipeline-generic）
 ```
 

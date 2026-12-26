@@ -59,13 +59,21 @@
                                 Margin="0,0,0,5"
                                 TextTrimming="CharacterEllipsis" />
                         </StackPanel>
-                        <Button
-                            x:Name="StacksNewBtn"
-                            AutomationProperties.AutomationId="StacksNewBtn"
+                        <StackPanel
                             Grid.Column="1"
-                            Style="{ThemeResource AccentButtonStyle}"
-                            Click="OnNewClick"
-                            VerticalAlignment="Center" />
+                            Orientation="Horizontal"
+                            Spacing="8"
+                            VerticalAlignment="Center">
+                            <Button
+                                x:Name="StacksInstallAllBtn"
+                                AutomationProperties.AutomationId="StacksInstallAllBtn"
+                                Click="OnInstallAllOfficialClick" />
+                            <Button
+                                x:Name="StacksNewBtn"
+                                AutomationProperties.AutomationId="StacksNewBtn"
+                                Style="{ThemeResource AccentButtonStyle}"
+                                Click="OnNewClick" />
+                        </StackPanel>
                     </Grid>
                 </Border>
 

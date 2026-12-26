@@ -29,6 +29,11 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
+; engine-stack-market（2026-12-26 /fix）：新版本不再内置技术栈（engine-root/profiles 已从发布闭包移除）；
+; 升级安装时清掉旧版本遗留的 engine-root\profiles，避免旧的「旧版内置」栈一直残留（新版本请到技术栈广场安装官方栈）。
+[InstallDelete]
+Type: filesandordirs; Name: "{app}\engine-root\profiles"
+
 [Files]
 Source: "{#PublishDir}\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion createallsubdirs
 

@@ -246,7 +246,7 @@ test('功能视图 funcview e2e：老契约按项目取数 + 生成器层标 + �
     assert.ok(!legacy.domains['旧域'], '旧版本产物不被逐字保留');
     assert.ok(Object.keys(legacy.domains).length >= 2, '按新契约重合成（含过滤后的域）');
     const onDisk = JSON.parse(fs.readFileSync(path.join(legacyDir, 'profiles/demo/doc-center.json'), 'utf8'));
-    assert.strictEqual(onDisk._generated.version, 3, '落盘文件已升级到当前生成器版本');
+    assert.strictEqual(onDisk._generated.version, 4, '落盘文件已升级到当前生成器版本');
 
     // ── 6c) 手编文件后 funcview 直读生效（用户痛点：项目会话改 doc-center.json 客户端不更新）──
     const edited = JSON.parse(manualJson);
