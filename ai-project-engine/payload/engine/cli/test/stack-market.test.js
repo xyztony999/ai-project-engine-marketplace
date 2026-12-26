@@ -172,9 +172,14 @@ test('search：stub 请求头（UA engine-cli / 无 Authorization）、过滤与
     assert.strictEqual(by['search-community'].compatible, false);
     assert.strictEqual(by['search-plain'].minEngineVerdict, 'compatible');
     assert.strictEqual(by['search-official'].installed, false);
+    // 引擎版本四段 A.YYMM.C.D 与三段 min_engine 比较（旧三段视同 D=0）
+    assert.strictEqual(market.minEngineVerdict('1.2612.3', '1.2612.3.1'), 'compatible');
+    assert.strictEqual(market.minEngineVerdict('1.2612.3', '1.2612.3.0'), 'compatible');
+    assert.strictEqual(market.minEngineVerdict('1.2612.4', '1.2612.3.9'), 'incompatible');
+    assert.strictEqual(market.minEngineVerdict('1.2701.1', '1.2701.1.0'), 'compatible');
     // 请求头：UA engine-cli/<version>、Accept */*、无 Authorization/Cookie
     for (const req of stub.state.requests) {
-      assert.match(req.headers['user-agent'], /^engine-cli\/\d+\.\d+\.\d+$/);
+      assert.match(req.headers['user-agent'], /^engine-cli\/\d+\.\d+\.\d+(?:\.\d+)?$/);
       assert.strictEqual(req.headers.authorization, undefined);
       assert.strictEqual(req.headers.cookie, undefined);
     }
@@ -609,4 +614,86 @@ test('非项目 cwd、不带 --root：search/install/update/remove 可正常运�
       process.chdir(prevCwd);
     }
   });
+});
+
+test('代理：环境代理下载/安装、NO_PROXY 与 Windows 系统代理串解析', async () => {
+  const envKeys = [
+    'HTTPS_PROXY', 'https_proxy', 'HTTP_PROXY', 'http_proxy', 'ALL_PROXY', 'all_proxy', 'NO_PROXY', 'no_proxy',
+    'APE_STACKS_DIR', 'APE_STACKS_BASE_URL', 'APE_ENGINE_ROOT',
+  ];
+  const saved = new Map(envKeys.map((k) => [k, process.env[k]]));
+  const stack = mkStack('proxy-stack', '1.0.0');
+  const index = mkIndex([stack]);
+  const files = allFiles([stack]);
+  const requests = [];
+  const proxyServer = http.createServer((req, res) => {
+    requests.push({ method: req.method, url: req.url, headers: req.headers });
+    let u;
+    try { u = new URL(req.url); } catch { res.writeHead(400); return res.end('bad proxy url'); }
+    const pathname = decodeURIComponent(u.pathname);
+    if (pathname === '/index.json') { res.writeHead(200, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify(index)); }
+    const file = files.get(pathname);
+    if (!file) { res.writeHead(404); return res.end('not found'); }
+    res.writeHead(200);
+    res.end(file);
+  });
+  await new Promise((resolve) => proxyServer.listen(0, '127.0.0.1', resolve));
+  const proxyPort = proxyServer.address().port;
+  const lib = fs.mkdtempSync(path.join(os.tmpdir(), 'engine-market-proxy-'));
+  try {
+    for (const k of envKeys) delete process.env[k];
+    process.env.APE_STACKS_DIR = lib;
+    process.env.APE_STACKS_BASE_URL = 'http://market.invalid';
+    // 非回环目标 + 带认证的本地 HTTP 代理：请求必须走代理（目标域名不可解析，直连必失败）
+    process.env.HTTP_PROXY = `http://proxy-user:proxy-pass@127.0.0.1:${proxyPort}`;
+    process.env.NO_PROXY = '';
+    market._resetIndexCache();
+    market._resetProxyCache();
+
+    let r = await runCli(['stack', 'search', 'proxy-stack', '--json']);
+    assert.strictEqual(r.code, 0, r.stdout + r.stderr);
+    let j = JSON.parse(r.stdout);
+    assert.deepStrictEqual(j.stacks.map((x) => x.name), ['proxy-stack']);
+    assert.strictEqual(j.base, 'http://market.invalid');
+    assert.ok(requests.some((q) => q.url === 'http://market.invalid/index.json'), JSON.stringify(requests.map((q) => q.url)));
+
+    r = await runCli(['stack', 'install', 'proxy-stack', '--json']);
+    assert.strictEqual(r.code, 0, r.stdout + r.stderr);
+    assert.strictEqual(JSON.parse(r.stdout).status, 'installed');
+    assert.match(fs.readFileSync(path.join(lib, 'proxy-stack/profile.yaml'), 'utf8'), /name: proxy-stack/);
+    assert.ok(requests.some((q) => q.url === 'http://market.invalid/stacks/proxy-stack/profile.yaml'));
+    const expectedAuth = `Basic ${Buffer.from('proxy-user:proxy-pass').toString('base64')}`;
+    assert.ok(requests.some((q) => q.headers['proxy-authorization'] === expectedAuth));
+    for (const q of requests) {
+      assert.ok(!('authorization' in q.headers), '不向目标/代理泄露 Authorization');
+      assert.ok(!('cookie' in q.headers), '不带 Cookie');
+    }
+
+    // 代理选择规则：HTTPS/HTTP 环境变量分离、回环直连、NO_PROXY（域名/后缀/端口）
+    process.env.HTTPS_PROXY = 'http://127.0.0.1:18080';
+    process.env.HTTP_PROXY = 'http://127.0.0.1:18081';
+    process.env.NO_PROXY = 'localhost,127.0.0.1,.internal.test,registry.test:8443';
+    const httpsProxy = market._resolveProxyForUrl('https://raw.githubusercontent.com/xyztony999/ai-project-engine-stacks/main/index.json');
+    assert.strictEqual(httpsProxy.proxy.hostname, '127.0.0.1');
+    assert.strictEqual(httpsProxy.proxy.port, 18080);
+    const httpProxy = market._resolveProxyForUrl('http://example.com/a');
+    assert.strictEqual(httpProxy.proxy.port, 18081);
+    assert.strictEqual(market._resolveProxyForUrl('http://127.0.0.1:47730/').proxy, null);
+    assert.strictEqual(market._resolveProxyForUrl('http://api.internal.test/x').reason, 'no_proxy');
+    assert.strictEqual(market._resolveProxyForUrl('http://registry.test:8443/x').proxy, null);
+    assert.strictEqual(market._resolveProxyForUrl('http://registry.test:9000/x').proxy.port, 18081);
+
+    // Windows 系统代理 ProxyServer 串（单地址 / 按协议分列）
+    assert.strictEqual(market._selectWindowsProxyUrl('127.0.0.1:10808', 'https:'), 'http://127.0.0.1:10808');
+    assert.strictEqual(market._selectWindowsProxyUrl('http=127.0.0.1:8080;https=127.0.0.1:8443', 'https:'), 'http://127.0.0.1:8443');
+    assert.strictEqual(market._selectWindowsProxyUrl('http=127.0.0.1:8080;https=127.0.0.1:8443', 'http:'), 'http://127.0.0.1:8080');
+    assert.strictEqual(market._selectWindowsProxyUrl('', 'https:'), '');
+  } finally {
+    for (const k of envKeys) {
+      if (saved.get(k) === undefined) delete process.env[k]; else process.env[k] = saved.get(k);
+    }
+    market._resetIndexCache();
+    market._resetProxyCache();
+    await new Promise((resolve) => proxyServer.close(resolve));
+  }
 });

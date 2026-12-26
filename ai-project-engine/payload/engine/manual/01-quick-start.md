@@ -35,7 +35,7 @@
 ```
 
 - 项目还没有 profile？→ [第 5 章：新项目接入](05-new-project.md)（向导或七步，一次接入长期复用）
-- 只想用引擎自带的技术栈规范跑代码生成？`/profile use --stacks <栈名>`（纯栈态，不需要业务 profile）
+- 只想用技术栈规范跑代码生成？先 `/stack install <栈名>`（或桌面客户端「技术栈广场」）装进本地栈库，再 `/profile use --stacks <栈名>`（纯栈态，不需要业务 profile）
 
 ## 4. 跑通第一次设计
 

@@ -12831,21 +12831,24 @@ internal static class Program
         _ucRealSettingsCaptured = true;
         r.Is("当前引擎版本夹具（settings.engineVersion）非空", _ucEngineVersion.Length > 0, $"读到=「{_ucEngineVersion}」");
 
-        // ---- 解析正反例 ----
+        // ---- 解析正反例（A.YYMM.C.D 四段；兼容旧三段） ----
         r.Is("TryParseClientTag(client-v1.2.0) → 1.2.0", UpdateCheckCore.TryParseClientTag("client-v1.2.0", out var v1) && v1.ToString() == "1.2.0", "解析不对");
-        r.Is("TryParseClientTag 容忍前导零（client-v01.02.3 → 1.2.3）", UpdateCheckCore.TryParseClientTag("client-v01.02.3", out var vp) && vp.ToString() == "1.2.3", "解析不对");
-        var badClient = new[] { "client-latest", "client-v1.2", "client-v1.2.0-rc.1", "client-v1.2.0+build", "client-v1.2.0.1", "v1.2.0", "client-v1.x.0", "", "client-v1.2.99999999999" };
+        r.Is("TryParseClientTag(client-v1.2612.3.1) → 1.2612.3.1", UpdateCheckCore.TryParseClientTag("client-v1.2612.3.1", out var v4) && v4.ToString() == "1.2612.3.1", "解析不对");
+        r.Is("TryParseClientTag 容忍前导零（client-v01.02.3.4 → 1.2.3.4）", UpdateCheckCore.TryParseClientTag("client-v01.02.3.4", out var vp) && vp.ToString() == "1.2.3.4", "解析不对");
+        var badClient = new[] { "client-latest", "client-v1.2", "client-v1.2.0-rc.1", "client-v1.2.0+build", "client-v1.2.0.1.2", "v1.2.0", "client-v1.x.0", "", "client-v1.2.99999999999" };
         var badClientHits = badClient.Where(t => UpdateCheckCore.TryParseClientTag(t, out _)).ToList();
         r.Is("TryParseClientTag 拒绝非法形态", badClientHits.Count == 0, ListDesc("误收", badClientHits));
         r.Is("TryParseEngineTag(v1.2.0) → 1.2.0", UpdateCheckCore.TryParseEngineTag("v1.2.0", out var ve) && ve.ToString() == "1.2.0", "解析不对");
-        var badEngine = new[] { "client-v1.2.0", "v1.2", "v1.2.0-rc.1", "v1.2.0.0", "1.2.0", "v1.x.0", "", "v1.2.99999999999" };
+        r.Is("TryParseEngineTag(v1.2612.3.1) → 1.2612.3.1", UpdateCheckCore.TryParseEngineTag("v1.2612.3.1", out var ve4) && ve4.ToString() == "1.2612.3.1", "解析不对");
+        var badEngine = new[] { "client-v1.2.0", "v1.2", "v1.2.0-rc.1", "v1.2.0.0.1", "1.2.0", "v1.x.0", "", "v1.2.99999999999" };
         var badEngineHits = badEngine.Where(t => UpdateCheckCore.TryParseEngineTag(t, out _)).ToList();
         r.Is("TryParseEngineTag 拒绝非法形态", badEngineHits.Count == 0, ListDesc("误收", badEngineHits));
-        r.Is("TryParseCurrentVersion 接受 1.2.0 / v1.2.0 / 01.2.0",
+        r.Is("TryParseCurrentVersion 接受三段与四段（1.2.0 / v1.2.0 / 1.2.0.1 / 01.02.3.4）",
             UpdateCheckCore.TryParseCurrentVersion("1.2.0", out var c1) && c1.ToString() == "1.2.0"
             && UpdateCheckCore.TryParseCurrentVersion("v1.2.0", out var c2) && c2.ToString() == "1.2.0"
-            && UpdateCheckCore.TryParseCurrentVersion("01.2.0", out var c3) && c3.ToString() == "1.2.0", "接受形态解析不符");
-        var badCur = new[] { "—", "client-v1.2.0", "1.2", "1.2.0-rc.1", "1.2.0+meta", "1.2.0.0", "", "1.2.x" };
+            && UpdateCheckCore.TryParseCurrentVersion("1.2.0.1", out var c3) && c3.ToString() == "1.2.0.1"
+            && UpdateCheckCore.TryParseCurrentVersion("01.02.3.4", out var c4) && c4.ToString() == "1.2.3.4", "接受形态解析不符");
+        var badCur = new[] { "—", "client-v1.2.0", "1.2", "1.2.0-rc.1", "1.2.0+meta", "1.2.0.1.2", "", "1.2.x" };
         var badCurHits = badCur.Where(t => UpdateCheckCore.TryParseCurrentVersion(t, out _)).ToList();
         r.Is("TryParseCurrentVersion 拒绝非法形态", badCurHits.Count == 0, ListDesc("误收", badCurHits));
 
@@ -12853,6 +12856,10 @@ internal static class Program
         UpdateCheckCore.TryParseCurrentVersion("1.10.0", out var a);
         UpdateCheckCore.TryParseCurrentVersion("1.9.9", out var b);
         r.Is("Compare：1.10.0 > 1.9.9、相等、小版本", a.CompareTo(b) > 0 && b.CompareTo(a) < 0 && a.CompareTo(a) == 0, $"1.10.0 vs 1.9.9 = {a.CompareTo(b)}");
+        UpdateCheckCore.TryParseCurrentVersion("1.2612.3.1", out var d1);
+        UpdateCheckCore.TryParseCurrentVersion("1.2612.3", out var d0);
+        UpdateCheckCore.TryParseCurrentVersion("1.2612.4.0", out var d2);
+        r.Is("Compare：四段 1.2612.3.1 > 旧三段 1.2612.3 > 1.2612.4.0 小版本位", d1.CompareTo(d0) > 0 && d0.CompareTo(d1) < 0 && d2.CompareTo(d1) > 0, $"1.2612.3.1 vs 1.2612.3 vs 1.2612.4.0");
 
         // ---- GitHub 载荷解析（snake_case 显式映射） ----
         const string releasesJson = "[{\"tag_name\":\"client-v9.9.9\",\"draft\":false,\"prerelease\":false,\"html_url\":\"https://example.com/releases/client-v9.9.9\",\"published_at\":\"2026-01-02T00:00:00Z\"},{\"tag_name\":\"client-v0.0.1\",\"draft\":false,\"prerelease\":false,\"html_url\":\"\"}]";

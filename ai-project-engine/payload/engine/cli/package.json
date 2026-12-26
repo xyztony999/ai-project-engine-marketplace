@@ -1,6 +1,6 @@
 {
   "name": "ai-project-engine-cli",
-  "version": "1.2612.3",
+  "version": "1.2612.3.1",
   "private": true,
   "license": "MIT",
   "description": "ai-project-engine profile 管理客户端（计划①：core 库 + CLI，GUI 复用 core）",

@@ -202,7 +202,7 @@ test('bin：list --json → 可解析', () => {
 });
 
 test('bin：--version / help / 未知命令 / 缺 --root 值 → 0 / 0 / 3 / 3', () => {
-  assert.match(runCli(['--version']).stdout, /^\d+\.\d+\.\d+$/);
+  assert.match(runCli(['--version']).stdout, /^\d+\.\d+\.\d+\.\d+$/);
   assert.strictEqual(runCli(['help']).code, 0);
   assert.strictEqual(runCli(['frobnicate']).code, 3);
   assert.strictEqual(runCli(['doctor', '--root']).code, 3);

@@ -2,14 +2,15 @@
 // release.js — 引擎仓发版助手（只服务 ai-project-engine 引擎仓本身的两条版本线）
 //   engine 线：v<版本>（manifest / cli package / gui package 三处 + README 徽章与版本节 + RELEASING 基线）
 //   client 线：client-v<版本>（csproj <Version> + README 徽章与版本节 + RELEASING 基线）
-// 版本号规则（RELEASING.md §二）：大版本.YYMM.PATCH，三段纯数字。
+// 版本号规则（RELEASING.md §二）：A.YYMM.C.D 四段纯数字（兼容读旧三段 A.YYMM.C，视同 D=0）。
+// 功能发大版本（C+1、D 归 0，跨月 C 归 1）；小修复发小版本（D+1）。
 // 只认引擎仓（isEngineRepo 通过才工作）：其他项目各有自己的 RELEASING.md 与版本规则，本模块不适用。
 
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
-const VERSION_RE = /^(\d+)\.(\d{2})(0[1-9]|1[0-2])\.(\d+)$/;
+const VERSION_RE = /^(\d+)\.(\d{2})(0[1-9]|1[0-2])\.(\d+)(?:\.(\d+))?$/;
 const ENGINE_RELEASING_MARK = 'ai-project-engine（引擎本体、统一插件市场、WinUI 桌面客户端）';
 
 const readFile = (p) => fs.readFileSync(p, 'utf8');
@@ -39,7 +40,13 @@ function isEngineRepo(root) {
 function parseVersion(v) {
   const m = VERSION_RE.exec(String(v === undefined || v === null ? '' : v).trim());
   if (!m) return null;
-  return { major: Number(m[1]), yymm: `${m[2]}${m[3]}`, patch: Number(m[4]) };
+  return {
+    major: Number(m[1]),
+    yymm: `${m[2]}${m[3]}`,
+    feature: Number(m[4]),
+    fix: m[5] === undefined ? 0 : Number(m[5]),
+    fourPart: m[5] !== undefined,
+  };
 }
 
 function yymmOf(date) {
@@ -48,14 +55,18 @@ function yymmOf(date) {
   return `${y}${mo}`;
 }
 
-// 下一版号：同月 PATCH+1；跨月（今天的 YYMM 更晚）归零到新月份；当前版本年月晚于今天 → 报错让用 --set
-function nextVersion(current, date = new Date()) {
+// 下一版号：默认小修复（D+1）；feature=true 发功能版（C+1、D=0）；
+// 跨月（今天的 YYMM 更晚）归 新月份首功能版（C=1、D=0）；当前版本年月晚于今天 → 报错让用 --set
+function nextVersion(current, date = new Date(), opts = {}) {
   const cur = parseVersion(current);
   if (!cur) return { error: 'current-invalid' };
   const today = yymmOf(date);
   const diff = Number(today) - Number(cur.yymm);
-  if (diff === 0) return { version: `${cur.major}.${cur.yymm}.${cur.patch + 1}` };
-  if (diff > 0) return { version: `${cur.major}.${today}.0` };
+  if (diff === 0) {
+    if (opts.feature) return { version: `${cur.major}.${cur.yymm}.${cur.feature + 1}.0`, kind: 'feature' };
+    return { version: `${cur.major}.${cur.yymm}.${cur.feature}.${cur.fix + 1}`, kind: 'fix' };
+  }
+  if (diff > 0) return { version: `${cur.major}.${today}.1.0`, kind: 'feature' };
   return { error: 'month-earlier', today };
 }
 
@@ -73,6 +84,7 @@ function engineEdits(oldV, newV) {
     { file: 'README.md', find: `badge/engine-${oldV}-blue`, replace: `badge/engine-${newV}-blue` },
     { file: 'README.md', find: `- **引擎**：\`${oldV}\``, replace: `- **引擎**：\`${newV}\`` },
     { file: 'README.en.md', find: `badge/engine-${oldV}-blue`, replace: `badge/engine-${newV}-blue` },
+    { file: 'README.en.md', find: `engine \`v*\` (plugins & marketplace, current baseline \`${oldV}\`)`, replace: `engine \`v*\` (plugins & marketplace, current baseline \`${newV}\`)` },
     { file: 'RELEASING.md', find: `- 当前基线：\`${oldV}\`（此前`, replace: `- 当前基线：\`${newV}\`（此前` },
   ];
 }
@@ -83,6 +95,7 @@ function clientEdits(oldV, newV) {
     { file: 'README.md', find: `badge/client-${oldV}-blue`, replace: `badge/client-${newV}-blue` },
     { file: 'README.md', find: `- **桌面客户端**：\`${oldV}\``, replace: `- **桌面客户端**：\`${newV}\`` },
     { file: 'README.en.md', find: `badge/client-${oldV}-blue`, replace: `badge/client-${newV}-blue` },
+    { file: 'README.en.md', find: `client \`client-v*\` (current baseline \`${oldV}\`)`, replace: `client \`client-v*\` (current baseline \`${newV}\`)` },
     { file: 'RELEASING.md', find: `- 当前基线：\`${oldV}\`（客户端`, replace: `- 当前基线：\`${newV}\`（客户端` },
   ];
 }
@@ -115,22 +128,25 @@ function planRelease(root, opts = {}) {
   if (!parseVersion(current)) return fail('setInvalid', current);
 
   let next;
+  let kind = 'fix';
   if (opts.set !== undefined && opts.set !== null) {
-    const p = parseVersion(opts.set);
-    if (!p) return fail('setInvalid', String(opts.set));
-    next = String(opts.set).trim();
+    const raw = String(opts.set).trim();
+    const p = parseVersion(raw);
+    if (!p || !p.fourPart) return fail('setInvalid', raw);
+    next = raw;
   } else {
-    const nv = nextVersion(current, opts.date || new Date());
+    const nv = nextVersion(current, opts.date || new Date(), { feature: !!opts.feature });
     if (nv.error === 'month-earlier') return fail('monthEarlier', { current, today: nv.today });
     if (nv.error) return fail('setInvalid', current);
     next = nv.version;
+    kind = nv.kind || 'fix';
   }
   const tag = (line === 'engine' ? 'v' : 'client-v') + next;
   const tg = git(root, ['tag', '-l', tag]);
   if (tg.out) return fail('tagExists', tag);
 
   const edits = line === 'engine' ? engineEdits(current, next) : clientEdits(current, next);
-  return { ok: true, line, root, current, next, tag, edits };
+  return { ok: true, line, root, current, next, kind, tag, edits };
 }
 
 function applyRelease(root, plan) {

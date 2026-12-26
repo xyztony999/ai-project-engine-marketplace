@@ -7,6 +7,11 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
+const cp = require('node:child_process');
+const http = require('node:http');
+const https = require('node:https');
+const net = require('node:net');
+const tls = require('node:tls');
 const store = require('./stack-store');
 const { t } = require('./i18n');
 
@@ -20,7 +25,11 @@ const FILE_TIMEOUT_MS = 15000;
 const RETRY_DELAY_MS = 300;
 const INDEX_CACHE_TTL_MS = 60000;
 const DOWNLOAD_CONCURRENCY = 4;
-const SEMVER_RE = /^\d+\.\d+\.\d+$/;
+const MAX_REDIRECTS = 5;
+const MAX_HTTP_BODY_BYTES = 32 * 1024 * 1024;
+const WIN_PROXY_CACHE_TTL_MS = 30000;
+const SEMVER_RE = /^\d+\.\d+\.\d+$/; // 栈 profile.version / stack.min_engine（三段）
+const ENGINE_VERSION_RE = /^\d+\.\d+\.\d+(?:\.\d+)?$/; // 引擎版本：四段 A.YYMM.C.D（兼容旧三段，缺省 D=0）
 const TIERS = ['official', 'community'];
 const LAYERS = ['backend', 'frontend'];
 
@@ -77,12 +86,13 @@ function repoUrlFor(name) {
 function parseSemver(v) {
   if (typeof v !== 'string') return null;
   const s = v.trim();
-  if (!SEMVER_RE.test(s)) return null;
-  return s.split('.').map(Number);
+  if (!ENGINE_VERSION_RE.test(s)) return null;
+  const parts = s.split('.').map(Number);
+  return [parts[0], parts[1], parts[2], parts[3] || 0];
 }
 
 function cmpArrays(a, b) {
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < 4; i++) {
     if (a[i] !== b[i]) return a[i] < b[i] ? -1 : 1;
   }
   return 0;
@@ -117,7 +127,7 @@ function currentEngineVersion(coreModule) {
   }
 }
 
-// ---------- HTTP ----------
+// ---------- HTTP（代理感知，零依赖） ----------
 
 function requestHeaders() {
   return {
@@ -126,28 +136,317 @@ function requestHeaders() {
   };
 }
 
-async function fetchWithTimeout(url, timeoutMs) {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
+function envValue(names) {
+  for (const name of names) {
+    const v = process.env[name];
+    if (v !== undefined && v !== null && String(v).trim() !== '') return String(v).trim();
+  }
+  return '';
+}
+
+function isLoopbackHost(hostname) {
+  const h = String(hostname || '').toLowerCase().replace(/^\[|\]$/g, '');
+  return h === 'localhost' || h === '::1' || h === '0:0:0:0:0:0:0:1' || /^127\.\d+\.\d+\.\d+$/.test(h);
+}
+
+// NO_PROXY / Windows ProxyOverride：支持 <local>、*、.example.com、*.example.com、127.*、host:port
+function noProxyMatches(hostname, port, patterns) {
+  const h = String(hostname || '').toLowerCase().replace(/^\[|\]$/g, '');
+  if (!patterns) return false;
+  for (const part of String(patterns).split(/[\s,;]+/)) {
+    let pat = part.trim().toLowerCase();
+    if (!pat) continue;
+    if (pat === '*') return true;
+    if (pat === '<local>') {
+      if (isLoopbackHost(h) || !h.includes('.')) return true;
+      continue;
+    }
+    const pm = /^(\[[^\]]+\]|[^:]+):(\d+)$/.exec(pat);
+    if (pm) {
+      if (String(port) !== pm[2]) continue;
+      pat = pm[1];
+    }
+    if (pat.startsWith('*.')) pat = pat.slice(1);
+    if (pat.startsWith('.')) {
+      const suffix = pat.slice(1);
+      if (h === suffix || h.endsWith(pat)) return true;
+      continue;
+    }
+    if (pat.includes('*')) {
+      const re = new RegExp('^' + pat.split('*').map((x) => x.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('.*') + '$');
+      if (re.test(h)) return true;
+      continue;
+    }
+    if (h === pat || h.endsWith('.' + pat)) return true;
+  }
+  return false;
+}
+
+function parseProxyUrl(raw) {
+  let value = String(raw || '').trim();
+  if (!value) return null;
+  if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(value)) value = `http://${value}`;
+  let u;
+  try { u = new URL(value); } catch { return null; }
+  // 自建客户端零依赖：只支持 HTTP 代理（HTTPS 目标走 CONNECT 隧道）；socks 等协议不猜测
+  if (u.protocol !== 'http:') return null;
+  if (!u.hostname) return null;
+  let authHeader = null;
+  if (u.username || u.password) {
+    let user = u.username;
+    let pass = u.password;
+    try { user = decodeURIComponent(user); pass = decodeURIComponent(pass); } catch { /* keep raw */ }
+    authHeader = `Basic ${Buffer.from(`${user}:${pass}`, 'utf8').toString('base64')}`;
+  }
+  return { hostname: u.hostname, port: u.port ? Number(u.port) : 80, authHeader };
+}
+
+function selectWindowsProxyUrl(serverRaw, protocol) {
+  const s = String(serverRaw || '').trim();
+  if (!s) return '';
+  if (!s.includes('=')) {
+    if (/^[a-z][a-z0-9+.-]*:\/\//i.test(s)) return s;
+    return `http://${s}`;
+  }
+  const map = new Map();
+  for (const part of s.split(';')) {
+    const i = part.indexOf('=');
+    if (i <= 0) continue;
+    map.set(part.slice(0, i).trim().toLowerCase(), part.slice(i + 1).trim());
+  }
+  const key = protocol === 'https:' ? 'https' : 'http';
+  const raw = map.get(key) || map.get('http') || map.get('https') || '';
+  if (!raw) return '';
+  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(raw)) return raw;
+  return `http://${raw}`;
+}
+
+let winProxyCache; // { at, value }；value 为 null 表示未启用/不可读
+
+// Windows 开始菜单启动的桌面客户端没有 HTTPS_PROXY 环境变量：未设环境代理时读系统代理（Internet Settings）
+function readWindowsSystemProxy() {
+  if (process.platform !== 'win32') return null;
+  if (winProxyCache !== undefined && Date.now() - winProxyCache.at < WIN_PROXY_CACHE_TTL_MS) return winProxyCache.value;
+  winProxyCache = { at: Date.now(), value: null };
   try {
-    return await fetch(url, { headers: requestHeaders(), signal: controller.signal, redirect: 'follow' });
-  } finally {
-    clearTimeout(timer);
+    const regExe = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'reg.exe');
+    const out = cp.execFileSync(regExe, ['query', 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings'], {
+      encoding: 'latin1',
+      windowsHide: true,
+      timeout: 2000,
+      stdio: ['ignore', 'pipe', 'ignore'],
+    });
+    const enableM = /^\s*ProxyEnable\s+REG_DWORD\s+0x([0-9a-fA-F]+)/m.exec(out);
+    const serverM = /^\s*ProxyServer\s+REG_SZ\s+(.+?)\s*$/m.exec(out);
+    const overrideM = /^\s*ProxyOverride\s+REG_SZ\s+(.+?)\s*$/m.exec(out);
+    if (enableM && parseInt(enableM[1], 16) !== 0 && serverM) {
+      winProxyCache.value = { server: serverM[1].trim(), override: overrideM ? overrideM[1].trim() : '' };
+    }
+  } catch { /* 读不到系统代理按直连处理 */ }
+  return winProxyCache.value;
+}
+
+function _resetProxyCache() { winProxyCache = undefined; }
+
+function resolveProxyForUrl(url) {
+  const u = url instanceof URL ? url : new URL(String(url));
+  const port = u.port || (u.protocol === 'https:' ? '443' : '80');
+  if (isLoopbackHost(u.hostname)) return { proxy: null, source: 'direct', reason: 'loopback' };
+  if (noProxyMatches(u.hostname, port, envValue(['NO_PROXY', 'no_proxy']))) {
+    return { proxy: null, source: 'direct', reason: 'no_proxy' };
+  }
+  const envKeys = u.protocol === 'https:'
+    ? ['HTTPS_PROXY', 'https_proxy', 'ALL_PROXY', 'all_proxy']
+    : ['HTTP_PROXY', 'http_proxy', 'ALL_PROXY', 'all_proxy'];
+  let sawEnv = false;
+  for (const key of envKeys) {
+    const raw = process.env[key];
+    if (raw === undefined || raw === null || String(raw).trim() === '') continue;
+    sawEnv = true;
+    const proxy = parseProxyUrl(raw);
+    if (proxy) return { proxy, source: 'env' };
+  }
+  if (sawEnv) return { proxy: null, source: 'direct', reason: 'unsupported_proxy_env' };
+  const sys = readWindowsSystemProxy();
+  if (sys) {
+    if (noProxyMatches(u.hostname, port, sys.override)) return { proxy: null, source: 'direct', reason: 'system_no_proxy' };
+    const proxy = parseProxyUrl(selectWindowsProxyUrl(sys.server, u.protocol));
+    if (proxy) return { proxy, source: 'win-system' };
+  }
+  return { proxy: null, source: 'direct' };
+}
+
+function readResponseBody(stream) {
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    let total = 0;
+    stream.on('data', (chunk) => {
+      const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+      total += buf.length;
+      if (total > MAX_HTTP_BODY_BYTES) {
+        reject(new Error('response body too large'));
+        stream.destroy();
+        return;
+      }
+      chunks.push(buf);
+    });
+    stream.on('end', () => resolve(Buffer.concat(chunks)));
+    stream.on('error', (e) => reject(e));
+    stream.on('aborted', () => reject(new Error('response aborted')));
+  });
+}
+
+function requestDirect(u, timeoutMs) {
+  return new Promise((resolve, reject) => {
+    const mod = u.protocol === 'https:' ? https : http;
+    const req = mod.request({
+      protocol: u.protocol,
+      hostname: u.hostname,
+      port: u.port || undefined,
+      path: `${u.pathname}${u.search}`,
+      method: 'GET',
+      headers: { ...requestHeaders(), Host: u.host },
+    }, (res) => {
+      readResponseBody(res).then((body) => resolve({ status: res.statusCode || 0, headers: res.headers, body })).catch(reject);
+    });
+    req.setTimeout(timeoutMs, () => req.destroy(new Error('request timeout')));
+    req.on('error', reject);
+    req.end();
+  });
+}
+
+function openProxyTunnel(proxy, hostname, port, timeoutMs) {
+  return new Promise((resolve, reject) => {
+    const headers = { Host: `${hostname}:${port}` };
+    if (proxy.authHeader) headers['Proxy-Authorization'] = proxy.authHeader;
+    const req = http.request({
+      hostname: proxy.hostname,
+      port: proxy.port,
+      method: 'CONNECT',
+      path: `${hostname}:${port}`,
+      headers,
+    });
+    let settled = false;
+    const finish = (err, socket) => {
+      if (settled) { if (socket) socket.destroy(); return; }
+      settled = true;
+      clearTimeout(timer);
+      if (err) reject(err); else resolve(socket);
+    };
+    const timer = setTimeout(() => { req.destroy(); finish(new Error('proxy connect timeout')); }, timeoutMs);
+    req.on('connect', (res, socket, head) => {
+      if (res.statusCode !== 200) {
+        socket.destroy();
+        finish(new Error(`proxy CONNECT failed: HTTP ${res.statusCode}`));
+        return;
+      }
+      if (head && head.length) socket.unshift(head);
+      const tlsSocket = tls.connect({
+        socket,
+        servername: net.isIP(hostname) ? undefined : hostname,
+        ALPNProtocols: ['http/1.1'],
+      });
+      const tlsTimer = setTimeout(() => { tlsSocket.destroy(); finish(new Error('tls handshake timeout')); }, timeoutMs);
+      tlsSocket.once('secureConnect', () => {
+        clearTimeout(tlsTimer);
+        finish(null, tlsSocket);
+      });
+      tlsSocket.once('error', (e) => {
+        clearTimeout(tlsTimer);
+        finish(e);
+      });
+    });
+    req.on('response', (res) => {
+      res.resume();
+      finish(new Error(`proxy CONNECT failed: HTTP ${res.statusCode}`));
+    });
+    req.on('error', (e) => finish(e));
+    req.end();
+  });
+}
+
+async function requestViaProxy(u, proxy, timeoutMs) {
+  if (u.protocol === 'http:') {
+    return new Promise((resolve, reject) => {
+      const headers = { ...requestHeaders(), Host: u.host };
+      if (proxy.authHeader) headers['Proxy-Authorization'] = proxy.authHeader;
+      const req = http.request({
+        hostname: proxy.hostname,
+        port: proxy.port,
+        method: 'GET',
+        path: u.href.replace(/#.*$/, ''),
+        headers,
+      }, (res) => {
+        readResponseBody(res).then((body) => resolve({ status: res.statusCode || 0, headers: res.headers, body })).catch(reject);
+      });
+      req.setTimeout(timeoutMs, () => req.destroy(new Error('request timeout')));
+      req.on('error', reject);
+      req.end();
+    });
+  }
+  const host = u.hostname.replace(/^\[|\]$/g, '');
+  const port = u.port ? Number(u.port) : 443;
+  const tlsSocket = await openProxyTunnel(proxy, host, port, timeoutMs);
+  return new Promise((resolve, reject) => {
+    const req = http.request({
+      hostname: host,
+      port,
+      path: `${u.pathname}${u.search}`,
+      method: 'GET',
+      headers: { ...requestHeaders(), Host: u.host, Connection: 'close' },
+      createConnection: () => tlsSocket,
+    }, (res) => {
+      readResponseBody(res).then((body) => resolve({ status: res.statusCode || 0, headers: res.headers, body }))
+        .catch((e) => { tlsSocket.destroy(); reject(e); });
+    });
+    req.setTimeout(timeoutMs, () => req.destroy(new Error('request timeout')));
+    req.on('error', (e) => { tlsSocket.destroy(); reject(e); });
+    req.end();
+  });
+}
+
+function makeResponse(status, headers, body) {
+  return {
+    ok: status >= 200 && status < 300,
+    status,
+    headers: headers || {},
+    async text() { return body.toString('utf8'); },
+    async arrayBuffer() { return body; },
+  };
+}
+
+async function httpGetWithTimeout(url, timeoutMs) {
+  let current = new URL(url);
+  for (let hop = 0; ; hop++) {
+    if (current.protocol !== 'http:' && current.protocol !== 'https:') {
+      throw new Error(`unsupported protocol: ${current.protocol}`);
+    }
+    const resolved = resolveProxyForUrl(current);
+    const r = resolved.proxy
+      ? await requestViaProxy(current, resolved.proxy, timeoutMs)
+      : await requestDirect(current, timeoutMs);
+    const loc = r.headers && r.headers.location;
+    if ([301, 302, 303, 307, 308].includes(r.status) && loc) {
+      if (hop >= MAX_REDIRECTS) throw new Error('too many redirects');
+      current = new URL(Array.isArray(loc) ? loc[0] : String(loc), current);
+      continue;
+    }
+    return makeResponse(r.status, r.headers, r.body);
   }
 }
 
-// 网络错误/5xx 重试一次（间隔 300ms）；4xx/2xx 原样返回；超时按网络错误
+// 网络错误/5xx 重试一次（间隔 300ms）；4xx/2xx 原样返回；超时/代理失败按网络错误
 async function requestWithRetry(url, opts) {
   const { timeoutMs, retries = 1, reason } = opts;
   let lastErr = null;
   for (let attempt = 0; attempt <= retries; attempt++) {
     try {
-      const res = await fetchWithTimeout(url, timeoutMs);
+      const res = await httpGetWithTimeout(url, timeoutMs);
       if (res.ok || (res.status >= 400 && res.status < 500)) return res;
       lastErr = marketErr('E-STK-11', reason, `HTTP ${res.status} for ${url}`, { status: res.status });
       try { await res.arrayBuffer(); } catch { /* ignore */ }
     } catch (e) {
-      if (e && e.code) throw e;
+      if (e && typeof e.code === 'string' && e.code.startsWith('E-STK-')) throw e;
       lastErr = marketErr('E-STK-11', reason, `network error for ${url}: ${e && e.message ? e.message : e}`, { cause: e });
     }
     if (attempt < retries) await sleep(RETRY_DELAY_MS);
@@ -535,4 +834,7 @@ module.exports = {
   fetchMarketFile,
   _resetIndexCache,
   _baseDiagnostic,
+  _resolveProxyForUrl: resolveProxyForUrl,
+  _selectWindowsProxyUrl: selectWindowsProxyUrl,
+  _resetProxyCache,
 };

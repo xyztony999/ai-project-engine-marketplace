@@ -79,7 +79,7 @@ pnpm test                                    # node --test（92 例）
 
 ```
 cd engine/gui && pnpm test    # node --test，92 例（API 契约层；与旧前端实现解耦）
-cd engine/cli && node --test  # 166 例（core 契约：doctor/check/组合激活/门禁 + stack/stack-store/stack-market/pipeline-generic）
+cd engine/cli && node --test  # 167 例（core 契约：doctor/check/组合激活/门禁 + stack/stack-store/stack-market/pipeline-generic）
 ```
 
 ## 依赖说明

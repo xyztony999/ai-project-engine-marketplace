@@ -8,19 +8,23 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 
-/// <summary>严格三段语义化版本（MAJOR.MINOR.PATCH，数值比较；ToString 输出不带前缀的 X.Y.Z）。</summary>
-public readonly record struct SemVer(int Major, int Minor, int Patch) : IComparable<SemVer>
+/// <summary>日期版本 A.YYMM.C.D 四段（兼容旧三段，缺省 D=0；数值比较；ToString 输出不带前缀，新版本四段、旧三段保持三段）。</summary>
+public readonly record struct SemVer(int Major, int Minor, int Patch, int Fix, bool FourPart) : IComparable<SemVer>
 {
+    public SemVer(int major, int minor, int patch) : this(major, minor, patch, 0, false) { }
+
     public int CompareTo(SemVer other)
     {
         var c = Major.CompareTo(other.Major);
         if (c != 0) return c;
         c = Minor.CompareTo(other.Minor);
         if (c != 0) return c;
-        return Patch.CompareTo(other.Patch);
+        c = Patch.CompareTo(other.Patch);
+        if (c != 0) return c;
+        return Fix.CompareTo(other.Fix);
     }
 
-    public override string ToString() => $"{Major}.{Minor}.{Patch}";
+    public override string ToString() => FourPart ? $"{Major}.{Minor}.{Patch}.{Fix}" : $"{Major}.{Minor}.{Patch}";
 }
 
 /// <summary>GitHub Releases 条目（只读更新检查需要的字段；snake_case 显式映射，不用 Web 命名策略）。</summary>
@@ -68,7 +72,7 @@ public sealed class GitHubTagDto
 /// <summary>单条 Release 候选（解析后的内存形态；Assets 可空——无资产的 Release 或老夹具）。</summary>
 public sealed record ReleaseCandidate(string TagName, bool Draft, bool Prerelease, string? HtmlUrl, string? PublishedAt, IReadOnlyList<ReleaseAsset>? Assets = null);
 
-/// <summary>一轮检查的内存结果快照（CheckedAt 为 UTC；Latest* 是不带前缀的 X.Y.Z；Asset* 是应用内下载目标，可空）。</summary>
+/// <summary>一轮检查的内存结果快照（CheckedAt 为 UTC；Latest* 是不带前缀的版本号 X.Y.Z 或 X.Y.Z.W；Asset* 是应用内下载目标，可空）。</summary>
 public sealed record UpdateCheckSnapshot(
     DateTimeOffset CheckedAt,
     bool ClientCheckOk,
@@ -118,27 +122,27 @@ public static class UpdateCheckCore
     /// <summary>缓存有效期：30 分钟（进程内存结果，D-UC-5）。</summary>
     public static readonly TimeSpan Freshness = TimeSpan.FromMinutes(30);
 
-    private static readonly Regex CurrentVersionRe = new(@"^v?([0-9]+)\.([0-9]+)\.([0-9]+)$", RegexOptions.CultureInvariant);
-    private static readonly Regex ClientTagRe = new(@"^client-v([0-9]+)\.([0-9]+)\.([0-9]+)$", RegexOptions.CultureInvariant);
-    private static readonly Regex EngineTagRe = new(@"^v([0-9]+)\.([0-9]+)\.([0-9]+)$", RegexOptions.CultureInvariant);
+    private static readonly Regex CurrentVersionRe = new(@"^v?([0-9]+)\.([0-9]+)\.([0-9]+)(?:\.([0-9]+))?$", RegexOptions.CultureInvariant);
+    private static readonly Regex ClientTagRe = new(@"^client-v([0-9]+)\.([0-9]+)\.([0-9]+)(?:\.([0-9]+))?$", RegexOptions.CultureInvariant);
+    private static readonly Regex EngineTagRe = new(@"^v([0-9]+)\.([0-9]+)\.([0-9]+)(?:\.([0-9]+))?$", RegexOptions.CultureInvariant);
 
-    /// <summary>当前客户端版本：程序集版本格式化成 Major.Minor.Build（关于页「客户端版本」与检查比较共用，D-UC-2）。</summary>
+    /// <summary>当前客户端版本：程序集版本格式化成 Major.Minor.Build.Revision（无 Revision 时为三段；关于页「客户端版本」与检查比较共用，D-UC-2）。</summary>
     public static string CurrentClientVersion => FormatVersion(typeof(UpdateCheckCore).Assembly.GetName().Version);
 
-    /// <summary>程序集 Version → X.Y.Z；null → 占位破折号。</summary>
-    public static string FormatVersion(Version? v) => v == null ? "—" : $"{v.Major}.{v.Minor}.{v.Build}";
+    /// <summary>程序集 Version → X.Y.Z.W（Revision 存在时）或 X.Y.Z；null → 占位破折号。</summary>
+    public static string FormatVersion(Version? v) => v == null ? "—" : (v.Revision >= 0 ? $"{v.Major}.{v.Minor}.{v.Build}.{v.Revision}" : $"{v.Major}.{v.Minor}.{v.Build}");
 
     // ---- 版本与 tag 解析（D-UC-2） ----
 
-    /// <summary>客户端 tag：^client-vX.Y.Z$（draft/prerelease 由调用方另行过滤）。</summary>
+    /// <summary>客户端 tag：^client-vX.Y.Z(.W)?$（draft/prerelease 由调用方另行过滤）。</summary>
     public static bool TryParseClientTag(string? tag, out SemVer version) =>
         TryParseSemVer(ClientTagRe, tag, out version);
 
-    /// <summary>引擎 tag：^vX.Y.Z$。</summary>
+    /// <summary>引擎 tag：^vX.Y.Z(.W)?$。</summary>
     public static bool TryParseEngineTag(string? tag, out SemVer version) =>
         TryParseSemVer(EngineTagRe, tag, out version);
 
-    /// <summary>当前版本字符串：^v?X.Y.Z$（容忍前导 v / 前导零，按数值解析）。</summary>
+    /// <summary>当前版本字符串：^v?X.Y.Z(.W)?$（容忍前导 v / 前导零，按数值解析）。</summary>
     public static bool TryParseCurrentVersion(string? version, out SemVer parsed) =>
         TryParseSemVer(CurrentVersionRe, version, out parsed);
 
@@ -151,7 +155,10 @@ public static class UpdateCheckCore
         if (!int.TryParse(m.Groups[1].Value, NumberStyles.None, CultureInfo.InvariantCulture, out var major)) return false;
         if (!int.TryParse(m.Groups[2].Value, NumberStyles.None, CultureInfo.InvariantCulture, out var minor)) return false;
         if (!int.TryParse(m.Groups[3].Value, NumberStyles.None, CultureInfo.InvariantCulture, out var patch)) return false;
-        version = new SemVer(major, minor, patch);
+        var fix = 0;
+        var fourPart = m.Groups[4].Success;
+        if (fourPart && !int.TryParse(m.Groups[4].Value, NumberStyles.None, CultureInfo.InvariantCulture, out fix)) return false;
+        version = new SemVer(major, minor, patch, fix, fourPart);
         return true;
     }
 
@@ -216,7 +223,7 @@ public static class UpdateCheckCore
 
     // ---- 过滤与取最大（D-UC-3） ----
 
-    /// <summary>客户端线：排除 draft / prerelease / 非 client-vX.Y.Z，取 SemVer 最大；同版本取 published_at 较晚者
+    /// <summary>客户端线：排除 draft / prerelease / 非 client-vX.Y.Z(.W)，取 SemVer 最大；同版本取 published_at 较晚者
     /// （无法解析时保留先出现者）。无合法条目返回 null。</summary>
     public static ReleaseCandidate? SelectLatestClientRelease(IEnumerable<ReleaseCandidate> releases)
     {
@@ -251,7 +258,7 @@ public static class UpdateCheckCore
         return best;
     }
 
-    /// <summary>引擎线：只认 vX.Y.Z，取 SemVer 最大者；无合法条目返回 null。</summary>
+    /// <summary>引擎线：只认 vX.Y.Z(.W)，取 SemVer 最大者；无合法条目返回 null。</summary>
     public static string? SelectLatestEngineTag(IEnumerable<string> tags)
     {
         string? bestTag = null;

@@ -11,7 +11,7 @@
 lib/core.js    唯一逻辑层（UI 无关）：状态读取、doctor 对账、check 校验、报告对象建模、栈解析（项目→本地栈库→legacy）
 lib/stack.js   栈管理（/stack 命令族确定性部分：list/search/install/update/remove/scaffold/adopt + 关联校验）
 lib/stack-store.js  本地用户栈库（~/.ai-project-engine/stacks、installed.json、锁、原子换入与崩溃恢复）
-lib/stack-market.js 独立栈仓下载/校验/索引缓存（请求不带 Authorization/Cookie，不读 token）
+lib/stack-market.js 独立栈仓下载/校验/索引缓存（请求不带 Authorization/Cookie，不读 token；支持 HTTP(S)_PROXY/ALL_PROXY/NO_PROXY 与 Windows 系统代理）
 lib/yaml.js    极简 YAML 子集解析器（零依赖，覆盖 profile.yaml + INDEX.md 契约语法）
 bin/engine-cli.js  薄壳：参数解析 + 渲染。导出 main(argv, io)，可被测试/GUI 进程内调用
 ```
@@ -38,10 +38,11 @@ node engine/cli/bin/engine-cli.js <command> [options]
 | `doccenter [name] [--force]` | 按当前设计文档再生成 `profiles/<激活>/doc-center.json`（GUI 领域视图/功能视图数据源；复用 gui/doccenter 合成器）。`/design`、`/pipeline` 在 D1/D2 领域架构变更后调用；文件被手工编辑过（无 `_generated` 标记）默认 WARN 跳过，`--force` 覆盖 |
 | `stack <verb> [name]` | 技术栈管理（/stack 命令族的确定性部分，**独立栈仓 + 本地用户栈库**，不再写引擎根、无 ownership 登记）：`list`（项目本地栈 + 本地栈库 `+` + 旧版内置 legacy `#` 合并视图，含来源/版本/链内占用/项目使用）；`search [query]`（搜技术栈广场 index）；`install <name>`（从栈仓下载到本地栈库，逐文件校验 sha256，幂等/不降级/min_engine，`--stack-version <v>` 只认当前版本）；`update [name]`（更新官方/社区栈，跳过本地自建与 legacy）；`remove <name>`（本地栈库真删，必须 `--yes`；关联校验拒绝 `status: refused`；别名 `delete`/`uninstall`，`forget` 为弃用别名）；`scaffold <name> [--title --layers --env]`（本地栈库槽位化骨架，写 `installed.json` 的 `source: local`/`version: 0.1.0`，复用 gui/stack-scaffold，新建即 check PASS）；`adopt <name> --root <项目仓>`（项目内栈迁入本地栈库，**move**：原件归档项目仓 `.archived/profiles/`，depends/`use --stacks` 引用不变）。`list`/`search`/`install`/`update`/`remove`/`scaffold` 不要求项目根（`--root` 只给可选项目上下文，无效仅 warnings）；退出码 `0` 成功 · `2` 拒绝或运行失败（E-STK-11/12/13/14、`status: refused`）· `3` 用法/参数/目标错误（其余 E-STK，含缺 `--yes` 的 E-STK-15）；E-STK-1~15 见 `engine/manual/06-stacks.md` |
 | `pack [--out] [--target payload\|zcode\|claude\|all]` | 按 engine-manifest 组装插件 payload 与双壳（默认 → `<root>/dist/engine-plugin`；P3） |
-| `release <engine\|client> [--set <版本>] [--apply] [--tag]` | 引擎仓发版助手（**只适用于 ai-project-engine 引擎仓本身**；其他项目按各自 RELEASING.md 发版）：检查引擎仓识别 / 工作区干净 / 三处版本一致 / tag 未占用 → 算下一个日期版号（同月 PATCH+1、跨月归零，`--set` 可指定）→ bump（manifest/cli/gui 或 csproj + README 中英徽章与版本节 + RELEASING 基线）→ 提交；`--tag` 再打 tag 并推送触发对应 CI。默认只打印计划 |
+| `release <engine\|client> [--set <版本>] [--feature] [--apply] [--tag]` | 引擎仓发版助手（**只适用于 ai-project-engine 引擎仓本身**；其他项目按各自 RELEASING.md 发版）：检查引擎仓识别 / 工作区干净 / 三处版本一致 / tag 未占用 → 算下一个日期版号（四段 `A.YYMM.C.D`：默认小修复 `D+1`；`--feature` 功能版 `C+1`、`D` 归 0；跨月归新月份首功能版 `C=1`、`D=0`；旧三段当前版视同 `D=0`；`--set` 可指定四段版本）→ bump（manifest/cli/gui 或 csproj + README 中英徽章与版本节 + RELEASING 基线）→ 提交；`--tag` 再打 tag 并推送触发对应 CI。默认只打印计划 |
 | `list` | 列出全部 profile 与激活链（`*` = 激活业务，`+` = 链内栈） |
 | `help` | 帮助 |
 
+- `stack` 网络代理：`HTTPS_PROXY` / `HTTP_PROXY` / `ALL_PROXY`（含 `http://user:pass@host:port` 认证）与 `NO_PROXY`；Windows 未设环境变量时自动读取系统代理（Internet Settings），回环地址直连。
 - `--root`：目标项目仓根（默认当前目录）。**多仓就绪**是 GUI 面板的前提。
 - `--json`：输出结构化报告（agent / CI / GUI 消费）。
 - 退出码：`0` PASS / `1` WARN / `2` FAIL / `3` 用法错误——可直接做 CI 门禁。
@@ -107,7 +108,7 @@ node engine/cli/bin/engine-cli.js <command> [options]
 ## 测试
 
 ```
-cd engine/cli && npm test    # node --test，166 例（doctor/check/use/pack/stack/stack-store/stack-market/pipeline-generic 等）
+cd engine/cli && npm test    # node --test，167 例（doctor/check/use/pack/stack/stack-store/stack-market/pipeline-generic 等）
 ```
 
 ## Codex 插件

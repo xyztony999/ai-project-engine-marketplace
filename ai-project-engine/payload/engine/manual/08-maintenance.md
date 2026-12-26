@@ -120,9 +120,9 @@ shell 工作目录停在 `dist/engine-plugin/market` 里锁住了目录——`cd
 ## 6. 版本与兼容
 
 - 引擎版本三处同步（`engine-manifest.json` / `engine/cli/package.json` / `engine/gui/package.json`，有测试守着），插件/市场版本跟它走
-- 版本号规则 `大版本.YYMM.PATCH`（如 `1.2612.0` = 2026 年 12 月第 0 次发版；当月每发一次序号加 1，跨月归零；必须是三段纯数字，客户端按三段解析标签）
-- 桌面客户端版本独立，真源 `engine/gui-winui/EngineGuiWinUI.csproj` 的 `<Version>`；tag：引擎 `vX.YYMM.PATCH`（publish-marketplace）、客户端 `client-vX.YYMM.PATCH`（build-winui）；关于页自动检查 GitHub Releases 的 `client-v*` 正式版（草稿与预发布不计）与引擎线 `v*` tag，启动查一次、关于页 30 分钟内复用结果，引擎线高于内置引擎时提示内置引擎落后、建议更新客户端
-- 技术栈版本独立于引擎与客户端：栈自带 `profile.version`（语义化版本）与 `stack.min_engine`（最低引擎版本，三段数字逐段比较）；安装/更新前客户端与 CLI 会比对当前引擎版本，低于下限拒绝并提示升级（读不到引擎版本时跳过并警告），官方栈当前 `min_engine` 为 `1.2612.3`。栈的安装/更新/删除在本地用户栈库（`%USERPROFILE%/.ai-project-engine/stacks/`）完成，不随引擎/插件/客户端版本走
+- 版本号规则 `A.YYMM.C.D`（四段纯数字：A 不兼容变更；YYMM 发版年月；C 当月功能大版本号，从 1 起、跨月归 1；D 小修复号，从 0 起。功能发大版本 C+1、D 归 0；minor fix 发小版本 D+1；旧三段视同 D=0，如 `1.2612.3` → `1.2612.3.1`；客户端兼容旧三段与新四段标签）
+- 桌面客户端版本独立，真源 `engine/gui-winui/EngineGuiWinUI.csproj` 的 `<Version>`；tag：引擎 `vA.YYMM.C.D`（publish-marketplace）、客户端 `client-vA.YYMM.C.D`（build-winui）；关于页自动检查 GitHub Releases 的 `client-v*` 正式版（草稿与预发布不计）与引擎线 `v*` tag，启动查一次、关于页 30 分钟内复用结果，引擎线高于内置引擎时提示内置引擎落后、建议更新客户端
+- 技术栈版本独立于引擎与客户端：栈自带 `profile.version`（语义化版本，三段）与 `stack.min_engine`（最低引擎版本，三段数字；与四段引擎版本比较时旧三段视同 D=0）；安装/更新前客户端与 CLI 会比对当前引擎版本，低于下限拒绝并提示升级（读不到引擎版本时跳过并警告），官方栈当前 `min_engine` 为 `1.2612.3`。栈的安装/更新/删除在本地用户栈库（`%USERPROFILE%/.ai-project-engine/stacks/`）完成，不随引擎/插件/客户端版本走
 - `apiVersion: 1` 为 profile 契约主版本
 - 插件模式下项目仓不携带引擎拷贝；复制模式（无插件环境）项目仓含 engine/ 树，`{engine.*}` 槽位语义一致
 

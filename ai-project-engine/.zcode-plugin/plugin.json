@@ -1,6 +1,6 @@
 {
   "name": "ai-project-engine",
-  "version": "1.2612.3",
+  "version": "1.2612.3.1",
   "description": "AI 工程化流水线引擎：D0-D4 设计 → B/F 代码生成 → 双门控交付；profile 可插拔（业务知识 + 技术栈规范）。",
   "description_i18n": {
     "en": "AI engineering pipeline engine: D0-D4 design, code generation with dual gates; pluggable profiles (business knowledge + tech stacks).",

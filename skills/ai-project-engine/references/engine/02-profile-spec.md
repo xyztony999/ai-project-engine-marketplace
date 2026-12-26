@@ -77,7 +77,7 @@
 |------|------|------|------|
 | stack.layers | enum[] | ✅ | `backend` \| `frontend` |
 | stack.requires_env | string[] | ✅(可为空) | 激活时校验的环境变量（如 BACKEND_ROOT），缺失→WARN |
-| stack.min_engine | string | ❌ | 可选（出现时校验）：最低引擎版本，`^\d+\.\d+\.\d+$`，按数值逐段比较；缺省视为不限制；官方栈当前为 `1.2612.3` |
+| stack.min_engine | string | ❌ | 可选（出现时校验）：最低引擎版本，`^\d+\.\d+\.\d+$`（三段），按数值逐段比较（引擎为四段 `A.YYMM.C.D`，比较时旧三段视同 D=0）；缺省视为不限制；官方栈当前为 `1.2612.3` |
 | stack.build.command | string | backend 必填 | 编译验证命令，支持 `{module}` 占位 |
 | stack.build.module_pattern | string | backend 必填 | 模块名模式（如 `{service}-core`） |
 | stack.codegen.orchestrator_agent | path | ✅ | 代码生成编排 agent |

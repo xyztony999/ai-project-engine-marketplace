@@ -52,6 +52,7 @@
 
 - 广场数据源是栈仓 `index.json`（raw 读取，匿名、不带 token）；客户端进程内缓存 60 秒，`?refresh=1` 或刷新钮强制重取。
 - 下载时按 `index.json` 的 `files[]` 逐文件核对 `size` 与 `sha256`；网络错误/5xx 自动重试一次，校验不过丢弃重试，不残留半装目录（暂存/备份自动清理，下次操作先做崩溃恢复）。
+- 网络需要代理时：`search`/`install`/`update` 读取标准环境变量 `HTTPS_PROXY` / `HTTP_PROXY` / `ALL_PROXY`（大小写均可；代理地址支持 `http://user:pass@host:port` 认证）和 `NO_PROXY`；Windows 未设环境变量时自动读取系统代理（Internet Settings；HTTPS 目标经代理 CONNECT 隧道），本机回环地址直连不走代理。
 - 已装旧版时 `install` 走更新；本地自建栈同名时拒绝覆盖（E-STK-6），要先删除本地自建栈或换名。
 - `stack.min_engine` 高于当前引擎版本时拒绝安装/更新并提示升级客户端或插件；读不到当前引擎版本时跳过检查并给出警告。
 - 更新成功但关联项目正在使用时，响应会提示「到项目里同步后生效」（copy 挂载模式需要 `sync`；symlink 模式随源更新即时生效）。

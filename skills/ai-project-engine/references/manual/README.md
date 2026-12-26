@@ -30,7 +30,8 @@
 2. **激活项目 profile**：在项目仓根运行 `/profile use <项目名>`（没有 profile？先看[第 5 章接入](05-new-project.md)）
 3. **跑设计**：`/design <模块名或一句话需求>`——引擎会带你澄清需求、产出架构/PRD/API/交互四层文档
 4. **继续生成代码**：`/pipeline <模块名>`（端到端）或 `/feature`（仅后端）+ `/validate`（验收门控）
-5. 卡住了 → [第 8 章排障](08-maintenance.md#faq)
+5. **按需装栈**：插件与客户端不再内置技术栈——在桌面客户端「技术栈广场」或 `/stack install <栈名>` 把官方/社区栈装进本地用户栈库（`%USERPROFILE%/.ai-project-engine/stacks/`）
+6. 卡住了 → [第 8 章排障](08-maintenance.md#faq)
 
 > 纯命令行用户：全部操作都有 `engine-cli` 等价命令（见 [03 命令手册](03-commands.md)）。
 

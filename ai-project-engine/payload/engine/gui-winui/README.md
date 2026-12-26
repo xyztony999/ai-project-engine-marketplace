@@ -6,8 +6,8 @@ Windows 客户端：全原生 XAML 应用（WebView2 承载页已随第一期骨
 功能模块区设计 `engine/design/engine-gui-project-modules/00-decisions.md`（D-PM-1~13，WinUI 实施记录同目录 12 号）。
 版本检查与启动失败分因设计 `engine/design/engine-gui-update-check/00-decisions.md`（D-UC-1~15，WinUI 实施记录同目录 12 号）。
 **P2–P6 交付总览与逐期真机验收清单：同目录 `29-summary-p2-p6.md`**（Gate 2 四轮终态 PASS）。
-发布主产物已于 v1.1.0 切换到本客户端，并走独立版本线：版本真源 = 本目录 `EngineGuiWinUI.csproj` 的 `<Version>`（当前 1.2612.3），
-`client-v*` tag 生成正式 Release，`main` 推送与手动触发只构建并上传 Actions 构建产物（不建 Release，见 `RELEASING.md`）；
+发布主产物已于 v1.1.0 切换到本客户端，并走独立版本线：版本真源 = 本目录 `EngineGuiWinUI.csproj` 的 `<Version>`（当前 1.2612.3.1），
+`client-v*` tag（`client-vA.YYMM.C.D`）生成正式 Release，`main` 推送与手动触发只构建并上传 Actions 构建产物（不建 Release，见 `RELEASING.md`）；
 Tauri 壳（`engine/gui/src-tauri/`）已于 2026-12-21 移除，Vue 浏览器工作台已于 2026-12-25 退役（`engine/gui/src`、构建配置与仅前端测试一并删除）；`engine/gui/` 只保留本机服务 `server.js` + `lib/**`。
 
 ## 工程结构（D-WN-1）
